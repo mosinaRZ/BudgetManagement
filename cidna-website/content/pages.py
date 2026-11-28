@@ -4,6 +4,7 @@ from engine.ui import *
 from engine.doc import doc, simple_page
 from engine.layout import page, social_links
 import content.faq as FAQ
+from engine.shots import shot, pp_widget, play_note
 
 def card(icon, h, p): return f"<article class='card'>{ico(icon)}<h3>{h}</h3><p>{p}</p></article>"
 
@@ -34,7 +35,7 @@ def features(L):
      (t("حریم خصوصی و امنیت","Privacy & security"), [
         ("lock", t("رمزنگاری سرتاسری","End-to-end encryption"), t("اطلاعات مالی پیش از همگام‌سازی روی گوشی با AES-256-GCM رمز می‌شوند؛ سرور فقط داده‌ی رمزشده نگه می‌دارد.","Financial records are encrypted on the phone with AES-256-GCM before sync; the server stores ciphertext only.")),
         ("finger", t("قفل برنامه و ورود زیستی","App lock & biometrics"), t("رمز ورود، اثر انگشت اختیاری و پایگاه‌دادهٔ رمزنگاری‌شده روی گوشی.","A passcode, optional fingerprint and an encrypted on-device database.")),
-        ("offline", t("آفلاین پس از ورود","Offline after sign-in"), t("بعد از اولین ورود موفق، بدون اینترنت هم کار می‌کند و با اتصال بعدی همگام می‌شود.","After the first successful sign-in it works with no internet and syncs on the next connection.")),
+        ("offline", t("آفلاین؛ مهمان یا با حساب","Offline — guest or account"), t("به‌عنوان مهمان از همان لحظهٔ اول بدون اینترنت کار می‌کند؛ با حساب، بعد از اولین ورود موفق هم همین‌طور و با اتصال بعدی همگام می‌شود.","As a guest it works with no internet from the first second; with an account it does too after the first successful sign-in, and syncs on the next connection.")),
         ("gift", t("رایگان و بدون تبلیغ","Free, no ads"), t("بدون اشتراک، خرید درون‌برنامه‌ای، تبلیغ یا ردیاب شخص ثالث.","No subscription, in-app purchases, ads or third-party trackers.")),
      ]),
      (t("راحتی روزمره","Everyday comfort"), [
@@ -46,7 +47,18 @@ def features(L):
         ("home", t("ویجت موجودی","Balance widget"), t("موجودی را بی‌آنکه برنامه را باز کنید، روی صفحهٔ اصلی گوشی ببینید.","See your balance on the home screen without opening the app.")),
      ]),
     ]
+    from content.home import STORY
+    pairs = [("addTransaction","home3"),("transactionList","home1"),("limitList","limit-checkPoint"),("goalList","goal-checkPoint"),("debtList","debt-checkPoint"),("analysis2","analysis1"),("categoryList","categoryIconChoosing")]
+    rows = ""
+    for k, ((sh, ic, tf, te, pf, pe, bf, be, gd), (a, b)) in enumerate(zip(STORY, pairs)):
+        lis = "".join(f"<li>{svg('check')}<span>{t(x,y)}</span></li>" for x, y in zip(bf, be))
+        rows += (f"<article class='frow glass rv{' flip' if k % 2 else ''}'><div>{ico(ic)}<h3>{t(tf,te)}</h3><p>{t(pf,pe)}</p><ul>{lis}</ul>"
+                 f"<a class='btn btn-ghost' href='{href(L,'guides/'+gd)}'>{t('آموزش قدم‌به‌قدم','Step-by-step guide')}</a></div>"
+                 f"<div class='fshots'>{shot(L,a,sizes='210px')}{shot(L,b,sizes='210px')}</div></article>")
+    deep_sec = section(head(t("از نزدیک ببینید","See it up close"), t("تصویرهای واقعی از خود برنامه؛ با تم سایت هماهنگ می‌شوند.","Real screenshots of the app; they follow the site’s theme.")) + rows)
+    all_h = f"<h2 class='group-title'>{t('فهرست کامل امکانات','The complete feature list')}</h2>"
     inner = "<section class='sec'><div class='wrap'>" + "".join(f"<h2 class='group-title'>{g}</h2><div class='cards'>{''.join(card(*i) for i in items)}</div>" for g, items in groups) + "</div></section>"
+    inner = deep_sec + inner
     inner += section(f"<div class='band glass'><div><h2>{t('آماده‌اید امتحان کنید؟','Ready to try it?')}</h2><p>{t('رایگان است و حتی بدون حساب هم شروع می‌شود.','It’s free and starts even without an account.')}</p></div>{store_buttons(L)}</div>")
     return simple_page(L, "features", t("امکانات سیدنا","Cidna features"),
         t("امکانات سیدنا: ثبت هزینه و درآمد، بودجه، قلک پس‌انداز، بدهی و طلب، خروجی PDF/Excel، رمزنگاری سرتاسری، تقویم جلالی و کار آفلاین.","Cidna features: income and expense tracking, budgets, savings piggy banks, debts, PDF/Excel export, end-to-end encryption, Jalali calendar and offline use."),
@@ -55,7 +67,7 @@ def features(L):
 
 # ── Download ───────────────────────────────────────────────────────────
 def download(L):
-    t = T(L); d = next(s for s in C.STORES if s["id"] == "direct")
+    t = T(L); d = next(x for x in C.STORES if x["id"] == "direct")
     rows = [(t("قیمت","Price"), t("رایگان","Free")), (t("نسخه","Version"), fad(C.APP_VERSION) if L == "fa" else C.APP_VERSION),
             (t("اندروید","Android"), t(f"{fad(C.MIN_ANDROID)} یا بالاتر", f"{C.MIN_ANDROID} or later")), (t("زبان","Languages"), t("فارسی، انگلیسی","Persian, English")),
             (t("مجوز","License"), "AGPL-3.0-or-later")]
@@ -63,21 +75,39 @@ def download(L):
     kv = "<ul class='kv'>" + "".join(f"<li><b>{k}:</b> <span>{v}</span></li>" for k, v in rows) + "</ul>"
     sha = ""
     if d.get("sha256"):
-        sha = f"<h2 id='verify'>{t('بررسی سلامت فایل مستقیم','Verify the direct file')}</h2><p>{t('هش SHA-256 فایل را با مقدار زیر مقایسه کنید:','Compare the file’s SHA-256 hash with this value:')}</p><p class='hash'>{d['sha256']}</p><p><button class='btn btn-ghost btn-sm' type='button' data-copy='{d['sha256']}' data-ok='{t('کپی شد','Copied')}'>{t('کپی هش','Copy hash')}</button></p>"
-    secs = f"""<article class='prose'>
-<h2 id='get'>{t('دریافت','Get the app')}</h2>{store_buttons(L)}<p class='mt'>{t('برای خبر نسخه‌های تازه، ما را در <a href="'+C.X_URL+'" rel="noopener">ایکس</a> یا <a href="'+C.INSTAGRAM+'" rel="noopener">اینستاگرام</a> دنبال کنید.','For news about new versions, follow us on <a href="'+C.X_URL+'" rel="noopener">X</a> or <a href="'+C.INSTAGRAM+'" rel="noopener">Instagram</a>.')}</p>
-<h2 id='info'>{t('مشخصات','Details')}</h2>{kv}
-<h2 id='safe'>{t('فقط از لینک‌های رسمی دریافت کنید','Only download from official links')}</h2>
-<p>{t('سیدنا متن‌باز است و هر کسی می‌تواند نسخهٔ خودش را بسازد؛ اما نسخه‌های غیررسمی ممکن است داده‌های شما را ببینند. اگر فایلی را از جای دیگری گرفته‌اید، دوباره از همین صفحه دریافت کنید. تغییردهندگان باید نام و نشان دیگری انتخاب کنند.','Cidna is open source, so anyone can build their own copy — but unofficial builds could see your data. If you got a file from somewhere else, download it again from this page. Forks must use a different name and icon.')}</p>
-<h2 id='direct'>{t('نصب فایل مستقیم (APK)','Installing the direct file (APK)')}</h2>
-<ol><li>{t('فایل را دریافت کنید.','Download the file.')}</li><li>{t('هنگام باز کردن، اندروید برای مرورگر یا مدیر فایل اجازهٔ «نصب برنامه‌های ناشناس» را می‌خواهد؛ فقط برای همین یک‌بار اجازه دهید.','When you open it, Android asks to allow “install unknown apps” for your browser or file manager — allow it just for this install.')}</li><li>{t('در صورت تمایل، هش فایل را با مقدار پایین همین صفحه مقایسه کنید.','Optionally compare the file’s hash with the value below on this page.')}</li><li>{t('نصب کنید و برنامه را باز کنید.','Install and open the app.')}</li></ol>
-{sha}</article>"""
-    body = f"""<section class='page-hero'><div class='wrap'>{{{{CRUMBS}}}}<h1>{t('دریافت سیدنا','Download Cidna')}</h1><p class='lead'>{t('رایگان، بدون تبلیغ، برای اندروید. از هر راهی که برایتان راحت‌تر است.','Free, ad-free, for Android — choose whichever route suits you.')}</p></div></section>
-<div class='wrap doc'><aside class='toc glass'><b>{t('در این صفحه','On this page')}</b><a href='#get'>{t('دریافت','Get the app')}</a><a href='#info'>{t('مشخصات','Details')}</a><a href='#safe'>{t('امنیت دریافت','Safe download')}</a><a href='#direct'>{t('نصب مستقیم','Direct install')}</a></aside>{secs}</div>"""
+        sha = (f"<h2 id='verify'>{t('بررسی سلامت فایل مستقیم','Verify the direct file')}</h2><p>{t('هش SHA-256 فایل را با مقدار زیر مقایسه کنید:','Compare the file’s SHA-256 hash with this value:')}</p>"
+               f"<p class='hash'>{d['sha256']}</p><p><button class='btn btn-ghost btn-sm' type='button' data-copy='{d['sha256']}' data-ok='{t('کپی شد','Copied')}'>{t('کپی هش','Copy hash')}</button></p>")
+    social = t('برای خبر نسخه‌های تازه، ما را در <a href="'+C.X_URL+'" rel="noopener">ایکس</a> یا <a href="'+C.INSTAGRAM+'" rel="noopener">اینستاگرام</a> دنبال کنید.',
+               'For news about new versions, follow us on <a href="'+C.X_URL+'" rel="noopener">X</a> or <a href="'+C.INSTAGRAM+'" rel="noopener">Instagram</a>.')
+    if C.SOURCE_URL:
+        social += ' ' + t(f'کد کامل برنامه در <a href="{C.SOURCE_URL}" rel="noopener">GitHub</a> در دسترس است.', f'The full source code is on <a href="{C.SOURCE_URL}" rel="noopener">GitHub</a>.')
+    notice = (f"<div class='pp-note glass' id='pp-top'>{svg('shield',22)}<span><b>{t('فایل مستقیم را نصب می‌کنید و Google Play Protect هشدار داد؟ نترسید.','Installing the direct file and Google Play Protect warned you? Don’t be afraid.')}</b> "
+              f"{t('چون سیدنا هنوز کاربر زیادی ندارد، گوگل آن را «کم‌شناخته» می‌داند و این پیام را نشان می‌دهد؛ نه به این دلیل که ویروسی پیدا شده است. روی «جزئیات بیشتر / More details» و بعد «<span class=\"ltr\">Install anyway</span>» بزنید.','Because Cidna doesn’t have many users yet, Google treats it as “not commonly downloaded” and shows this message — not because malware was found. Tap “More details”, then “Install anyway”.')}"
+              f" <a href='#play-protect'>{t('راهنمای تصویری ↓','Illustrated steps ↓')}</a></span></div>")
+    why = (f"<div class='why-grid'>"
+           f"<article class='glass'>{ico('gift')}<h3>{t('چرا این پیام می‌آید؟','Why does it appear?')}</h3><p>{t('برنامه‌های تازه و کم‌دانلودِ بیرون از Google Play هنوز «اعتبار» ندارند؛ Play Protect برای احتیاط هشدار می‌دهد.','New, low-download apps outside Google Play have no track record yet, so Play Protect warns out of caution.')}</p></article>"
+           f"<article class='glass'>{ico('shield')}<h3>{t('یعنی ویروس دارد؟','Does it mean a virus?')}</h3><p>{t('نه؛ این هشدار به‌تنهایی به معنای شناسایی بدافزار نیست. سیدنا متن‌باز است و تبلیغ و ردیاب ندارد.','No — the warning alone doesn’t mean malware was detected. Cidna is open source with no ads or trackers.')}</p></article>"
+           f"<article class='glass'>{ico('lock')}<h3>{t('چطور مطمئن شوم؟','How can I be sure?')}</h3><p>{t('هش فایل را با مقدار پایین همین صفحه مقایسه کنید، یا از کافه‌بازار و مایکت نصب کنید.','Compare the file’s hash with the value further down this page, or install from Cafe Bazaar or Myket.')}</p></article></div>")
+    hero_sec = section(f"<div class='band glass'><div><h2>{t('بگیرید و شروع کنید','Get it and start')}</h2><p>{t('رایگان، بدون تبلیغ، برای اندروید ۸ و بالاتر.','Free, ad-free, for Android 8 and up.')}</p></div>{store_buttons(L)}</div>{notice}<p class='mt'>{social}</p>", "tight")
+    pp_sec = section(f"<div id='play-protect'>{head(t('راهنمای تصویری: پیام Google Play Protect','Illustrated: the Google Play Protect message'), t('اگر در نصب فایل مستقیم این پیام را دیدید، همین سه قدم را بروید.','If you see this message while installing the direct file, follow these three steps.'))}{pp_widget(L)}{why}"
+                     f"<p class='more'><a href='{href(L,'guides/install-and-play-protect')}'>{t('آموزش کامل نصب ←','Full install guide →')}</a></p></div>")
+    safe = (f"<h2 id='safe'>{t('فقط از لینک‌های رسمی دریافت کنید','Only download from official links')}</h2>"
+            f"<p>{t('سیدنا متن‌باز است و هر کسی می‌تواند نسخهٔ خودش را بسازد؛ اما نسخه‌های غیررسمی ممکن است داده‌های شما را ببینند. اگر فایلی را از جای دیگری گرفته‌اید، دوباره از همین صفحه دریافت کنید. تغییردهندگان باید نام و نشان دیگری انتخاب کنند.','Cidna is open source, so anyone can build their own copy — but unofficial builds could see your data. If you got a file from somewhere else, download it again from this page. Forks must use a different name and icon.')}</p>")
+    direct = (f"<h2 id='direct'>{t('نصب فایل مستقیم (APK)','Installing the direct file (APK)')}</h2>"
+              f"<ol><li>{t('فایل را دریافت کنید.','Download the file.')}</li><li>{t('هنگام باز کردن، اندروید برای مرورگر یا مدیر فایل اجازهٔ «نصب برنامه‌های ناشناس» را می‌خواهد؛ فقط برای همین یک‌بار اجازه دهید.','When you open it, Android asks to allow “install unknown apps” for your browser or file manager — allow it just for this install.')}</li>"
+              f"<li>{t('اگر Play Protect هشدار داد، «جزئیات بیشتر» و بعد «Install anyway» را بزنید (<a href=\"#play-protect\">راهنمای بالا</a>).','If Play Protect warns you, tap “More details” then “Install anyway” (<a href=\"#play-protect\">see above</a>).')}</li>"
+              f"<li>{t('در صورت تمایل، هش فایل را با مقدار پایین همین صفحه مقایسه کنید.','Optionally compare the file’s hash with the value below on this page.')}</li><li>{t('نصب کنید و برنامه را باز کنید.','Install and open the app.')}</li></ol>")
+    details = f"<section class='sec'><div class='wrap'><article class='prose glass rimmed'><h2 id='info'>{t('مشخصات','Details')}</h2>{kv}{safe}{direct}{sha}</article></div></section>"
+    body = (f"<section class='page-hero'><div class='wrap'>{{{{CRUMBS}}}}<h1>{t('دریافت سیدنا','Download Cidna')}</h1><p class='lead'>{t('رایگان، بدون تبلیغ، برای اندروید. از هر راهی که برایتان راحت‌تر است.','Free, ad-free, for Android — choose whichever route suits you.')}</p></div></section>"
+            f"{hero_sec}{pp_sec}{details}")
     cr = [(t("خانه","Home"), url(L,"")), (t("دریافت برنامه","Download"), url(L,"download"))]
+    howto = {"@type": "HowTo", "name": t("نصب سیدنا و عبور از پیام Google Play Protect","Install Cidna and get past the Google Play Protect message"), "inLanguage": L,
+             "step": [{"@type": "HowToStep", "name": t("دیدن پیام","See the message"), "text": t("اگر Play Protect پیامی نشان داد، روی جزئیات بیشتر (More details) بزنید.","If Play Protect shows a message, tap More details.")},
+                      {"@type": "HowToStep", "name": t("ادامهٔ نصب","Continue"), "text": t("روی Install anyway بزنید.","Tap Install anyway.")},
+                      {"@type": "HowToStep", "name": t("باز کردن","Open"), "text": t("پس از نصب، Open را بزنید.","After installing, tap Open.")}]}
     return page(L, "download", t("دریافت سیدنا برای اندروید","Download Cidna for Android"),
-        t(f"دریافت رایگان سیدنا از {store_names('fa')}؛ برنامهٔ مدیریت مالی شخصی با رمزنگاری سرتاسری برای اندروید ۸ و بالاتر.",f"Download Cidna free from {store_names('en')} — an end-to-end encrypted personal finance app for Android 8+."),
-        body, crumbs=cr, keywords=t("دانلود سیدنا, دانلود برنامه مدیریت مالی, سیدنا کافه بازار, دانلود مستقیم سیدنا","download Cidna, Cidna APK, Cidna Cafe Bazaar, Cidna direct download"))
+        t(f"دریافت رایگان سیدنا از {store_names('fa')}؛ برنامهٔ مدیریت مالی شخصی با رمزنگاری سرتاسری برای اندروید ۸ و بالاتر. راهنمای پیام Play Protect هم اینجاست.",f"Download Cidna free from {store_names('en')} — an end-to-end encrypted personal finance app for Android 8+. Includes help with the Play Protect message."),
+        body, schema=[howto], crumbs=cr, keywords=t("دانلود سیدنا, دانلود برنامه مدیریت مالی, سیدنا کافه بازار, دانلود مستقیم سیدنا, Play Protect, Install anyway","download Cidna, Cidna APK, Cidna Cafe Bazaar, Cidna direct download, Play Protect, Install anyway"))
 
 # ── FAQ page ───────────────────────────────────────────────────────────
 def faq(L):
@@ -117,8 +147,8 @@ def security(L):
         t("خارج از پوشش رمزنگاری: فراداده‌ای که سرویس برای کار کردن لازم دارد (شماره موبایل، مشخصات نمایه، فهرست دستگاه‌ها، زمان و حجم ترافیک همگام‌سازی). به همین دلیل سیدنا را «دانش صفر» (zero-knowledge) معرفی نمی‌کنیم.","Not covered by the encryption: account metadata the service needs to operate (phone number, profile fields, device list, timing and size of sync traffic). That is why we do not call Cidna “zero-knowledge”."),
         t("اگر هم گذرواژه و هم کلید بازیابی را گم کنید، داده‌ی همگام‌شده قابل بازیابی نیست.","If you lose <b>both</b> the password and the recovery key, synced data cannot be recovered."),
         t("کتابخانه‌های امنیتی جایگزین ممیزی مستقل نیستند.","Security libraries are not a substitute for an independent audit."))+"</div>"),
-     ("report", t("گزارش آسیب‌پذیری","Reporting a vulnerability"), P(t(f"لطفاً مشکل امنیتی را به‌صورت خصوصی و از طریق ایمیل <a href='mailto:{C.EMAIL}?subject=Security'><span class='ltr'>{C.EMAIL}</span></a> گزارش دهید و آن را به‌صورت عمومی منتشر نکنید. <a href='/.well-known/security.txt'>security.txt</a>",
-        f"Please report security issues privately by email to <a href='mailto:{C.EMAIL}?subject=Security'><span class='ltr'>{C.EMAIL}</span></a> and do not open a public issue. <a href='/.well-known/security.txt'>security.txt</a>"))),
+     ("report", t("گزارش آسیب‌پذیری","Reporting a vulnerability"), P(t(f"مشکل امنیتی پیدا کرده‌اید؟ دو راه دارید: ارسال ایمیل به <a href='mailto:{C.EMAIL}?subject=Security'><span class='ltr'>{C.EMAIL}</span></a> (برای موارد حساس یا قابل‌سوءاستفاده)، یا ثبت یک Issue در <a href='{C.SOURCE_URL}/issues' rel='noopener'>مخزن GitHub برنامه</a>. توجه کنید که Issueهای GitHub عمومی‌اند؛ جزئیات قابل‌سوءاستفاده یا اطلاعات شخصی در آن ننویسید و فقط به وجود مشکل اشاره کنید تا جزئیات را از راه ایمیل بگیریم.",
+        f"Found a security issue? You have two options: email <a href='mailto:{C.EMAIL}?subject=Security'><span class='ltr'>{C.EMAIL}</span></a> (for sensitive or exploitable details), or open an Issue on the app’s <a href='{C.SOURCE_URL}/issues' rel='noopener'>GitHub repository</a>. Issues on GitHub are public, so don’t include exploitable details or personal data — just mention that there is a problem and we’ll ask for the details by email."))),
     ]
     return doc(L, "security", t("امنیت و رمزنگاری","Security & encryption"),
         t("مدل امنیتی سیدنا: رمزنگاری سرتاسری اطلاعات مالی، SQLCipher، Argon2id، پروتکل نسخهٔ ۲ و محدودیت‌ها به‌صورت صادقانه.","Cidna’s security model: end-to-end encrypted financial data, SQLCipher, Argon2id, protocol v2 — and its honest limits."),
@@ -156,7 +186,7 @@ def about(L):
     S = [
      ("why", t("چرا سیدنا؟","Why Cidna?"), "<p>"+t("بیشتر اپ‌های مالی برای کاربر انگلیسی‌زبان، تقویم میلادی و ذهنیت دلاری ساخته شده‌اند و پیش از اینکه ارزشی بدهند، اطلاعاتتان را می‌خواهند. سیدنا این رابطه را برعکس می‌کند: در چند ثانیه به‌عنوان مهمان شروع کنید، به فارسی یا انگلیسی ثبت کنید، تاریخ جلالی و تومان را بومی ببینید و اطلاعاتتان را روی گوشی خودتان نگه دارید. فقط وقتی همگام‌سازی چنددستگاهی خواستید، حساب بسازید.",
         "Most finance apps are built for English, Gregorian-calendar, dollar-thinking users and ask for your data before they give you value. Cidna flips that: start as a guest in seconds, record in Persian or English, see Jalali dates and Toman natively, and keep your records on your own phone. Create an account only when you want multi-device sync.")+"</p>"),
-     ("pillars", t("سه ستون","Three pillars"), "<ol><li>"+t("<b>محلی‌محور.</b> سوابق در پایگاه‌دادهٔ رمزنگاری‌شدهٔ روی گوشی است؛ استفاده سریع است و پس از ورود آفلاین هم کار می‌کند.","<b>Local-first.</b> Records live in an encrypted on-device database; use is fast and keeps working offline after sign-in.")+"</li><li>"+t("<b>حریم خصوصی از ابتدا.</b> اطلاعات مالی پیش از ارسال روی گوشی سرتاسری رمزنگاری می‌شود.","<b>Private by design.</b> Financial records are end-to-end encrypted on the phone before upload.")+"</li><li>"+t("<b>ساخته‌شده برای فارسی‌زبان و انگلیسی‌زبان.</b> راست‌به‌چپ و چپ‌به‌راست، تقویم جلالی، تومان/ریال.","<b>Made for Persian and English speakers.</b> RTL and LTR, Jalali calendar, Toman/Rial.")+"</li></ol>"),
+     ("pillars", t("سه ستون","Three pillars"), "<ol><li>"+t("<b>محلی‌محور.</b> سوابق در پایگاه‌دادهٔ رمزنگاری‌شدهٔ روی گوشی است؛ استفاده سریع است و آفلاین هم کار می‌کند: به‌عنوان مهمان از ابتدا، و با حساب پس از اولین ورود.","<b>Local-first.</b> Records live in an encrypted on-device database; use is fast and works offline — as a guest from the start, or with an account after the first sign-in.")+"</li><li>"+t("<b>حریم خصوصی از ابتدا.</b> اطلاعات مالی پیش از ارسال روی گوشی سرتاسری رمزنگاری می‌شود.","<b>Private by design.</b> Financial records are end-to-end encrypted on the phone before upload.")+"</li><li>"+t("<b>ساخته‌شده برای فارسی‌زبان و انگلیسی‌زبان.</b> راست‌به‌چپ و چپ‌به‌راست، تقویم جلالی، تومان/ریال.","<b>Made for Persian and English speakers.</b> RTL and LTR, Jalali calendar, Toman/Rial.")+"</li></ol>"),
      ("free", t("رایگان و متن‌باز","Free and open source"), "<p>"+t("سیدنا کاملاً رایگان است و بدون تبلیغ و ردیاب. کد آن تحت مجوز GNU AGPL نسخهٔ ۳ یا بالاتر منتشر شده است؛ نام و نشان «سیدنا / Cidna» تحت این مجوز نیست و فورک‌ها باید نام و آیکن دیگری بگذارند.","Cidna is completely free, with no ads or trackers. Its code is released under the GNU AGPL v3 or later; the “Cidna / سیدنا” name and logo are not licensed with it, so forks must use a different name and icon.")+f" <a href='{href(L,'licenses')}'>{t('مجوزها','Licenses')}</a></p>"),
      ("naming", t("دربارهٔ نام","About the name"), "<p>"+t("نام محصول در فارسی «سیدنا» و در انگلیسی «Cidna» است. «مدیریت بودجه» فقط توصیف کارکرد برنامه است.","The product is “سیدنا” in Persian and “Cidna” in English. “Budget Management” merely describes what the app does.")+"</p>"),
      ("provider", t("ارائه‌دهنده","Provider"), "<p>"+t(f"سیدنا توسط {C.PROVIDER_FA} (شخص حقیقی) ارائه می‌شود. تماس: ",f"Cidna is provided by {C.PROVIDER_EN} (an individual). Contact: ")+f"<a href='mailto:{C.EMAIL}'><span class='ltr'>{C.EMAIL}</span></a></p>"),

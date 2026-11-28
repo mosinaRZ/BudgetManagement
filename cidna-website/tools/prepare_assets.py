@@ -44,10 +44,10 @@ def cover(lang):
         d.text((x1 - w if rtl else x0, y), txt, font=font, fill=fill, **kw)
     if rtl:
         put("سیدنا", big, 130, (176, 228, 204)); put("پولتان، بالاخره آرام و روشن.", mid, 290, (225, 227, 224))
-        put("رایگان · رمزنگاری سرتاسری · آفلاین پس از ورود", sm, 370, (191, 201, 195)); put("مدیریت مالی شخصی برای اندروید", sm, 440, (137, 147, 142))
+        put("رایگان · رمزنگاری سرتاسری · آفلاین، حتی مهمان", sm, 370, (191, 201, 195)); put("مدیریت مالی شخصی برای اندروید", sm, 440, (137, 147, 142))
     else:
         put("Cidna", big, 120, (176, 228, 204)); put("Your money, finally calm.", mid, 280, (225, 227, 224))
-        put("Free · End-to-end encrypted · Offline after sign-in", sm, 350, (191, 201, 195)); put("Personal finance for Android", sm, 410, (137, 147, 142))
+        put("Free · End-to-end encrypted · Offline, even as a guest", sm, 350, (191, 201, 195)); put("Personal finance for Android", sm, 410, (137, 147, 142))
     bg.save(os.path.join(ROOT, f"static/img/og-cover-{lang}.png"), optimize=True)
 cover("fa"); cover("en")
 print("assets ok")

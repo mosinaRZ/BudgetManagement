@@ -23,7 +23,7 @@ for L in ("fa", "en"):
 write("404.html", P.not_found())
 write("sitemap.xml", seo.sitemap([(s, lm) for s, (_, lm) in REG.items()]))
 write("robots.txt", seo.robots()); write("llms.txt", seo.llms(G.GUIDES)); write("manifest.webmanifest", seo.manifest())
-write(".well-known/security.txt", seo.security_txt()); write("_headers", seo.headers()); write("_redirects", seo.redirects())
+write("_headers", seo.headers()); write("_redirects", seo.redirects())
 write("../deploy/nginx-cidna.conf", seo.nginx())
 shutil.copytree(os.path.join(ROOT, "static"), os.path.join(OUT, "assets"))
 print("pages:", len(REG) * 2 + 1, "→", OUT)

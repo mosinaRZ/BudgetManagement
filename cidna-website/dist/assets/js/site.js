@@ -54,7 +54,7 @@
   }
 
   /* ── scroll reveals with per-group stagger ── */
-  var sel = 'main :is(.sec-head,.page-hero h1,.page-hero .lead,.prose,.toc,.faq details,.linklist li,.band,.panel,.tile,.card,.journey li), .footer .foot-grid>div';
+  var sel = 'main :is(.sec-head,.page-hero h1,.page-hero .lead,.prose,.toc,.faq details,.linklist li,.band,.panel,.tile,.card,.journey li,.rv), .footer .foot-grid>div';
   var els = Array.prototype.filter.call(document.querySelectorAll(sel), function (el) { return !el.closest('.hero'); });
   var counts = new Map();
   els.forEach(function (el) {

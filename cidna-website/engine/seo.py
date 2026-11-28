@@ -18,7 +18,7 @@ def robots():
 def llms(guides):
     g = "\n".join(f"- [{x[2]}]({url('en','guides/'+x[0])}): {x[4]}" for x in guides)
     return f"""# Cidna (سیدنا)
-> Free Android personal finance, budgeting and savings app for Persian and English speakers. End-to-end encrypted financial records, usable offline after sign-in, Jalali & Gregorian calendars, Toman/Rial, no ads or trackers. Open source (AGPL-3.0-or-later).
+> Free Android personal finance, budgeting and savings app for Persian and English speakers. End-to-end encrypted financial records, usable offline (guest mode from the start, or after first sign-in), Jalali & Gregorian calendars, Toman/Rial, no ads or trackers. Open source (AGPL-3.0-or-later).
 
 ## Key pages
 - [Home]({url('en','')}): overview
@@ -39,14 +39,13 @@ def manifest():
         "background_color":"#091413","theme_color":"#408A71",
         "icons":[{"src":"/assets/img/apple-touch-icon.png","sizes":"512x512","type":"image/png","purpose":"any"}]}, ensure_ascii=False, indent=2)
 
-def security_txt():
-    return f"Contact: mailto:{C.EMAIL}\nExpires: 2027-10-24T00:00:00.000Z\nPreferred-Languages: fa, en\nCanonical: {C.DOMAIN}/.well-known/security.txt\nPolicy: {url('en','security')}\n"
-
 CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
 
 def redirects():
     """مسیرهای قدیمی/اپ → صفحه‌های وب‌سایت (Netlify / Cloudflare Pages)"""
-    return "\n".join(["/privacy-policy /privacy/ 301", "/privacy-policy/ /privacy/ 301", "/en/privacy-policy /en/privacy/ 301", "/en/privacy-policy/ /en/privacy/ 301"]) + "\n"
+    return "\n".join(["/privacy-policy /privacy/ 301", "/privacy-policy/ /privacy/ 301", "/en/privacy-policy /en/privacy/ 301", "/en/privacy-policy/ /en/privacy/ 301",
+                      "/guides/limits-and-piggy-banks /guides/spending-limits/ 301", "/guides/limits-and-piggy-banks/ /guides/spending-limits/ 301",
+                      "/en/guides/limits-and-piggy-banks /en/guides/spending-limits/ 301", "/en/guides/limits-and-piggy-banks/ /en/guides/spending-limits/ 301"]) + "\n"
 
 def headers():
     return f"/*\n  Content-Security-Policy: {CSP}\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n"
@@ -92,6 +91,8 @@ server {{
     location = /privacy-policy    {{ return 301 /privacy/; }}
     location = /privacy-policy/   {{ return 301 /privacy/; }}
     location = /en/privacy-policy {{ return 301 /en/privacy/; }}
+    location ~ ^/guides/limits-and-piggy-banks/?$    {{ return 301 /guides/spending-limits/; }}
+    location ~ ^/en/guides/limits-and-piggy-banks/?$ {{ return 301 /en/guides/spending-limits/; }}
 
     # /index.html → آدرس تمیز، و افزودن / انتهایی (جلوگیری از محتوای تکراری)
     location ~ ^(.*)/index\\.html$ {{ return 301 $1/; }}

@@ -93,6 +93,7 @@ def page(L, slug, title, desc, body, schema=None, crumbs=None, og_type="website"
 <script src="{asset('js/theme.js')}"></script>
 <link rel="stylesheet" href="{asset('css/site.css')}">
 <link rel="stylesheet" href="{asset('css/liquid-glass.css')}">
+<link rel="stylesheet" href="{asset('css/pro.css')}">
 <script type="application/ld+json">{ld}</script>
 </head>
 <body class="lang-{L}">
@@ -111,8 +112,8 @@ def page(L, slug, title, desc, body, schema=None, crumbs=None, og_type="website"
 <footer class="footer"><div class="wrap">
   <div class="foot-grid">
     <div class="foot-brand"><a class="brand" href="{href(L,'')}">{LOGO2}<span>{brand}</span></a>
-      <p>{t('مدیریت مالی شخصی برای اندروید؛ رایگان، با رمزنگاری سرتاسری و آفلاین پس از ورود.','Personal finance for Android — free, end-to-end encrypted, and usable offline after sign-in.')}</p></div>
-    <div><h3>{t('محصول','Product')}</h3><a href="{href(L,'features')}">{t('امکانات','Features')}</a><a href="{href(L,'download')}">{t('دریافت برنامه','Download')}</a><a href="{href(L,'guides')}">{t('آموزش‌ها','Guides')}</a><a href="{href(L,'faq')}">{t('سوالات متداول','FAQ')}</a></div>
+      <p>{t('مدیریت مالی شخصی برای اندروید؛ رایگان، با رمزنگاری سرتاسری و آفلاین؛ حتی به‌عنوان مهمان.','Personal finance for Android — free, end-to-end encrypted, and usable offline — even as a guest.')}</p></div>
+    <div><h3>{t('محصول','Product')}</h3><a href="{href(L,'features')}">{t('امکانات','Features')}</a><a href="{href(L,'download')}">{t('دریافت برنامه','Download')}</a><a href="{href(L,'guides')}">{t('آموزش‌ها','Guides')}</a><a href="{href(L,'faq')}">{t('سوالات متداول','FAQ')}</a>{f"<a href='{C.SOURCE_URL}' rel='noopener'>{svg('code',16)}{t('کد منبع (GitHub)','Source code (GitHub)')}</a>" if C.SOURCE_URL else ''}</div>
     <div><h3>{t('اعتماد و حقوقی','Trust & legal')}</h3><a href="{href(L,'security')}">{t('امنیت','Security')}</a><a href="{href(L,'privacy')}">{t('حریم خصوصی','Privacy policy')}</a><a href="{href(L,'terms')}">{t('قوانین و مقررات','Terms of service')}</a><a href="{href(L,'licenses')}">{t('مجوزهای متن‌باز','Open-source licenses')}</a><a href="{href(L,'account-deletion')}">{t('حذف حساب','Delete account')}</a></div>
     <div><h3>{t('ارتباط با ما','Contact')}</h3>{''.join(f"<a href='{h}' rel='noopener'>{svg(i,16)}{n}</a>" for i,n,h in social_links(L))}<a href="{href(L,'about')}">{t('درباره سیدنا','About Cidna')}</a></div>
   </div>
@@ -122,4 +123,5 @@ def page(L, slug, title, desc, body, schema=None, crumbs=None, og_type="website"
 <nav class="dock" aria-label="{t('ناوبری موبایل','Mobile navigation')}"><div class="dock-pill">{dock}</div><a class="fab" href="{href(L,'download')}" aria-label="{t('دریافت برنامه','Download the app')}">{svg('download',26)}</a></nav>
 <script src="{asset('js/site.js')}" defer></script>
 <script src="{asset('js/glass.js')}" defer></script>
+<script src="{asset('js/pro.js')}" defer></script>
 </body></html>"""

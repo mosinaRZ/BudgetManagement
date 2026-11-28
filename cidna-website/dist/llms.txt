@@ -1,5 +1,5 @@
 # Cidna (سیدنا)
-> Free Android personal finance, budgeting and savings app for Persian and English speakers. End-to-end encrypted financial records, usable offline after sign-in, Jalali & Gregorian calendars, Toman/Rial, no ads or trackers. Open source (AGPL-3.0-or-later).
+> Free Android personal finance, budgeting and savings app for Persian and English speakers. End-to-end encrypted financial records, usable offline (guest mode from the start, or after first sign-in), Jalali & Gregorian calendars, Toman/Rial, no ads or trackers. Open source (AGPL-3.0-or-later).
 
 ## Key pages
 - [Home](https://cidna.ir/en/): overview
@@ -12,12 +12,19 @@
 - [Persian site](https://cidna.ir/)
 
 ## Guides
-- [Getting started with Cidna: from install to first sign-in](https://cidna.ir/en/guides/getting-started/): Guest or account? How to start, where to keep your recovery key and how to turn on the app lock.
-- [Recording a transaction in Cidna: manual, voice and quick](https://cidna.ir/en/guides/add-transaction/): Log an expense or income in seconds — with a category, a note and swipe-to-save.
-- [Spending limits and savings piggy banks in Cidna](https://cidna.ir/en/guides/limits-and-piggy-banks/): Set a limit per category and create a piggy bank per goal, straight from the home screen.
-- [Using Cidna offline, and how sync works](https://cidna.ir/en/guides/offline-and-sync/): After the first sign-in it works with no internet. What works offline and when things sync.
-- [Exporting to PDF and Excel, and sharing a transaction](https://cidna.ir/en/guides/export-and-share/): Create reports from your records and send a transaction as an image card.
-- [Securing your account: lock, fingerprint and devices](https://cidna.ir/en/guides/secure-your-account/): Set up the app lock, biometric sign-in, signed-in devices and your recovery key properly.
+- [Installing Cidna and the Google Play Protect warning — tap “Install anyway”](https://cidna.ir/en/guides/install-and-play-protect/): If you see a Play Protect message while installing the direct file, don’t worry. Why it appears and exactly what to tap.
+- [Getting started with Cidna: guest or account, recovery key and lock](https://cidna.ir/en/guides/getting-started/): Guest or account? How to start, where to keep your recovery key and how to turn on the app lock.
+- [A tour of Cidna’s home screen: where is everything?](https://cidna.ir/en/guides/app-tour/): Notifications, balance, piggy banks, limits, debts and the bottom bar — know them all in one place.
+- [Recording a transaction in Cidna: typed, spoken and swipe-to-save](https://cidna.ir/en/guides/add-transaction/): Log an expense or income in seconds — with a category, date, note and swipe-to-save.
+- [Browsing, searching and editing transactions](https://cidna.ir/en/guides/manage-transactions/): Time tabs, the advanced filter, search (even by voice) and edit, delete or share for every transaction.
+- [Managing categories and choosing icons](https://cidna.ir/en/guides/manage-categories/): Create and edit expense and income categories and pick an icon from the icon sphere.
+- [Spending limits in Cidna: a ceiling for each category](https://cidna.ir/en/guides/spending-limits/): Set a ceiling and period per category, see the daily cap and get alerts at 50%, 80% and 100%.
+- [Savings piggy banks in Cidna: deposits, withdrawals and monthly deposits](https://cidna.ir/en/guides/piggy-banks/): Create a piggy bank per goal, watch its progress and schedule monthly deposits.
+- [Debts and receivables in Cidna: installments, partial payments and due dates](https://cidna.ir/en/guides/debts-in-app/): Record the counterparty, amount, installments and due date and follow progress with “Pay / receive”.
+- [Reading Stats & analytics: indicators and charts](https://cidna.ir/en/guides/read-analytics/): Understand the financial indicators, balance trend, time comparison and spending breakdown — and decide with them.
+- [Exporting to PDF and Excel, and sharing a transaction](https://cidna.ir/en/guides/export-and-share/): Create reports for any period and send a transaction as an image card.
+- [Using Cidna offline, and how sync works](https://cidna.ir/en/guides/offline-and-sync/): As a guest from the very start, or with an account after the first sign-in, it works with no internet. What works offline and when things sync.
+- [Securing your account: lock, fingerprint, devices and recovery key](https://cidna.ir/en/guides/secure-your-account/): Set up the app lock, biometric sign-in, signed-in devices and your recovery key properly.
 - [How to build a budget: a practical guide](https://cidna.ir/en/guides/how-to-budget/): Learn budgeting from scratch: income, categories, spending limits and monthly reviews.
 - [Track daily expenses without burning out](https://cidna.ir/en/guides/track-expenses/): A few simple habits that turn expense tracking from a chore into a 30-second routine.
 - [Goal-based saving: from piggy banks to monthly deposits](https://cidna.ir/en/guides/savings-goals/): Define financial goals and reach them with scheduled deposits.
