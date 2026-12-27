@@ -48,8 +48,8 @@ func (f *fakeUsers) IncrementSessionVersion(_ context.Context, id string) (uint6
 	f.sessionBump[id]++
 	return 1, nil
 }
-func (f *fakeUsers) UpdateProfile(_ context.Context, id, first, last string, _ entity.Gender, _ string) error {
-	f.users[id].FirstName, f.users[id].LastName = first, last
+func (f *fakeUsers) UpdateProfile(_ context.Context, id string, p entity.ProfilePatch) error {
+	f.users[id].FirstName, f.users[id].LastName = *p.FirstName, *p.LastName
 	return nil
 }
 

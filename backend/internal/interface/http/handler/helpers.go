@@ -9,7 +9,6 @@ import (
 	"github.com/go-playground/validator/v10"
 
 	"github.com/mosinaRZ/finance-sync-backend/internal/domain/apperror"
-	"github.com/mosinaRZ/finance-sync-backend/internal/pkg/response"
 )
 
 const maxJSONBodyBytes = 6 * 1024 * 1024
@@ -46,8 +45,4 @@ func validateRequest(v *validator.Validate, value any) error {
 		return apperror.ErrValidation("validation failed")
 	}
 	return nil
-}
-
-func writeMethodNotAllowed(w http.ResponseWriter) {
-	response.Error(w, apperror.ErrBadRequest("method not allowed"))
 }

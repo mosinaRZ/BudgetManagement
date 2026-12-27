@@ -65,6 +65,11 @@ class FakeSyncLocalDataSource : SyncLocalDataSource {
         mutations.removeAll { it.isDeleted && it.serverRevision <= serverRevision }
     }
 
+    override suspend fun pendingChangeCount(): Int = mutations.count { it.version > it.lastSyncedVersion }
+
+    override suspend fun clearAccountDataIfSynced(): Int =
+        pendingChangeCount().also { if (it == 0) clearAccountData() }
+
     override suspend fun clearAccountData() {
         mutations.clear()
     }

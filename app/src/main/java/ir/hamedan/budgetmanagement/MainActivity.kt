@@ -458,6 +458,7 @@ class MainActivity : FragmentActivity() {
         val navController = rememberNavController()
         val app = LocalContext.current.applicationContext as BudgetApp
         val authScope = rememberCoroutineScope()
+        val signOut = ir.hamedan.budgetmanagement.ui.components.rememberSignOut(app.container.authRepository, authScope)
         val sessionAuthenticated by app.container.authSessionStore.authenticated.collectAsState()
         // A guest workspace is an open session too, but it has no server session behind it.
         val guestSession by app.container.guestModeStore.session.collectAsState()
@@ -1033,8 +1034,7 @@ class MainActivity : FragmentActivity() {
                 AdminRootScreen(
                     selfUserId = app.container.authSessionStore.userId().orEmpty(),
                     onSignOut = {
-                        authScope.launch {
-                            app.container.authRepository.logout()
+                        signOut {
                             navController.navigate(AppRoute.Login()) {
                                 popUpTo(AppRoute.AdminRoot) { inclusive = true }
                             }
@@ -1259,16 +1259,17 @@ class MainActivity : FragmentActivity() {
                                     navController.navigate(AppRoute.Devices)
                                 },
                                 onLoginClick = {
-                                    authScope.launch {
-                                        if (app.container.guestModeStore.isSessionActive) {
-                                            // Guest data stays on the device; only the session ends.
-                                            app.container.guestModeManager.endSession()
-                                        } else {
-                                            app.container.authRepository.logout()
-                                        }
+                                    val toLogin = {
                                         navController.navigate(AppRoute.Login()) {
                                             popUpTo(AppRoute.MainStructure) { inclusive = true }
                                         }
+                                    }
+                                    if (app.container.guestModeStore.isSessionActive) {
+                                        // Guest data stays on the device; only the session ends.
+                                        app.container.guestModeManager.endSession()
+                                        toLogin()
+                                    } else {
+                                        signOut(toLogin)
                                     }
                                 },
                                 onAccountDeleted = {

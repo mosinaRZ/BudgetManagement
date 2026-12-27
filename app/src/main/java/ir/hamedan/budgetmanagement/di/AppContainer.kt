@@ -104,7 +104,8 @@ class AppContainer(context: Context) {
             store = guestModeStore,
             userDao = database.userDao(),
             syncStateRepository = syncStateRepository,
-            syncLocalDataSource = syncLocalDataSource
+            syncLocalDataSource = syncLocalDataSource,
+            isAccountSignedIn = { authSessionStore.isAuthenticated() }
         )
     }
 

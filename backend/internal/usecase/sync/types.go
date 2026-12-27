@@ -23,7 +23,15 @@ type SyncInput struct {
 	Changes         []SyncChange
 }
 
+type SyncAck struct {
+	EntityType     string
+	EntityID       string
+	Version        int
+	ServerRevision uint64
+}
+
 type SyncOutput struct {
+	Accepted      []SyncAck
 	ServerChanges []SyncChange
 	Conflicts     []SyncChange
 	NextCursor    uint64

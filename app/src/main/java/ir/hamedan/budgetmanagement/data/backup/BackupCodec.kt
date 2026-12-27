@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.backup
 
+import ir.hamedan.budgetmanagement.utils.IconRepair
 import ir.hamedan.budgetmanagement.data.local.models.BudgetLimitEntity
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
@@ -90,7 +91,7 @@ object BackupCodec {
                 categories = list(root, "categories") {
                     CategoryEntity(
                         id = it.getString("id"), title = it.getString("title"),
-                        iconName = it.optString("iconName", ""), iconEmoji = it.optString("iconEmoji", "📁"),
+                        iconName = it.optString("iconName", ""), iconEmoji = IconRepair.repair(it.optString("iconEmoji", "📁")),
                         isExpense = it.optBoolean("isExpense", true), isSystem = it.optBoolean("isSystem", false),
                         createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt")
                     )
@@ -134,7 +135,7 @@ object BackupCodec {
                     SavingGoalEntity(
                         id = it.getString("id"), title = it.getString("title"),
                         targetAmount = it.getLong("targetAmount"), currentAmount = it.optLong("currentAmount", 0L),
-                        monthlyAmount = it.optLong("monthlyAmount", 0L), icon = it.optString("icon", "🎯"),
+                        monthlyAmount = it.optLong("monthlyAmount", 0L), icon = IconRepair.repair(it.optString("icon", "🎯")),
                         lastAutoDepositTimestamp = it.optLong("lastAutoDepositTimestamp", 0L),
                         createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt")
                     )

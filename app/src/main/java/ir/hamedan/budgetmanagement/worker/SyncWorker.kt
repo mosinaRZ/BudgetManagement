@@ -23,6 +23,7 @@ class SyncWorker(
             when (val result = app.container.syncEngine.sync()) {
                 SyncEngine.SyncResult.NotAuthenticated,
                 SyncEngine.SyncResult.ReauthenticationRequired -> Result.success()
+                is SyncEngine.SyncResult.Incomplete -> Result.retry()
                 is SyncEngine.SyncResult.Success -> {
                     // Device alerts are best-effort and must never change the sync outcome.
                     runCatching {

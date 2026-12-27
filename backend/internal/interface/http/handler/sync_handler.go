@@ -96,6 +96,10 @@ func dtoToUsecaseChange(c dto.SyncChangeDTO) (syncUsecase.SyncChange, error) {
 
 func usecaseToDTO(result syncUsecase.SyncOutput) dto.SyncResponse {
 	out := dto.SyncResponse{ServerChanges: make([]dto.SyncChangeDTO, 0, len(result.ServerChanges)), Conflicts: make([]dto.SyncChangeDTO, 0, len(result.Conflicts)), NextCursor: strconv.FormatUint(result.NextCursor, 10), HasMore: result.HasMore, SyncedAt: result.SyncedAt}
+	out.Accepted = make([]dto.SyncAckDTO, 0, len(result.Accepted))
+	for _, a := range result.Accepted {
+		out.Accepted = append(out.Accepted, dto.SyncAckDTO{EntityType: a.EntityType, EntityID: a.EntityID, Version: a.Version, ServerRevision: a.ServerRevision})
+	}
 	for _, change := range result.ServerChanges {
 		out.ServerChanges = append(out.ServerChanges, changeToDTO(change))
 	}

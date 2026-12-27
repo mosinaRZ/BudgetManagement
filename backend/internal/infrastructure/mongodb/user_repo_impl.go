@@ -72,15 +72,25 @@ func (r *userRepo) Update(ctx context.Context, u *entity.User) error {
 	}
 	return nil
 }
-func (r *userRepo) UpdateProfile(ctx context.Context, userID, firstName, lastName string, gender entity.Gender, birthDate string) error {
+func (r *userRepo) UpdateProfile(ctx context.Context, userID string, patch entity.ProfilePatch) error {
 	oid, err := primitive.ObjectIDFromHex(userID)
 	if err != nil {
 		return apperror.ErrNotFound("user not found")
 	}
-	res, err := r.c.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": bson.M{
-		"firstName": firstName, "lastName": lastName, "gender": gender, "birthDate": birthDate,
-		"updatedAt": time.Now().UTC(),
-	}})
+	set := bson.M{"updatedAt": time.Now().UTC()}
+	if patch.FirstName != nil {
+		set["firstName"] = *patch.FirstName
+	}
+	if patch.LastName != nil {
+		set["lastName"] = *patch.LastName
+	}
+	if patch.Gender != nil {
+		set["gender"] = *patch.Gender
+	}
+	if patch.BirthDate != nil {
+		set["birthDate"] = *patch.BirthDate
+	}
+	res, err := r.c.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": set})
 	if err != nil {
 		return apperror.ErrInternal("failed to update profile", err)
 	}

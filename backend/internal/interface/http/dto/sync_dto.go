@@ -23,7 +23,17 @@ type SyncRequest struct {
 	Changes         []SyncChangeDTO `json:"changes" validate:"max=100,dive"`
 }
 
+// SyncAckDTO acknowledges one submitted change. Added after protocol version 1 shipped: older
+// apps ignore the field, and newer apps fall back to the pulled changes when it is absent.
+type SyncAckDTO struct {
+	EntityType     string `json:"entityType"`
+	EntityID       string `json:"entityId"`
+	Version        int    `json:"version"`
+	ServerRevision uint64 `json:"serverRevision"`
+}
+
 type SyncResponse struct {
+	Accepted      []SyncAckDTO    `json:"accepted"`
 	ServerChanges []SyncChangeDTO `json:"changes"`
 	Conflicts     []SyncChangeDTO `json:"conflicts"`
 	NextCursor    string          `json:"nextCursor"`

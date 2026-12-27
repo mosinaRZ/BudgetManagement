@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.network
 
+import ir.hamedan.budgetmanagement.data.sync.SyncAcks
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,8 +47,23 @@ class SyncApi(private val client: AuthenticatedApiClient) {
             changes = parseChanges(json.optJSONArray("changes")),
             conflicts = parseChanges(json.optJSONArray("conflicts")),
             nextCursor = json.optString("nextCursor").toLongOrNull() ?: cursor,
-            hasMore = json.optBoolean("hasMore", false)
+            hasMore = json.optBoolean("hasMore", false),
+            accepted = parseAccepted(json.optJSONArray("accepted"))
         )
+    }
+
+    /** `null` means the server predates explicit acknowledgements. */
+    private fun parseAccepted(array: JSONArray?): List<SyncAcks.Ack>? {
+        if (array == null) return null
+        return List(array.length()) { i ->
+            val item = array.getJSONObject(i)
+            SyncAcks.Ack(
+                entityType = item.getString("entityType"),
+                entityId = item.getString("entityId"),
+                version = item.getInt("version"),
+                serverRevision = item.getLong("serverRevision")
+            )
+        }
     }
 
     private fun parseChanges(array: JSONArray?): List<SyncChange> {
@@ -88,6 +104,7 @@ class SyncApi(private val client: AuthenticatedApiClient) {
         val changes: List<SyncChange>,
         val conflicts: List<SyncChange>,
         val nextCursor: Long,
-        val hasMore: Boolean
+        val hasMore: Boolean,
+        val accepted: List<SyncAcks.Ack>? = null
     )
 }

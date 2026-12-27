@@ -81,7 +81,7 @@ func (r *syncRepositoryImpl) Sync(ctx context.Context, req repository.SyncReques
 			return nil, apperror.ErrInternal("failed to read sync operation", err)
 		}
 
-		conflicts, err := r.applyRecords(sc, req)
+		accepted, conflicts, err := r.applyRecords(sc, req)
 		if err != nil {
 			return nil, err
 		}
@@ -89,9 +89,10 @@ func (r *syncRepositoryImpl) Sync(ctx context.Context, req repository.SyncReques
 		if err != nil {
 			return nil, err
 		}
-		result = repository.SyncResult{ServerChanges: pulled, Conflicts: conflicts, NextCursor: next, HasMore: more}
+		result = repository.SyncResult{Accepted: accepted, ServerChanges: pulled, Conflicts: conflicts, NextCursor: next, HasMore: more}
 
 		op = syncOperationModel{UserID: req.UserID, RequestID: req.RequestID, Fingerprint: syncRequestFingerprint(req), NextCursor: int64(next), HasMore: more, CreatedAt: time.Now().UTC()}
+		op.Accepted = toAckModels(accepted)
 		op.ServerChanges = toModels(pulled)
 		op.Conflicts = toModels(conflicts)
 		if _, err = r.db.Collection(syncOperationsCollectionName).InsertOne(sc, op); err != nil {
@@ -177,10 +178,11 @@ func validateSyncRequest(req repository.SyncRequest) error {
 	return nil
 }
 
-func (r *syncRepositoryImpl) applyRecords(ctx mongo.SessionContext, req repository.SyncRequest) ([]*entity.SyncRecord, error) {
+func (r *syncRepositoryImpl) applyRecords(ctx mongo.SessionContext, req repository.SyncRequest) ([]repository.SyncAck, []*entity.SyncRecord, error) {
 	if len(req.Records) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
+	accepted := make([]repository.SyncAck, 0, len(req.Records))
 	conflicts := make([]*entity.SyncRecord, 0)
 	toWrite := make([]*entity.SyncRecord, 0, len(req.Records))
 	// Net growth of the account's stored data caused by toWrite (see reserveStorage).
@@ -195,7 +197,7 @@ func (r *syncRepositoryImpl) applyRecords(ctx mongo.SessionContext, req reposito
 		incoming.UserID = req.UserID
 		existing, err := r.findExisting(ctx, req.UserID, incoming.EntityType, incoming.EntityID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if existing == nil {
 			toWrite = append(toWrite, incoming)
@@ -210,39 +212,41 @@ func (r *syncRepositoryImpl) applyRecords(ctx mongo.SessionContext, req reposito
 		case incoming.Version < existing.Version:
 			conflicts = append(conflicts, existing.ToEntity())
 		case samePayload(existing, incoming):
-			// Exact replay of the same logical version: idempotent no-op.
+			// Exact replay of the same logical version: idempotent no-op, still acknowledged.
+			accepted = append(accepted, ackOf(incoming, uint64(existing.ServerRevision)))
 		default:
 			conflicts = append(conflicts, existing.ToEntity())
 		}
 	}
 	if len(toWrite) == 0 {
-		return conflicts, nil
+		return accepted, conflicts, nil
 	}
 	// Enforce the storage quota before anything is written. The whole request is rejected if it
 	// would push the account over a limit; the transaction rolls back, so nothing is half-applied.
 	if err := r.reserveStorage(ctx, req.UserID, deltaRecords, deltaBytes); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	start, err := r.allocateRevisions(ctx, req.UserID, len(toWrite))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	writes := make([]mongo.WriteModel, 0, len(toWrite))
 	for i, rec := range toWrite {
 		rec.ServerRevision = start + uint64(i)
 		model, err := models.FromEntity(rec)
 		if err != nil {
-			return nil, apperror.ErrInternal("invalid sync record", err)
+			return nil, nil, apperror.ErrInternal("invalid sync record", err)
 		}
 		filter := bson.M{"userId": model.UserID, "entityType": model.EntityType, "entityId": model.EntityID}
 		update := bson.M{"$set": bson.M{"ciphertext": model.Ciphertext, "nonce": model.Nonce, "version": model.Version, "updatedAt": model.UpdatedAt, "isDeleted": model.IsDeleted, "deviceId": model.DeviceID, "serverRevision": model.ServerRevision, "encryptionKeyVersion": model.EncryptionKeyVersion}, "$setOnInsert": bson.M{"userId": model.UserID, "entityType": model.EntityType, "entityId": model.EntityID}}
+		accepted = append(accepted, ackOf(rec, rec.ServerRevision))
 		writes = append(writes, mongo.NewUpdateOneModel().SetFilter(filter).SetUpdate(update).SetUpsert(true))
 	}
 	if _, err := r.collection.BulkWrite(ctx, writes, options.BulkWrite().SetOrdered(true)); err != nil {
-		return nil, apperror.ErrInternal("failed to write sync records", err)
+		return nil, nil, apperror.ErrInternal("failed to write sync records", err)
 	}
-	return conflicts, nil
+	return accepted, conflicts, nil
 }
 
 // recordBytes is what a record counts against the byte quota: its ciphertext and nonce.
@@ -438,6 +442,18 @@ func (r *syncRepositoryImpl) pullPage(ctx mongo.SessionContext, userID string, c
 	return records, next, hasMore, nil
 }
 
+func ackOf(r *entity.SyncRecord, revision uint64) repository.SyncAck {
+	return repository.SyncAck{EntityType: r.EntityType, EntityID: r.EntityID, Version: r.Version, ServerRevision: revision}
+}
+
+func toAckModels(in []repository.SyncAck) []syncAckModel {
+	out := make([]syncAckModel, 0, len(in))
+	for _, a := range in {
+		out = append(out, syncAckModel{EntityType: string(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: int64(a.ServerRevision)})
+	}
+	return out
+}
+
 func toModels(in []*entity.SyncRecord) []models.SyncRecordModel {
 	out := make([]models.SyncRecordModel, 0, len(in))
 	for _, e := range in {
@@ -455,7 +471,11 @@ func operationToResult(op *syncOperationModel) repository.SyncResult {
 	for i := range op.Conflicts {
 		conf = append(conf, op.Conflicts[i].ToEntity())
 	}
-	return repository.SyncResult{ServerChanges: server, Conflicts: conf, NextCursor: repository.SyncCursor(op.NextCursor), HasMore: op.HasMore}
+	accepted := make([]repository.SyncAck, 0, len(op.Accepted))
+	for _, a := range op.Accepted {
+		accepted = append(accepted, repository.SyncAck{EntityType: entity.EntityType(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: uint64(a.ServerRevision)})
+	}
+	return repository.SyncResult{Accepted: accepted, ServerChanges: server, Conflicts: conf, NextCursor: repository.SyncCursor(op.NextCursor), HasMore: op.HasMore}
 }
 
 var _ repository.SyncRepository = (*syncRepositoryImpl)(nil)

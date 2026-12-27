@@ -18,4 +18,22 @@
     <string name="widget_preview_amount">۱۲٬۵۰۰٬۰۰۰</string>
     <string name="widget_preview_income">درآمد</string>
     <string name="widget_preview_expense">هزینه</string>
+
+    <string name="unsynced_title">تغییرات هنوز همگام‌سازی نشده</string>
+    <plurals name="unsynced_message">
+        <item quantity="one">%1$d رکورد فقط روی همین دستگاه است و هنوز به سرور نرسیده است.</item>
+        <item quantity="other">%1$d رکورد فقط روی همین دستگاه است و هنوز به سرور نرسیده است.</item>
+    </plurals>
+    <string name="unsynced_retry">تلاش دوباره</string>
+    <string name="unsynced_sign_in_previous">ورود به حساب قبلی</string>
+    <string name="unsynced_keep">نگه‌داشتن روی دستگاه</string>
+    <string name="unsynced_delete">حذف…</string>
+    <string name="unsynced_delete_title">تغییرات همگام‌نشده حذف شوند؟</string>
+    <plurals name="unsynced_delete_message">
+        <item quantity="one">%1$d رکورد برای همیشه حذف می‌شود و قابل بازگشت نیست.</item>
+        <item quantity="other">%1$d رکورد برای همیشه حذف می‌شود و قابل بازگشت نیست.</item>
+    </plurals>
+    <string name="unsynced_delete_confirm">حذف برای همیشه</string>
+    <string name="unsynced_back">بازگشت</string>
+    <string name="unsynced_sign_out_failed">خروج انجام نشد. دوباره تلاش کنید.</string>
 </resources>

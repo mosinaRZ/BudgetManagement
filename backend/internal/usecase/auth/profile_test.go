@@ -30,9 +30,9 @@ func TestGetProfileReturnsAccountProfile(t *testing.T) {
 
 func TestUpdateProfileRejectsFutureBirthDate(t *testing.T) {
 	svc := NewService(&mocks.MockUserRepository{}, &mocks.MockRefreshTokenRepository{}, testKeys, time.Minute, time.Hour)
+	future := time.Now().UTC().Add(48 * time.Hour).Format("2006-01-02")
 	_, err := svc.UpdateProfile(context.Background(), UpdateProfileInput{
-		UserID: "u1", FirstName: "A", LastName: "B",
-		Gender: entity.GenderFemale, BirthDate: time.Now().UTC().Add(24 * time.Hour).Format("2006-01-02"),
+		UserID: "u1", BirthDate: &future,
 	})
 	if err == nil {
 		t.Fatal("expected future birth date to be rejected")

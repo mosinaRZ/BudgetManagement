@@ -13,5 +13,13 @@ type syncOperationModel struct {
 	HasMore       bool                     `bson:"hasMore"`
 	ServerChanges []models.SyncRecordModel `bson:"serverChanges"`
 	Conflicts     []models.SyncRecordModel `bson:"conflicts"`
+	Accepted      []syncAckModel           `bson:"accepted"`
 	CreatedAt     time.Time                `bson:"createdAt"`
+}
+
+type syncAckModel struct {
+	EntityType     string `bson:"entityType"`
+	EntityID       string `bson:"entityId"`
+	Version        int    `bson:"version"`
+	ServerRevision int64  `bson:"serverRevision"`
 }

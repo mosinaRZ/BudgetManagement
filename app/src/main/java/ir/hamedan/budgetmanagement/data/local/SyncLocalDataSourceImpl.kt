@@ -94,20 +94,38 @@ class SyncLocalDataSourceImpl(
         database.syncMetadataDao().deleteSyncedTombstones(serverRevision)
     }
 
-    override suspend fun clearAccountData() {
-        database.withTransaction {
-            database.syncMetadataDao().clearAll()
-            database.transactionDao().clearAll()
-            database.categoryDao().clearAll()
-            database.savingGoalDao().clearAll()
-            database.budgetLimitDao().clearAll()
-            database.debtCreditDao().clearAll()
-            database.savingGoalOperationDao().clearAll()
-            database.debtPaymentDao().clearAll()
-            database.notificationDao().clearAll()
-            database.userDao().clearAll()
-            database.syncStateDao().resetCursor()
+    override suspend fun pendingChangeCount(): Int = database.syncMetadataDao().countPending()
+
+    override suspend fun clearAccountDataIfSynced(): Int {
+        val pending = database.withTransaction {
+            val count = database.syncMetadataDao().countPending()
+            if (count == 0) clearTables()
+            count
         }
+        if (pending == 0) clearDrafts()
+        return pending
+    }
+
+    override suspend fun clearAccountData() {
+        database.withTransaction { clearTables() }
+        clearDrafts()
+    }
+
+    private suspend fun clearTables() {
+        database.syncMetadataDao().clearAll()
+        database.transactionDao().clearAll()
+        database.categoryDao().clearAll()
+        database.savingGoalDao().clearAll()
+        database.budgetLimitDao().clearAll()
+        database.debtCreditDao().clearAll()
+        database.savingGoalOperationDao().clearAll()
+        database.debtPaymentDao().clearAll()
+        database.notificationDao().clearAll()
+        database.userDao().clearAll()
+        database.syncStateDao().resetCursor()
+    }
+
+    private fun clearDrafts() {
         // پیش‌نویس‌های ثبت‌های ناتمام هم متعلق به همین حساب‌اند و نباید به حساب بعدی برسند.
         ir.hamedan.budgetmanagement.data.draft.DraftStore.clearAll()
     }

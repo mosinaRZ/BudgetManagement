@@ -1,5 +1,10 @@
 package ir.hamedan.budgetmanagement.data.repository
 
+import ir.hamedan.budgetmanagement.data.account.AccountDataGuard
+import ir.hamedan.budgetmanagement.data.account.ExitResult
+import ir.hamedan.budgetmanagement.data.account.UnsyncedChoice
+import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
+import kotlinx.coroutines.CancellationException
 import ir.hamedan.budgetmanagement.data.guest.GuestModeManager
 import ir.hamedan.budgetmanagement.data.local.SyncLocalDataSource
 import ir.hamedan.budgetmanagement.data.local.dao.UserDao
@@ -34,6 +39,47 @@ class AuthRepositoryImpl(
     private val guestModeManager: GuestModeManager
 ) : AuthRepository {
 
+    private val guard = AccountDataGuard(object : AccountDataGuard.Port {
+        override fun isAuthenticated(): Boolean = sessionStore.isAuthenticated()
+
+        override suspend fun boundAccountId(): String? =
+            sessionStore.userId() ?: syncStateRepository.get().accountUserId
+
+        override suspend fun pendingCount(): Int = syncLocalDataSource.pendingChangeCount()
+
+        override suspend fun trySync() {
+            try {
+                syncEngine.sync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or a server problem: the pending count tells what is left.
+            }
+        }
+
+        override suspend fun wipeIfSynced(): Int = syncEngine.runExclusive {
+            syncLocalDataSource.clearAccountDataIfSynced().also { if (it == 0) syncKeyManager.clear() }
+        }
+
+        override suspend fun wipeAll() = syncEngine.runExclusive {
+            syncLocalDataSource.clearAccountData()
+            syncKeyManager.clear()
+        }
+
+        override suspend fun endSession() {
+            sessionStore.refreshToken()?.takeIf { it.isNotBlank() }?.let { token ->
+                runCatching { authApi.logout(token) }
+            }
+            sessionStore.clear()
+            // مبلغ‌های حساب قبلی نباید «مقدار قبلی» شمارنده‌ی حساب بعدی شوند.
+            ir.hamedan.budgetmanagement.ui.components.AmountCountMemory.clear()
+        }
+
+        override suspend fun markSyncRequired() {
+            syncStateRepository.markSyncRequired()
+        }
+    })
+
     override suspend fun requestOtp(destination: String, channel: String, purpose: String): Result<AuthApi.OtpResponse> =
         withContext(Dispatchers.IO) { runCatching { authApi.requestOtp(destination.trim(), channel, purpose) } }
 
@@ -41,7 +87,8 @@ class AuthRepositoryImpl(
         identifier: String,
         password: String,
         restoreAccount: Boolean,
-        discardGuestData: Boolean
+        discardGuestData: Boolean,
+        discardUnsynced: Boolean
     ): Result<Unit> {
         if (identifier.isBlank()) return Result.failure(IllegalArgumentException("Identifier must not be blank."))
         if (password.isBlank()) return Result.failure(IllegalArgumentException("Password must not be blank."))
@@ -60,6 +107,13 @@ class AuthRepositoryImpl(
                         deviceInfo = deviceInfoProvider.toJson(),
                         restoreAccount = restoreAccount
                     )
+                    // Before anything local changes: this may be a different account.
+                    try {
+                        guard.requireSafeSignIn(response.userId, discardUnsynced)
+                    } catch (e: UnsyncedDataException) {
+                        runCatching { authApi.logout(response.refreshToken) }
+                        throw e
+                    }
                     // Credentials are verified; only now may the guest workspace be discarded.
                     if (discardGuestData) guestModeManager.deleteWorkspace().getOrThrow()
                     persistSession(response, password, masterKey, identifier = identifier.trim())
@@ -102,10 +156,15 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun register(input: AuthRepository.RegistrationInput): Result<AuthRepository.RegistrationResult> = withContext(Dispatchers.IO) {
+    override suspend fun register(
+        input: AuthRepository.RegistrationInput,
+        discardUnsynced: Boolean
+    ): Result<AuthRepository.RegistrationResult> = withContext(Dispatchers.IO) {
         runCatching {
             require(input.phoneNumber.isNotBlank()) { "Phone number must not be blank." }
             require(input.password.length in 8..256) { "Password must be between 8 and 256 characters." }
+            // Checked first: creating the key material already replaces the stored data key.
+            guard.requireSafeSignIn(newAccountId = null, discardUnsynced = discardUnsynced)
             val deviceId = deviceIdentityStore.getOrCreate()
             val material = syncKeyManager.createRegistrationMaterial(input.password.toCharArray())
             val response = authApi.register(
@@ -159,10 +218,13 @@ class AuthRepositoryImpl(
         recoveryKeyEnvelope: String,
         recoveryKeyNonce: String,
         kdfSalt: String,
-        userId: String
+        userId: String,
+        discardUnsynced: Boolean
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(newPassword.length in 8..256) { "Password must be between 8 and 256 characters." }
+            // Checked before the server call and before the stored data key is replaced.
+            guard.requireSafeSignIn(userId, discardUnsynced)
             val deviceId = deviceIdentityStore.getOrCreate()
             val passwordMaterial = syncKeyManager.createPasswordResetMaterial(
                 newPassword = newPassword.toCharArray(),
@@ -239,50 +301,12 @@ class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            val wasAuthenticated = sessionStore.isAuthenticated()
-            var syncSucceeded = true
-            if (wasAuthenticated) {
-                syncSucceeded = runCatching { syncEngine.sync() }
-                    .getOrNull()
-                    ?.let { it !is SyncEngine.SyncResult.ReauthenticationRequired && it !is SyncEngine.SyncResult.NotAuthenticated }
-                    ?: false
-            }
-
-            val refreshToken = sessionStore.refreshToken()
-            if (!refreshToken.isNullOrBlank()) {
-                runCatching { authApi.logout(refreshToken) }
-            }
-
-            if (syncSucceeded) {
-                syncLocalDataSource.clearAccountData()
-                syncKeyManager.clear()
-            } else {
-                // Offline/re-authentication failure must not destroy unsynced local data.
-                // Clear only credentials; the next login can resume sync for the same account.
-                syncStateRepository.markSyncRequired()
-            }
-            sessionStore.clear()
-            // مبلغ‌های حساب قبلی نباید «مقدار قبلی» شمارنده‌ی حساب بعدی شوند.
-            ir.hamedan.budgetmanagement.ui.components.AmountCountMemory.clear()
-        }
+    override suspend fun logout(choice: UnsyncedChoice): Result<ExitResult> = withContext(Dispatchers.IO) {
+        runCatching { guard.logout(choice) }
     }
 
-    override suspend fun prepareAccountSwitch(): Result<Boolean> = withContext(Dispatchers.IO) {
-        runCatching {
-            if (sessionStore.isAuthenticated()) {
-                val result = runCatching { syncEngine.sync() }.getOrNull()
-                val fullySynced = result is SyncEngine.SyncResult.Success &&
-                        !syncStateRepository.get().syncRequired
-                // Never end the session while this account still has changes only this device
-                // knows about: signing in to another account wipes the local copy.
-                if (!fullySynced) return@runCatching false
-                logout().getOrThrow()
-            }
-            // The fingerprint credential and local password verifier belong to the old account.
-            true
-        }
+    override suspend fun leaveAccount(choice: UnsyncedChoice): Result<ExitResult> = withContext(Dispatchers.IO) {
+        runCatching { guard.leaveAccount(choice) }
     }
 
     override fun isAuthenticated(): Boolean = sessionStore.isAuthenticated()

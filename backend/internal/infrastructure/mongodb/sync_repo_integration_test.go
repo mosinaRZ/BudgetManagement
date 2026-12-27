@@ -188,7 +188,6 @@ func TestSyncRepository_PaginationAndCursorNoSkip(t *testing.T) {
 			total++
 		}
 		if !out.HasMore {
-			cursor = uint64(out.NextCursor)
 			break
 		}
 		require.Greater(t, uint64(out.NextCursor), cursor)

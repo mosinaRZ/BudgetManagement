@@ -86,6 +86,10 @@ func (u *SyncUsecase) Execute(ctx context.Context, userID string, req SyncInput)
 	}
 
 	out := SyncOutput{ServerChanges: make([]SyncChange, 0, len(result.ServerChanges)), Conflicts: make([]SyncChange, 0, len(result.Conflicts)), NextCursor: uint64(result.NextCursor), HasMore: result.HasMore, SyncedAt: time.Now().UTC()}
+	out.Accepted = make([]SyncAck, 0, len(result.Accepted))
+	for _, a := range result.Accepted {
+		out.Accepted = append(out.Accepted, SyncAck{EntityType: string(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: a.ServerRevision})
+	}
 	for _, r := range result.ServerChanges {
 		out.ServerChanges = append(out.ServerChanges, mapEntityToChange(r))
 	}

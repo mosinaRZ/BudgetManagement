@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.local
 
+import ir.hamedan.budgetmanagement.utils.IconRepair
 import android.content.Context
 import android.util.Log
 import androidx.room.Database
@@ -49,7 +50,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SyncMetadataEntity::class,
         SyncStateEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -60,6 +61,35 @@ abstract class AppDatabase : RoomDatabase() {
         const val DATABASE_NAME = "budget_management.db"
 
         private const val TAG = "AppDatabase"
+
+        /** v3 repairs mis-encoded emoji icons; the schema itself is unchanged. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                repairIcons(db, "saving_goals", "icon", "SAVING_GOAL")
+                repairIcons(db, "categories", "iconEmoji", "CATEGORY")
+            }
+
+            private fun repairIcons(db: SupportSQLiteDatabase, table: String, column: String, type: String) {
+                val repaired = mutableListOf<Pair<String, String>>()
+                db.query("SELECT id, $column FROM $table").use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val icon = cursor.getString(1)
+                        val fixed = IconRepair.repair(icon)
+                        if (fixed != icon) repaired += cursor.getString(0) to fixed
+                    }
+                }
+                repaired.forEach { (id, icon) ->
+                    db.execSQL("UPDATE $table SET $column = ? WHERE id = ?", arrayOf<Any>(icon, id))
+                    // Queue the repaired record so the account copy and other devices heal too.
+                    db.execSQL(
+                        "UPDATE sync_metadata SET version = version + 1 " +
+                                "WHERE entityType = ? AND entityId = ? AND isDeleted = 0",
+                        arrayOf<Any>(type, id)
+                    )
+                    db.execSQL("UPDATE sync_state SET syncRequired = 1 WHERE id = 1")
+                }
+            }
+        }
 
         /** v2 removed the device-local bank-SMS inbox; its table is dropped, nothing else changes. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -99,7 +129,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
         }
 

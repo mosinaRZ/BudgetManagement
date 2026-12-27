@@ -149,8 +149,10 @@ type Profile struct {
 }
 
 type UpdateProfileInput struct {
-	UserID, FirstName, LastName, BirthDate string
-	Gender                                 entity.Gender
+	UserID string
+	// Nil means "not sent": the stored value is kept.
+	FirstName, LastName, BirthDate *string
+	Gender                         *entity.Gender
 }
 
 type ProfileService interface {

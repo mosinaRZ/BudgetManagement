@@ -19,9 +19,9 @@ enum class GuestEntryDecision {
 
 /** Pure decision logic for guest entry, kept free of Android types so it can be unit tested. */
 object GuestEntryPolicy {
-    fun decide(accountUserId: String?, syncRequired: Boolean): GuestEntryDecision = when {
+    fun decide(accountUserId: String?, hasUnsyncedChanges: Boolean): GuestEntryDecision = when {
         accountUserId == null -> GuestEntryDecision.START
-        syncRequired -> GuestEntryDecision.BLOCKED_UNSYNCED_ACCOUNT
+        hasUnsyncedChanges -> GuestEntryDecision.BLOCKED_UNSYNCED_ACCOUNT
         else -> GuestEntryDecision.START_AFTER_WIPING_SYNCED_ACCOUNT
     }
 }

@@ -445,15 +445,6 @@ func TestLoginParamsDecoySaltIsDeterministicAndIndistinguishable(t *testing.T) {
 	}
 }
 
-func mustDecodeRawURL(t *testing.T, value string) []byte {
-	t.Helper()
-	decoded, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return decoded
-}
-
 // A saturated hashing gate means "could not check the password", not "wrong password": it must
 // never count as a failed attempt, otherwise keeping the server busy would lock users out.
 func TestLoginWhileServerIsBusyDoesNotRecordAFailedAttempt(t *testing.T) {

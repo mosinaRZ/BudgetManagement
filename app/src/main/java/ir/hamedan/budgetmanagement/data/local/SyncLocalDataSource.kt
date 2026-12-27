@@ -35,6 +35,12 @@ interface SyncLocalDataSource {
     suspend fun getPendingTombstones(): List<SyncMetadataEntity>
     suspend fun cleanupSyncedTombstones(serverRevision: Long)
 
+    /** Number of local changes the server has not confirmed. */
+    suspend fun pendingChangeCount(): Int
+
+    /** Atomically clears the account data only when nothing is pending; returns the pending count. */
+    suspend fun clearAccountDataIfSynced(): Int
+
     /** Clear all account-scoped local data after a completed logout/account switch. */
     suspend fun clearAccountData()
 }

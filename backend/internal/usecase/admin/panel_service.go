@@ -188,7 +188,7 @@ func (s *PanelService) UpdateUser(ctx context.Context, a Actor, targetID string,
 		roleChanged = true
 	}
 	if len(profileChanged) > 0 {
-		if err := s.users.UpdateProfile(ctx, targetID, first, last, u.Gender, u.BirthDate); err != nil {
+		if err := s.users.UpdateProfile(ctx, targetID, entity.ProfilePatch{FirstName: &first, LastName: &last}); err != nil {
 			return nil, err
 		}
 		s.record(ctx, entity.SecAdminUserEdited, targetID, a, strings.Join(profileChanged, ","))

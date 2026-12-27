@@ -5,9 +5,13 @@ import androidx.room.withTransaction
 import ir.hamedan.budgetmanagement.data.local.AppDatabase
 import ir.hamedan.budgetmanagement.data.local.dao.*
 import ir.hamedan.budgetmanagement.data.local.models.*
+import ir.hamedan.budgetmanagement.data.network.ApiException
 import ir.hamedan.budgetmanagement.data.network.SyncApi
 import ir.hamedan.budgetmanagement.data.security.AuthSessionStore
 import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
+import ir.hamedan.budgetmanagement.utils.IconRepair
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import ir.hamedan.budgetmanagement.data.time.ApiTime
@@ -30,99 +34,109 @@ class SyncEngine(
     private val sessionStore: AuthSessionStore,
     private val syncKeyManager: SyncKeyManager
 ) {
-    suspend fun sync(): SyncResult {
-        sessionStore.accessToken() ?: return SyncResult.NotAuthenticated
+    private val mutex = Mutex()
+
+    /** Runs [block] while no synchronization is in flight, e.g. to wipe account data safely. */
+    suspend fun <T> runExclusive(block: suspend () -> T): T = mutex.withLock { block() }
+
+    suspend fun sync(): SyncResult = mutex.withLock {
+        sessionStore.accessToken() ?: return@withLock SyncResult.NotAuthenticated
         ensureAggregateBaselines()
+        when (val outcome = SyncDriver(batchSize = MAX_CHANGES_PER_REQUEST).run(rounds)) {
+            is SyncDriver.Outcome.Finished -> SyncResult.Success(outcome.applied, outcome.conflicts, outcome.cursor)
+            is SyncDriver.Outcome.Incomplete -> SyncResult.Incomplete(outcome.pending)
+            SyncDriver.Outcome.ReauthenticationRequired -> SyncResult.ReauthenticationRequired
+        }
+    }
 
-        var cursor = database.syncStateDao().get()?.lastServerRevision ?: 0L
-        var totalApplied = 0
-        var totalConflicts = 0
+    private val rounds = object : SyncDriver.Rounds<SyncMetadataEntity> {
+        override suspend fun cursor(): Long = database.syncStateDao().get()?.lastServerRevision ?: 0L
 
-        do {
-            val pending = database.syncMetadataDao().getPendingMetadata() + database.syncMetadataDao().getPendingTombstones()
-            val uniquePending = pending.distinctBy { it.entityType to it.entityId }
-            val batch = uniquePending.take(MAX_CHANGES_PER_REQUEST)
-            val changes = batch.map { metadata ->
-                val encrypted = if (metadata.isDeleted) {
-                    SyncKeyManager.EncryptedPayload(ByteArray(0), ByteArray(0))
-                } else {
-                    val plaintext = entityJson(metadata.entityType, metadata.entityId)
-                        ?: error("Sync metadata points to a missing ${metadata.entityType}:${metadata.entityId}")
-                    syncKeyManager.encrypt(plaintext.toString().toByteArray(StandardCharsets.UTF_8))
+        override suspend fun pending(): List<SyncMetadataEntity> =
+            (database.syncMetadataDao().getPendingMetadata() + database.syncMetadataDao().getPendingTombstones())
+                .distinctBy { it.entityType to it.entityId }
+
+        override suspend fun exchange(batch: List<SyncMetadataEntity>, cursor: Long): SyncDriver.Exchange =
+            exchangeRound(batch, cursor)
+    }
+
+    private suspend fun exchangeRound(batch: List<SyncMetadataEntity>, cursor: Long): SyncDriver.Exchange {
+        val changes = batch.map { metadata ->
+            val encrypted = if (metadata.isDeleted) {
+                SyncKeyManager.EncryptedPayload(ByteArray(0), ByteArray(0))
+            } else {
+                val plaintext = entityJson(metadata.entityType, metadata.entityId)
+                    ?: error("Sync metadata points to a missing ${metadata.entityType}:${metadata.entityId}")
+                syncKeyManager.encrypt(plaintext.toString().toByteArray(StandardCharsets.UTF_8))
+            }
+            SyncApi.SyncChange(
+                entityType = metadata.entityType,
+                entityId = metadata.entityId,
+                ciphertext = encrypted.ciphertext,
+                nonce = encrypted.nonce,
+                version = metadata.version,
+                isDeleted = metadata.isDeleted,
+                updatedAt = metadata.updatedAt,
+                encryptionKeyVersion = metadata.encryptionKeyVersion
+            )
+        }
+
+        val deviceId = sessionStore.deviceId() ?: database.syncStateDao().get()?.deviceId
+        ?: error("Device identity is not initialized.")
+        val response = try {
+            syncApi.sync(UUID.randomUUID().toString(), deviceId, cursor, changes)
+        } catch (e: ApiException) {
+            if (e.code == "UNAUTHORIZED" || e.statusCode == 401 || e.statusCode == 403) {
+                sessionStore.clearSession(unexpected = true)
+                return SyncDriver.Exchange.ReauthenticationRequired
+            }
+            if (e.statusCode == 429) return SyncDriver.Exchange.Throttled
+            throw e
+        }
+
+        database.withTransaction {
+            val sentVersions = batch.associate { (it.entityType to it.entityId) to it.version }
+            response.changes.forEach { applyServerChange(it, forceServerState = false) }
+
+            // Server wins a conflict, unless the record was edited again while the request was
+            // in flight: that newer edit has not been judged by the server yet.
+            response.conflicts.forEach { conflict ->
+                val key = conflict.entityType to conflict.entityId
+                val current = database.syncMetadataDao().get(conflict.entityType, conflict.entityId)
+                applyServerChange(conflict, forceServerState = current?.version == sentVersions[key])
+            }
+
+            // Operation records can arrive before their parent entity because pull order
+            // is by global server revision. Rebuild derived aggregates after the whole
+            // batch so arrival order cannot corrupt balances.
+            rebuildDerivedAggregates()
+
+            SyncAcks.resolve(
+                sent = batch.map { SyncAcks.Sent(it.entityType, it.entityId, it.version) },
+                accepted = response.accepted,
+                pulled = response.changes.map {
+                    SyncAcks.Ack(it.entityType, it.entityId, it.version, it.serverRevision)
                 }
-                SyncApi.SyncChange(
-                    entityType = metadata.entityType,
-                    entityId = metadata.entityId,
-                    ciphertext = encrypted.ciphertext,
-                    nonce = encrypted.nonce,
-                    version = metadata.version,
-                    isDeleted = metadata.isDeleted,
-                    updatedAt = metadata.updatedAt,
-                    encryptionKeyVersion = metadata.encryptionKeyVersion
+            ).forEach { ack ->
+                // The query matches on version, so an edit made meanwhile stays pending.
+                database.syncMetadataDao().markSynced(ack.entityType, ack.entityId, ack.version, ack.serverRevision)
+            }
+
+            val state = database.syncStateDao().get()
+                ?: SyncStateEntity(id = 1, deviceId = deviceId)
+            database.syncStateDao().upsert(
+                state.copy(
+                    lastServerRevision = response.nextCursor,
+                    lastSuccessfulSyncAt = ApiTime.nowMillis(),
+                    syncRequired = response.hasMore || database.syncMetadataDao().countPending() > 0
                 )
-            }
+            )
+        }
+        database.syncMetadataDao().deleteSyncedTombstones(response.nextCursor)
 
-            val requestId = UUID.randomUUID().toString()
-            val deviceId = sessionStore.deviceId() ?: database.syncStateDao().get()?.deviceId
-            ?: error("Device identity is not initialized.")
-            val response = try {
-                syncApi.sync(requestId, deviceId, cursor, changes)
-            } catch (e: ir.hamedan.budgetmanagement.data.network.ApiException) {
-                if (e.code == "UNAUTHORIZED" || e.statusCode == 401 || e.statusCode == 403) {
-                    sessionStore.clearSession(unexpected = true)
-                    return SyncResult.ReauthenticationRequired
-                }
-                throw e
-            }
-
-            database.withTransaction {
-                response.changes.forEach { applyServerChange(it, forceServerState = false) }
-
-                // P1-1: server-wins is deterministic and terminates the conflict loop.
-                response.conflicts.forEach { applyServerChange(it, forceServerState = true) }
-
-                // Operation records can arrive before their parent entity because pull order
-                // is by global server revision. Rebuild derived aggregates after the whole
-                // batch so arrival order cannot corrupt balances.
-                rebuildDerivedAggregates()
-
-                val acknowledged = response.changes.associateBy { it.entityType to it.entityId }
-                batch.forEach { metadata ->
-                    // Only acknowledge a write when the backend returned the exact
-                    // record and its exact serverRevision. Never use the global cursor
-                    // as an entity revision.
-                    val ack = acknowledged[metadata.entityType to metadata.entityId]
-                    val current = database.syncMetadataDao().get(metadata.entityType, metadata.entityId)
-                    if (ack != null && current != null && current.version == metadata.version) {
-                        database.syncMetadataDao().markSynced(
-                            entityType = metadata.entityType,
-                            entityId = metadata.entityId,
-                            version = metadata.version,
-                            serverRevision = ack.serverRevision
-                        )
-                    }
-                }
-
-                val state = database.syncStateDao().get()
-                    ?: SyncStateEntity(id = 1, deviceId = deviceId)
-                database.syncStateDao().upsert(
-                    state.copy(
-                        lastServerRevision = response.nextCursor,
-                        lastSuccessfulSyncAt = ApiTime.nowMillis(),
-                        syncRequired = response.hasMore ||
-                                database.syncMetadataDao().getPendingMetadata().isNotEmpty() ||
-                                database.syncMetadataDao().getPendingTombstones().isNotEmpty()
-                    )
-                )
-            }
-
-            cursor = response.nextCursor
-            database.syncMetadataDao().deleteSyncedTombstones(cursor)
-            totalApplied += response.changes.size
-            totalConflicts += response.conflicts.size
-        } while (response.hasMore)
-
-        return SyncResult.Success(totalApplied, totalConflicts, cursor)
+        return SyncDriver.Exchange.Done(
+            response.nextCursor, response.hasMore, response.changes.size, response.conflicts.size
+        )
     }
 
     /** Create a one-time baseline operation for legacy aggregate values. */
@@ -377,7 +391,7 @@ class SyncEngine(
                 TransactionEntity(j.getString("id"), j.optString("title"), j.getLong("amount"), j.optString("categoryId"), j.optString("type"), j.getLong("timestamp"), j.optString("note"), j.getLong("createdAt"), j.getLong("updatedAt"))
             )
             SyncEntityType.CATEGORY -> database.categoryDao().insert(
-                CategoryEntity(j.getString("id"), j.optString("title"), j.optString("iconName"), j.optString("iconEmoji", "📁"), j.optBoolean("isExpense", true), j.optBoolean("isSystem", false), j.getLong("createdAt"), j.getLong("updatedAt"))
+                CategoryEntity(j.getString("id"), j.optString("title"), j.optString("iconName"), IconRepair.repair(j.optString("iconEmoji", "📁")), j.optBoolean("isExpense", true), j.optBoolean("isSystem", false), j.getLong("createdAt"), j.getLong("updatedAt"))
             )
             SyncEntityType.BUDGET_LIMIT -> database.budgetLimitDao().insertOrUpdate(
                 BudgetLimitEntity(j.getString("id"), j.getString("categoryId"), j.getLong("maxLimit"), j.optBoolean("isActive", true), j.getLong("startDate"), j.getLong("endDate"), j.getLong("createdAt"), j.getLong("updatedAt"))
@@ -413,7 +427,7 @@ class SyncEngine(
                         targetAmount = j.getLong("targetAmount"),
                         currentAmount = current?.currentAmount ?: 0L,
                         monthlyAmount = j.optLong("monthlyAmount", 0L),
-                        icon = j.optString("icon", "🎯"),
+                        icon = IconRepair.repair(j.optString("icon", "🎯")),
                         lastAutoDepositTimestamp = j.optLong("lastAutoDepositTimestamp", 0L),
                         createdAt = j.getLong("createdAt"),
                         updatedAt = j.getLong("updatedAt")
@@ -427,6 +441,8 @@ class SyncEngine(
         object NotAuthenticated : SyncResult
         object ReauthenticationRequired : SyncResult
         data class Success(val applied: Int, val conflicts: Int, val cursor: Long) : SyncResult
+        /** Stopped early (rate limit or no progress); [pendingCount] changes are still local only. */
+        data class Incomplete(val pendingCount: Int) : SyncResult
     }
 
     companion object {

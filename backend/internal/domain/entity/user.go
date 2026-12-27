@@ -2,6 +2,14 @@ package entity
 
 import "time"
 
+// ProfilePatch is a partial profile update: a nil field is left exactly as stored.
+type ProfilePatch struct {
+	FirstName *string
+	LastName  *string
+	Gender    *Gender
+	BirthDate *string // "" clears the stored date
+}
+
 type User struct {
 	ID                  string
 	Role                Role

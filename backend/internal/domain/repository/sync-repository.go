@@ -17,7 +17,18 @@ type SyncRequest struct {
 	Records   []*entity.SyncRecord
 }
 
+// SyncAck identifies one submitted change the server now holds exactly as sent: it was either
+// written by this request or had already been written by an earlier one (an idempotent retry).
+// Rejected (conflicting) changes are never acknowledged.
+type SyncAck struct {
+	EntityType     entity.EntityType
+	EntityID       string
+	Version        int
+	ServerRevision uint64
+}
+
 type SyncResult struct {
+	Accepted      []SyncAck
 	ServerChanges []*entity.SyncRecord
 	Conflicts     []*entity.SyncRecord
 	NextCursor    SyncCursor

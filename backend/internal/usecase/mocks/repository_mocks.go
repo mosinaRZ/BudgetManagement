@@ -14,7 +14,7 @@ type MockUserRepository struct {
 	FindByPhoneHashFunc         func(ctx context.Context, phoneHash string) (*entity.User, error)
 	FindByIDFunc                func(ctx context.Context, id string) (*entity.User, error)
 	UpdateFunc                  func(ctx context.Context, u *entity.User) error
-	UpdateProfileFunc           func(ctx context.Context, userID, firstName, lastName string, gender entity.Gender, birthDate string) error
+	UpdateProfileFunc           func(ctx context.Context, userID string, patch entity.ProfilePatch) error
 	UpdateCredentialsFunc       func(ctx context.Context, userID, passwordHash, authSalt, kdfSalt string, passwordKeyEnvelope, passwordKeyNonce []byte) error
 	AddDeviceFunc               func(ctx context.Context, userID, deviceID string) error
 	UpdateRoleFunc              func(ctx context.Context, userID string, role entity.Role) error
@@ -56,9 +56,9 @@ func (m *MockUserRepository) Update(ctx context.Context, u *entity.User) error {
 	return nil
 }
 
-func (m *MockUserRepository) UpdateProfile(ctx context.Context, userID, firstName, lastName string, gender entity.Gender, birthDate string) error {
+func (m *MockUserRepository) UpdateProfile(ctx context.Context, userID string, patch entity.ProfilePatch) error {
 	if m.UpdateProfileFunc != nil {
-		return m.UpdateProfileFunc(ctx, userID, firstName, lastName, gender, birthDate)
+		return m.UpdateProfileFunc(ctx, userID, patch)
 	}
 	return nil
 }

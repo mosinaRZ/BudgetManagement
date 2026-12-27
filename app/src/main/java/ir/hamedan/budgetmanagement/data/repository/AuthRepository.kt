@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.data.repository
 
+import ir.hamedan.budgetmanagement.data.account.ExitResult
+import ir.hamedan.budgetmanagement.data.account.UnsyncedChoice
 import ir.hamedan.budgetmanagement.data.network.AuthApi
 
 interface AuthRepository {
@@ -15,9 +17,10 @@ interface AuthRepository {
         identifier: String,
         password: String,
         restoreAccount: Boolean = false,
-        discardGuestData: Boolean = false
+        discardGuestData: Boolean = false,
+        discardUnsynced: Boolean = false
     ): Result<Unit>
-    suspend fun register(input: RegistrationInput): Result<RegistrationResult>
+    suspend fun register(input: RegistrationInput, discardUnsynced: Boolean = false): Result<RegistrationResult>
     suspend fun prepareRecovery(challengeId: String, otpCode: String, recoveryKey: String): Result<AuthApi.RecoveryPreparation>
     suspend fun resetPassword(
         recoverySessionToken: String,
@@ -26,11 +29,16 @@ interface AuthRepository {
         recoveryKeyEnvelope: String,
         recoveryKeyNonce: String,
         kdfSalt: String,
-        userId: String
+        userId: String,
+        discardUnsynced: Boolean = false
     ): Result<Unit>
     /** Changes the password of the signed-in account; other sessions are revoked server-side. */
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit>
-    suspend fun logout(): Result<Unit>
+    /**
+     * Signs out. With [UnsyncedChoice.ASK] nothing is changed while local-only changes exist;
+     * the result then carries their number so the user can decide.
+     */
+    suspend fun logout(choice: UnsyncedChoice = UnsyncedChoice.ASK): Result<ExitResult>
 
     /**
      * Soft-deletes the signed-in account on the server (isDeleted=true, restorable for a grace
@@ -40,14 +48,10 @@ interface AuthRepository {
     suspend fun deleteAccount(password: String): Result<Unit>
 
     /**
-     * Prepares signing in to a DIFFERENT account on this device.
-     *
-     * The current account's data is synced first; the session is only ended (and the local copy
-     * of that account's data and local-unlock credentials wiped) when that sync fully succeeded.
-     * Returns `true` when the device is ready for a new sign-in, `false` when unsynced changes
-     * would be lost (offline or sync failure) so the caller must keep the user signed in.
+     * Leaves the current account before signing in to another one or opening the guest
+     * workspace. Never wipes unsynced data unless [choice] is [UnsyncedChoice.DISCARD].
      */
-    suspend fun prepareAccountSwitch(): Result<Boolean>
+    suspend fun leaveAccount(choice: UnsyncedChoice = UnsyncedChoice.ASK): Result<ExitResult>
     fun isAuthenticated(): Boolean
 
     data class RegistrationResult(

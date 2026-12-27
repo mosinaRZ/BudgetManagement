@@ -1,5 +1,10 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import ir.hamedan.budgetmanagement.data.account.ExitResult
+import ir.hamedan.budgetmanagement.data.account.UnsyncedChoice
+import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedDataDialog
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedPrompt
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -77,6 +82,7 @@ fun LoginScreen(
 
     var username by remember { mutableStateOf(rememberedLoginStore.identifier().orEmpty()) }
     var password by remember { mutableStateOf("") }
+    var unsyncedPrompt by remember { mutableStateOf<UnsyncedPrompt?>(null) }
     var isPasswordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoggingIn by remember { mutableStateOf(false) }
@@ -211,11 +217,22 @@ fun LoginScreen(
      * account was deleted and the user explicitly agreed to recover it in the dialog below.
      * [discardGuestData] is applied by the repository only after the credentials were verified.
      */
-    fun runServerLogin(identifier: String, restoreAccount: Boolean, discardGuestData: Boolean) {
+    fun signInToPreviousAccount() {
+        accountSwitchRequested = true
+        username = rememberedLoginStore.identifier().orEmpty()
+        password = ""
+    }
+
+    fun runServerLogin(
+        identifier: String,
+        restoreAccount: Boolean,
+        discardGuestData: Boolean,
+        discardUnsynced: Boolean = false
+    ) {
         isLoggingIn = true
         errorMessage = null
         scope.launch {
-            authRepository.login(identifier, password, restoreAccount, discardGuestData)
+            authRepository.login(identifier, password, restoreAccount, discardGuestData, discardUnsynced)
                 .onSuccess {
                     runCatching {
                         app.seedDefaultCategoriesIfNeeded()
@@ -238,7 +255,16 @@ fun LoginScreen(
                 .onFailure { error ->
                     isLoggingIn = false
                     AccountSwitchGate.inProgress = false
-                    if ((error as? ApiException)?.code == "ACCOUNT_DELETED") {
+                    if (error is UnsyncedDataException) {
+                        unsyncedPrompt = UnsyncedPrompt(
+                            pendingCount = error.pendingCount,
+                            canSync = false,
+                            onRetry = ::signInToPreviousAccount,
+                            onDiscard = {
+                                runServerLogin(identifier, restoreAccount, discardGuestData, discardUnsynced = true)
+                            }
+                        )
+                    } else if ((error as? ApiException)?.code == "ACCOUNT_DELETED") {
                         // Correct credentials, but the account was deleted: offer to restore it.
                         pendingDiscardGuestData = discardGuestData
                         showRestoreDialog = true
@@ -286,27 +312,35 @@ fun LoginScreen(
      * screen (and drop what was typed). [AccountSwitchGate] holds that redirect back until the
      * new sign-in has finished.
      */
-    fun switchAccount() {
+    fun switchAccount(choice: UnsyncedChoice = UnsyncedChoice.ASK) {
         if (isLoggingIn) return
         isLoggingIn = true
         errorMessage = null
         AccountSwitchGate.inProgress = true
         scope.launch {
-            val ready = authRepository.prepareAccountSwitch().getOrDefault(false)
-            if (ready) {
-                accountSwitchRequested = true
-                isLoggingIn = false
-                // Continue straight into the normal sign-in with the details already typed.
-                // The gate is released when that sign-in ends (see runServerLogin).
-                submitServerLogin()
-                if (!isLoggingIn && !showGuestDataChoice) AccountSwitchGate.inProgress = false
-            } else {
-                isLoggingIn = false
-                AccountSwitchGate.inProgress = false
-                errorMessage = if (isPersian) {
-                    "برای ورود به حساب دیگر، ابتدا تغییرات حساب فعلی باید همگام‌سازی شود. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید."
-                } else {
-                    "Before switching accounts, the current account's changes must sync. Check your connection and try again."
+            val result = authRepository.leaveAccount(choice)
+            isLoggingIn = false
+            when (val exit = result.getOrNull()) {
+                ExitResult.Done -> {
+                    accountSwitchRequested = true
+                    // Continue straight into the normal sign-in with the details already typed.
+                    // The gate is released when that sign-in ends (see runServerLogin).
+                    submitServerLogin()
+                    if (!isLoggingIn && !showGuestDataChoice) AccountSwitchGate.inProgress = false
+                }
+                is ExitResult.Unsynced -> {
+                    AccountSwitchGate.inProgress = false
+                    val stillSignedIn = authRepository.isAuthenticated()
+                    unsyncedPrompt = UnsyncedPrompt(
+                        pendingCount = exit.pendingCount,
+                        canSync = stillSignedIn,
+                        onRetry = { if (stillSignedIn) switchAccount() else signInToPreviousAccount() },
+                        onDiscard = { switchAccount(UnsyncedChoice.DISCARD) }
+                    )
+                }
+                null -> {
+                    AccountSwitchGate.inProgress = false
+                    errorMessage = authErrorMessage(result.exceptionOrNull()!!, isPersian, AuthContext.LOGIN)
                 }
             }
         }
@@ -345,11 +379,28 @@ fun LoginScreen(
     // ---------------------------------------------------------------- guest helpers
 
     /** Opens the guest workspace (no network). Called only after any required guest unlock succeeded. */
-    fun openGuestWorkspace() {
+    fun enterGuestWorkspace(choice: UnsyncedChoice) {
         if (isLoggingIn) return
         isLoggingIn = true
         errorMessage = null
         scope.launch {
+            // Leaving a signed-in account flips the session flag; keep this screen meanwhile.
+            AccountSwitchGate.inProgress = true
+            val exit = authRepository.leaveAccount(choice).getOrNull()
+            if (exit is ExitResult.Unsynced) {
+                isLoggingIn = false
+                AccountSwitchGate.inProgress = false
+                val stillSignedIn = authRepository.isAuthenticated()
+                unsyncedPrompt = UnsyncedPrompt(
+                    pendingCount = exit.pendingCount,
+                    canSync = stillSignedIn,
+                    onRetry = {
+                        if (stillSignedIn) enterGuestWorkspace(UnsyncedChoice.ASK) else signInToPreviousAccount()
+                    },
+                    onDiscard = { enterGuestWorkspace(UnsyncedChoice.DISCARD) }
+                )
+                return@launch
+            }
             guestManager.startSession()
                 .onSuccess {
                     // Seeding happens after the session started, so it lands in the workspace that is open.
@@ -357,10 +408,12 @@ fun LoginScreen(
                     guestPasscode = ""
                     guestPasscodeRequested = false
                     isLoggingIn = false
+                    AccountSwitchGate.inProgress = false
                     onLoginSuccess()
                 }
                 .onFailure { error ->
                     isLoggingIn = false
+                    AccountSwitchGate.inProgress = false
                     errorMessage = if (error is GuestModeManager.UnsyncedAccountException) {
                         if (isPersian) {
                             "روی این دستگاه داده‌ای از یک حساب هست که هنوز همگام‌سازی نشده. ابتدا با همان حساب وارد شوید تا همگام شود."
@@ -373,6 +426,8 @@ fun LoginScreen(
                 }
         }
     }
+
+    fun openGuestWorkspace() = enterGuestWorkspace(UnsyncedChoice.ASK)
 
     /** Ends the lock of an already open guest workspace. */
     fun completeGuestUnlock() {
@@ -486,6 +541,8 @@ fun LoginScreen(
     DisposableEffect(Unit) { onDispose { AccountSwitchGate.inProgress = false } }
 
     // ---------------------------------------------------------------- dialogs
+
+    unsyncedPrompt?.let { UnsyncedDataDialog(it) { unsyncedPrompt = null } }
 
     if (showGuestDataChoice) {
         GuestDataChoiceDialog(

@@ -162,6 +162,7 @@ interface SyncMetadataDao {
         """
         DELETE FROM sync_metadata
         WHERE isDeleted = 1
+          AND version <= lastSyncedVersion
           AND serverRevision > 0
           AND serverRevision <= :serverRevision
         """
@@ -169,6 +170,10 @@ interface SyncMetadataDao {
     suspend fun deleteSyncedTombstones(
         serverRevision: Long
     ): Int
+
+    /** Changes that exist only on this device. */
+    @Query("SELECT COUNT(*) FROM sync_metadata WHERE version > lastSyncedVersion")
+    suspend fun countPending(): Int
 
     @Query("DELETE FROM sync_metadata")
     suspend fun clearAll(): Int

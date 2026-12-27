@@ -189,9 +189,11 @@ type ProfileResponse struct {
 	BirthDate   string        `json:"birth_date,omitempty"`
 }
 
+// UpdateProfileRequest is a partial update: an omitted field keeps its stored value. Field rules
+// are enforced by the usecase.
 type UpdateProfileRequest struct {
-	FirstName string        `json:"first_name" validate:"max=80"`
-	LastName  string        `json:"last_name" validate:"max=80"`
-	Gender    entity.Gender `json:"gender" validate:"required"`
-	BirthDate string        `json:"birth_date" validate:"omitempty,len=10"`
+	FirstName *string        `json:"first_name"`
+	LastName  *string        `json:"last_name"`
+	Gender    *entity.Gender `json:"gender"`
+	BirthDate *string        `json:"birth_date"`
 }

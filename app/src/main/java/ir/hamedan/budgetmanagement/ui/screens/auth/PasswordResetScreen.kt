@@ -1,5 +1,9 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import ir.hamedan.budgetmanagement.data.network.AuthApi
+import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedDataDialog
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedPrompt
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -120,6 +124,46 @@ fun PasswordResetScreen(
         }
     }
 
+    var unsyncedPrompt by remember { mutableStateOf<UnsyncedPrompt?>(null) }
+
+    suspend fun finishReset(preparation: AuthApi.RecoveryPreparation, discardUnsynced: Boolean) {
+        authRepository.resetPassword(
+            recoverySessionToken = preparation.recoverySessionToken,
+            newPassword = newPassword,
+            recoveryKey = recoveryKey.trim(),
+            recoveryKeyEnvelope = preparation.recoveryKeyEnvelope,
+            recoveryKeyNonce = preparation.recoveryKeyNonce,
+            kdfSalt = preparation.kdfSalt,
+            userId = preparation.userId,
+            discardUnsynced = discardUnsynced
+        )
+            .onSuccess {
+                (context.applicationContext as BudgetApp).container.rememberedLoginStore.clearBiometricCredential()
+                onResetSuccess()
+            }
+            .onFailure { failure ->
+                if (failure is UnsyncedDataException) {
+                    // Refused before the server call, so the recovery session is still usable.
+                    unsyncedPrompt = UnsyncedPrompt(
+                        pendingCount = failure.pendingCount,
+                        canSync = false,
+                        onRetry = onBack,
+                        onDiscard = {
+                            loading = true
+                            scope.launch {
+                                finishReset(preparation, discardUnsynced = true)
+                                loading = false
+                            }
+                        }
+                    )
+                } else {
+                    error = authErrorMessage(failure, isPersian, AuthContext.RESET_PASSWORD)
+                }
+            }
+    }
+
+    unsyncedPrompt?.let { UnsyncedDataDialog(it) { unsyncedPrompt = null } }
+
     fun resetPassword() {
         if (loading) return
         val currentChallengeId = challengeId
@@ -150,22 +194,7 @@ fun PasswordResetScreen(
                 otpCode = code,
                 recoveryKey = recoveryKey.trim()
             )
-                .onSuccess { preparation ->
-                    authRepository.resetPassword(
-                        recoverySessionToken = preparation.recoverySessionToken,
-                        newPassword = newPassword,
-                        recoveryKey = recoveryKey.trim(),
-                        recoveryKeyEnvelope = preparation.recoveryKeyEnvelope,
-                        recoveryKeyNonce = preparation.recoveryKeyNonce,
-                        kdfSalt = preparation.kdfSalt,
-                        userId = preparation.userId
-                    )
-                        .onSuccess {
-                            (context.applicationContext as BudgetApp).container.rememberedLoginStore.clearBiometricCredential()
-                            onResetSuccess()
-                        }
-                        .onFailure { error = authErrorMessage(it, isPersian, AuthContext.RESET_PASSWORD) }
-                }
+                .onSuccess { preparation -> finishReset(preparation, discardUnsynced = false) }
                 .onFailure { error = authErrorMessage(it, isPersian, AuthContext.RESET_PASSWORD) }
 
             loading = false

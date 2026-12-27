@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedDataDialog
+import ir.hamedan.budgetmanagement.ui.components.UnsyncedPrompt
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -173,6 +176,57 @@ fun RegisterScreen(
         }
     }
 
+    var unsyncedPrompt by remember { mutableStateOf<UnsyncedPrompt?>(null) }
+
+    fun createAccount(validPhone: String, challenge: String, discardUnsynced: Boolean) {
+        loading = true
+        error = null
+        focusManager.clearFocus()
+        scope.launch {
+            authRepository.register(
+                AuthRepository.RegistrationInput(
+                    phoneNumber = validPhone,
+                    password = password,
+                    otpChallengeId = challenge,
+                    otpCode = phoneCode
+                ),
+                discardUnsynced
+            )
+                .onSuccess { result ->
+                    // A newly created account must never inherit a previous account's biometric opt-in.
+                    ir.hamedan.budgetmanagement.data.preferences.SharedPreferences.setBiometricEnabled(context, false)
+                    app.container.rememberedLoginStore.clearBiometricCredential()
+                    // The guest data is applied when this account signs in, as chosen above.
+                    if (hasGuestData) {
+                        guestStore.savePendingRegistrationChoice(
+                            phone = validPhone,
+                            discardGuestData = moveGuestData != true
+                        )
+                    }
+                    // تور معرفی برنامه فقط برای همین کاربرِ تازه‌ثبت‌نام‌شده و در اولین ورودش نمایش داده می‌شود.
+                    ir.hamedan.budgetmanagement.data.preferences.TourPreferences.markPending(
+                        context,
+                        app.container.authSessionStore.userId()
+                    )
+                    recoveryKey = result.recoveryKey
+                }
+                .onFailure { failure ->
+                    if (failure is UnsyncedDataException) {
+                        // Refused before the server call, so the SMS code is still usable.
+                        unsyncedPrompt = UnsyncedPrompt(
+                            pendingCount = failure.pendingCount,
+                            canSync = false,
+                            onRetry = onBack,
+                            onDiscard = { createAccount(validPhone, challenge, discardUnsynced = true) }
+                        )
+                    } else {
+                        error = authErrorMessage(failure, isPersian, AuthContext.REGISTER)
+                    }
+                }
+            loading = false
+        }
+    }
+
     fun submit() {
         if (loading) return
         val validPhone = normalizedPhone
@@ -196,42 +250,12 @@ fun RegisterScreen(
                     error = if (isPersian) "گذرواژه و تکرار آن یکسان نیستند" else "The passwords do not match"
                     return
                 }
-                loading = true
-                error = null
-                focusManager.clearFocus()
-                scope.launch {
-                    authRepository.register(
-                        AuthRepository.RegistrationInput(
-                            phoneNumber = validPhone,
-                            password = password,
-                            otpChallengeId = challenge,
-                            otpCode = phoneCode
-                        )
-                    )
-                        .onSuccess { result ->
-                            // A newly created account must never inherit a previous account's biometric opt-in.
-                            ir.hamedan.budgetmanagement.data.preferences.SharedPreferences.setBiometricEnabled(context, false)
-                            app.container.rememberedLoginStore.clearBiometricCredential()
-                            // The guest data is applied when this account signs in, as chosen above.
-                            if (hasGuestData) {
-                                guestStore.savePendingRegistrationChoice(
-                                    phone = validPhone,
-                                    discardGuestData = moveGuestData != true
-                                )
-                            }
-                            // تور معرفی برنامه فقط برای همین کاربرِ تازه‌ثبت‌نام‌شده و در اولین ورودش نمایش داده می‌شود.
-                            ir.hamedan.budgetmanagement.data.preferences.TourPreferences.markPending(
-                                context,
-                                app.container.authSessionStore.userId()
-                            )
-                            recoveryKey = result.recoveryKey
-                        }
-                        .onFailure { error = authErrorMessage(it, isPersian, AuthContext.REGISTER) }
-                    loading = false
-                }
+                createAccount(validPhone, challenge, discardUnsynced = false)
             }
         }
     }
+
+    unsyncedPrompt?.let { UnsyncedDataDialog(it) { unsyncedPrompt = null } }
 
     if (showGuestDataChoice) {
         GuestRegisterChoiceDialog(

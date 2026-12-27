@@ -736,27 +736,11 @@ func (s *ServiceImpl) UpdateProfile(ctx context.Context, in UpdateProfileInput) 
 	if strings.TrimSpace(in.UserID) == "" {
 		return Profile{}, apperror.ErrUnauthorized("authentication required")
 	}
-	first := strings.TrimSpace(in.FirstName)
-	last := strings.TrimSpace(in.LastName)
-	if len([]rune(first)) > 80 || len([]rune(last)) > 80 {
-		return Profile{}, apperror.ErrValidation("name fields must be at most 80 characters")
+	patch, err := profilePatch(in)
+	if err != nil {
+		return Profile{}, err
 	}
-	if !in.Gender.Valid() {
-		return Profile{}, apperror.ErrValidation("invalid gender")
-	}
-	if len(in.BirthDate) > 10 {
-		return Profile{}, apperror.ErrValidation("invalid birth date")
-	}
-	if in.BirthDate != "" {
-		parsed, err := time.Parse("2006-01-02", in.BirthDate)
-		if err != nil {
-			return Profile{}, apperror.ErrValidation("birth date must use YYYY-MM-DD")
-		}
-		if parsed.After(time.Now().UTC()) {
-			return Profile{}, apperror.ErrValidation("birth date cannot be in the future")
-		}
-	}
-	if err := s.users.UpdateProfile(ctx, in.UserID, first, last, in.Gender, in.BirthDate); err != nil {
+	if err := s.users.UpdateProfile(ctx, in.UserID, patch); err != nil {
 		return Profile{}, err
 	}
 	u, err := s.users.FindByID(ctx, in.UserID)
@@ -766,10 +750,52 @@ func (s *ServiceImpl) UpdateProfile(ctx context.Context, in UpdateProfileInput) 
 	return profileFromUser(u), nil
 }
 
+// profilePatch validates the fields that were sent. A blank gender means "not answered", which is
+// never a change: declining to answer is the explicit value prefer_not_to_say.
+func profilePatch(in UpdateProfileInput) (entity.ProfilePatch, error) {
+	var patch entity.ProfilePatch
+	for _, f := range []struct {
+		in  *string
+		out **string
+	}{{in.FirstName, &patch.FirstName}, {in.LastName, &patch.LastName}} {
+		if f.in == nil {
+			continue
+		}
+		v := strings.TrimSpace(*f.in)
+		if len([]rune(v)) > 80 {
+			return patch, apperror.ErrValidation("name fields must be at most 80 characters")
+		}
+		*f.out = &v
+	}
+	if in.Gender != nil && *in.Gender != "" {
+		if !in.Gender.Valid() {
+			return patch, apperror.ErrValidation("invalid gender")
+		}
+		g := *in.Gender
+		patch.Gender = &g
+	}
+	if in.BirthDate != nil {
+		v := *in.BirthDate
+		if v != "" {
+			parsed, err := time.Parse("2006-01-02", v)
+			if err != nil {
+				return patch, apperror.ErrValidation("birth date must use YYYY-MM-DD")
+			}
+			if parsed.After(time.Now().UTC()) {
+				return patch, apperror.ErrValidation("birth date cannot be in the future")
+			}
+		}
+		patch.BirthDate = &v
+	}
+	return patch, nil
+}
+
 func profileFromUser(u *entity.User) Profile {
+	// An unanswered gender is reported as blank; inventing prefer_not_to_say would mark the
+	// profile step done for someone who never chose it.
 	gender := u.Gender
 	if !gender.Valid() {
-		gender = entity.GenderPreferNotToSay
+		gender = ""
 	}
 	return Profile{
 		UserID: u.ID, PhoneNumber: u.PhoneNumber,
