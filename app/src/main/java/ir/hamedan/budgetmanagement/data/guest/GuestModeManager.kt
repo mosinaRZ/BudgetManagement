@@ -6,6 +6,7 @@ import ir.hamedan.budgetmanagement.data.local.SyncLocalDataSource
 import ir.hamedan.budgetmanagement.data.local.dao.UserDao
 import ir.hamedan.budgetmanagement.data.local.models.UserEntity
 import ir.hamedan.budgetmanagement.data.repository.SyncStateRepository
+import ir.hamedan.budgetmanagement.data.sync.SyncGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -19,7 +20,8 @@ class GuestModeManager(
     private val userDao: UserDao,
     private val syncStateRepository: SyncStateRepository,
     private val syncLocalDataSource: SyncLocalDataSource,
-    private val isAccountSignedIn: () -> Boolean
+    private val isAccountSignedIn: () -> Boolean,
+    private val syncGate: SyncGate
 ) {
     /** Thrown when guest entry is refused because unsynced account data is on the device. */
     class UnsyncedAccountException : IllegalStateException("unsynced account data on device")
@@ -31,18 +33,19 @@ class GuestModeManager(
     /** Starts (or resumes) the guest workspace and marks the in-memory session as active. */
     suspend fun startSession(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            // A live session must be left first (AccountDataGuard), otherwise guest data would
-            // be pushed into that account.
-            check(!isAccountSignedIn()) { "Sign out before opening the guest workspace." }
-            val state = syncStateRepository.get()
-            val pending = syncLocalDataSource.pendingChangeCount()
-            when (GuestEntryPolicy.decide(state.accountUserId, pending > 0)) {
-                GuestEntryDecision.BLOCKED_UNSYNCED_ACCOUNT -> throw UnsyncedAccountException()
-                GuestEntryDecision.START_AFTER_WIPING_SYNCED_ACCOUNT -> {
-                    syncLocalDataSource.clearAccountData()
-                    syncStateRepository.save(state.copy(accountUserId = null, syncRequired = false))
+            syncGate.exclusive {
+                // A live session must be left first (AccountDataGuard), otherwise guest data would
+                // be pushed into that account.
+                check(!isAccountSignedIn()) { "Sign out before opening the guest workspace." }
+                val state = syncStateRepository.get()
+                val pending = syncLocalDataSource.pendingChangeCount()
+                when (GuestEntryPolicy.decide(state.accountUserId, pending > 0)) {
+                    GuestEntryDecision.BLOCKED_UNSYNCED_ACCOUNT -> throw UnsyncedAccountException()
+                    // Wiping also unbinds the account and rewinds the cursor. Saving the state read
+                    // above would bring the old cursor back and hide records of the next account.
+                    GuestEntryDecision.START_AFTER_WIPING_SYNCED_ACCOUNT -> syncLocalDataSource.clearAccountData()
+                    GuestEntryDecision.START -> Unit
                 }
-                GuestEntryDecision.START -> Unit
             }
             ensureProfileRow()
             store.setWorkspace(true)
@@ -86,9 +89,7 @@ class GuestModeManager(
      */
     suspend fun deleteWorkspace(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            syncLocalDataSource.clearAccountData()
-            val state = syncStateRepository.get()
-            syncStateRepository.save(state.copy(accountUserId = null, syncRequired = false))
+            syncGate.exclusive { syncLocalDataSource.clearAccountData() }
             store.clearAllSecrets()
             store.endSession()
         }

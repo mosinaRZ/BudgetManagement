@@ -59,6 +59,30 @@ docker compose start api
 git pull && docker compose up -d --build
 ```
 
+## ارتقای MongoDB از ۷ به ۸ (یک بار، برای سرور فعلی)
+
+ایمیج‌ها از `mongo:7` (پایان پشتیبانی) به `8.0.40` رفته‌اند. داده حفظ می‌شود، اما MongoDB 8.0 فقط داده‌ای را باز می‌کند که `featureCompatibilityVersion` آن `7.0` باشد. **پیش از** `up` با فایل‌های جدید، با استک فعلی:
+
+```sh
+cd backend/deployments
+# ۱) بکاپ دستی و کپی آن به خارج از سرور
+docker compose exec -T mongo sh -c 'mongodump --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip' > before-mongo8.archive.gz
+# ۲) باید 7.0 چاپ شود
+docker compose exec mongo sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({getParameter:1,featureCompatibilityVersion:1}).featureCompatibilityVersion"'
+# اگر 7.0 نبود:
+#   db.adminCommand({setFeatureCompatibilityVersion:"7.0", confirm:true})
+# ۳) ارتقا
+docker compose up -d --build
+```
+
+پس از چند روز کار بدون مشکل:
+
+```sh
+docker compose exec mongo sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({setFeatureCompatibilityVersion:\"8.0\", confirm:true})"'
+```
+
+تا پیش از این دستور برگشت به 7.0 ساده‌تر است؛ پس از آن برای برگشت از بکاپ استفاده کنید.
+
 ## توسعه محلی
 
 ```bash

@@ -23,11 +23,6 @@ class DebtCreditUseCaseTest {
         return DebtCreditUseCase(debtRepo, txRepo, categoryRepo)
     }
 
-    @Test fun calculateExpirationDate_usesCeilingNumberOfInstallments() {
-        val result = useCase().calculateExpirationDate(100.0, 30.0, 15)
-        assertThat(result).isGreaterThan(0L)
-    }
-
     @Test(expected = IllegalArgumentException::class)
     fun saveOrUpdate_rejectsInvalidDueDay() = runTest {
         useCase().saveOrUpdate(

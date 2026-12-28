@@ -1,9 +1,7 @@
 package ir.hamedan.budgetmanagement.utils
 
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
-import java.time.ZoneId
 
 /**
  * The due day of a monthly installment, kept in the existing `dueDay` Int so no database or sync
@@ -70,8 +68,4 @@ object DueDay {
         val thisMonth = dateInMonth(stored, today, 0)
         return if (thisMonth.isBefore(today)) dateInMonth(stored, today, 1) else thisMonth
     }
-
-    /** Start of [date] plus the current time of day, matching how installment dates were stored before. */
-    fun toMillis(date: LocalDate): Long =
-        date.atTime(LocalTime.now()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }

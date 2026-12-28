@@ -10,8 +10,6 @@ import ir.hamedan.budgetmanagement.data.network.SyncApi
 import ir.hamedan.budgetmanagement.data.security.AuthSessionStore
 import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
 import ir.hamedan.budgetmanagement.utils.IconRepair
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import ir.hamedan.budgetmanagement.data.time.ApiTime
@@ -32,15 +30,12 @@ class SyncEngine(
     private val database: AppDatabase,
     private val syncApi: SyncApi,
     private val sessionStore: AuthSessionStore,
-    private val syncKeyManager: SyncKeyManager
+    private val syncKeyManager: SyncKeyManager,
+    /** Shared with every flow that changes the session or wipes data. */
+    private val gate: SyncGate = SyncGate()
 ) {
-    private val mutex = Mutex()
-
-    /** Runs [block] while no synchronization is in flight, e.g. to wipe account data safely. */
-    suspend fun <T> runExclusive(block: suspend () -> T): T = mutex.withLock { block() }
-
-    suspend fun sync(): SyncResult = mutex.withLock {
-        sessionStore.accessToken() ?: return@withLock SyncResult.NotAuthenticated
+    suspend fun sync(): SyncResult = gate.singleFlight {
+        sessionStore.accessToken() ?: return@singleFlight SyncResult.NotAuthenticated
         ensureAggregateBaselines()
         when (val outcome = SyncDriver(batchSize = MAX_CHANGES_PER_REQUEST).run(rounds)) {
             is SyncDriver.Outcome.Finished -> SyncResult.Success(outcome.applied, outcome.conflicts, outcome.cursor)
@@ -124,18 +119,17 @@ class SyncEngine(
 
             val state = database.syncStateDao().get()
                 ?: SyncStateEntity(id = 1, deviceId = deviceId)
-            database.syncStateDao().upsert(
-                state.copy(
-                    lastServerRevision = response.nextCursor,
-                    lastSuccessfulSyncAt = ApiTime.nowMillis(),
-                    syncRequired = response.hasMore || database.syncMetadataDao().countPending() > 0
-                )
+            database.syncStateDao().insertIfAbsent(state)
+            database.syncStateDao().advanceCursor(
+                serverRevision = response.nextCursor,
+                syncTime = ApiTime.nowMillis(),
+                syncRequired = response.hasMore || database.syncMetadataDao().countPending() > 0
             )
         }
         database.syncMetadataDao().deleteSyncedTombstones(response.nextCursor)
 
         return SyncDriver.Exchange.Done(
-            response.nextCursor, response.hasMore, response.changes.size, response.conflicts.size
+            maxOf(cursor, response.nextCursor), response.hasMore, response.changes.size, response.conflicts.size
         )
     }
 
@@ -412,7 +406,9 @@ class SyncEngine(
                         dueDateMillis = j.optLong("dueDateMillis", 0L),
                         note = if (j.isNull("note")) null else j.optString("note"),
                         isSettled = current?.isSettled ?: false,
-                        createdAt = j.getLong("createdAt"),
+                        // Creation time never moves. Releases up to 1.2.1 reset it on edit,
+                        // so the earliest value seen is the real one.
+                        createdAt = listOfNotNull(current?.createdAt?.takeIf { it > 0L }, j.getLong("createdAt")).min(),
                         updatedAt = j.getLong("updatedAt")
                     )
                 )

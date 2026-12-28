@@ -11,11 +11,11 @@ class SyncStateRepositoryImpl(
 ) : SyncStateRepository {
 
     override suspend fun get(): SyncStateEntity {
-        return syncStateDao.get()
-            ?: SyncStateEntity(
-                id = 1,
-                deviceId = deviceIdentityStore.getOrCreate()
-            ).also { state -> syncStateDao.upsert(state) }
+        syncStateDao.get()?.let { return it }
+        // IGNORE, not REPLACE: a concurrent creator (and its cursor) must win over an empty row.
+        val empty = SyncStateEntity(id = 1, deviceId = deviceIdentityStore.getOrCreate())
+        syncStateDao.insertIfAbsent(empty)
+        return syncStateDao.get() ?: empty
     }
 
     override fun observe(): Flow<SyncStateEntity?> = syncStateDao.observe()

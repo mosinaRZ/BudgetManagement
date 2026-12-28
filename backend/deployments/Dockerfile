@@ -1,5 +1,7 @@
+# Image tags are exact (patch level) so a rebuild cannot silently change the platform.
+# Update them deliberately, and keep images_test.go passing.
 # Stage 1: Build
-FROM golang:1.26-alpine AS builder
+FROM golang:1.27.5-alpine3.24 AS builder
 WORKDIR /app
 
 # Go module proxy. Override when proxy.golang.org is blocked or unreliable on your network, e.g.
@@ -24,7 +26,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /app/bin/ser
     fi
 
 # Stage 2: Final minimal image
-FROM alpine:3.19
+FROM alpine:3.24.4
 
 WORKDIR /app
 

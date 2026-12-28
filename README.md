@@ -219,7 +219,7 @@ flowchart TB
     PROXY --> API["Go HTTP API"]
     API --> AUTH["Authentication & account services"]
     API --> SYNC["Encrypted sync service"]
-    AUTH --> MONGO[("MongoDB 7")]
+    AUTH --> MONGO[("MongoDB 8.0")]
     SYNC --> MONGO
     MONGO --> BACKUP["Scheduled database backups"]
 ```
@@ -240,11 +240,11 @@ flowchart TB
 | ویجت | Jetpack Glance |
 | احراز هویت زیست‌سنجی | AndroidX Biometric |
 | خروجی Excel | fastexcel |
-| بک‌اند | Go 1.26 |
+| بک‌اند | Go 1.27 |
 | HTTP routing | chi |
 | احراز هویت API | JWT |
 | هش رمز | Argon2id |
-| پایگاه داده سرور | MongoDB 7 |
+| پایگاه داده سرور | MongoDB 8.0 |
 | محدودسازی نرخ | Token bucket درون‌حافظه‌ای |
 | استقرار | Docker Compose و Caddy |
 
@@ -335,7 +335,7 @@ go run ./cmd/api
 ./gradlew assembleDebug
 ```
 
-برای اتصال دستگاه فیزیکی به بک‌اند روی رایانه، آدرس `localhost` کافی نیست. باید IP رایانه در شبکه محلی را به‌عنوان `debugBackendBaseUrl` تنظیم کنید:
+آدرس پیش‌فرض بیلد debug برابر `http://localhost:8080/` است؛ برای امولاتور یا دستگاه USB دستور `adb reverse tcp:8080 tcp:8080` را اجرا کنید. برای اتصال بی‌سیم، IP رایانه در شبکه محلی را به‌عنوان `debugBackendBaseUrl` تنظیم کنید:
 
 ```bash
 ./gradlew assembleDebug \
@@ -369,7 +369,7 @@ go test ./...
   -PversionName=1.2.2
 ```
 
-اطلاعات امضای انتشار را در `keystore.properties` (که نباید وارد Git شود) یا متغیرهای محیطی `RELEASE_*` قرار دهید. برای ساخت AAB انتشار، وجود تنظیمات امضای معتبر الزامی است.
+اطلاعات امضای انتشار را در `keystore.properties` (که نباید وارد Git شود) یا متغیرهای محیطی `RELEASE_*` قرار دهید. برای ساخت APK و AAB انتشار، تنظیمات امضای معتبر الزامی است و بدون آن بیلد fail می‌شود. پس از بیلد، `python3 scripts/verify_release_build.py` و روی دستگاه `sh scripts/release-smoke.sh` را اجرا کنید.
 
 **نکات انتشار:**
 
@@ -588,7 +588,7 @@ flowchart TB
     CADDY --> API["Go HTTP API"]
     API --> AUTH["Authentication & account services"]
     API --> SYNC["Encrypted sync service"]
-    AUTH --> MONGO[("MongoDB 7")]
+    AUTH --> MONGO[("MongoDB 8.0")]
     SYNC --> MONGO
     MONGO --> BACKUP["Scheduled database backups"]
 ```
@@ -609,11 +609,11 @@ The Android client is local-first for everyday use. The backend provides account
 | Home-screen widget | Jetpack Glance |
 | Biometrics | AndroidX Biometric |
 | XLSX export | fastexcel |
-| Backend | Go 1.26 |
+| Backend | Go 1.27 |
 | HTTP router | chi |
 | Authentication | JWT |
 | Password hashing | Argon2id |
-| Database | MongoDB 7 |
+| Database | MongoDB 8.0 |
 | Rate limiting | In-memory token bucket |
 | Deployment | Docker Compose, Caddy |
 
@@ -729,7 +729,7 @@ A release build requires a real HTTPS backend URL:
   -PversionName=1.2.2
 ```
 
-Configure signing through `keystore.properties` (git-ignored) or the `RELEASE_*` environment variables. A valid signing configuration is required for a release bundle.
+Configure signing through `keystore.properties` (git-ignored) or the `RELEASE_*` environment variables. A valid signing configuration is required for release APKs and bundles; without it the build fails. After building, run `python3 scripts/verify_release_build.py`, and `sh scripts/release-smoke.sh` with a device connected. Debug builds default to `http://localhost:8080/` (use `adb reverse tcp:8080 tcp:8080`).
 
 Before publishing:
 

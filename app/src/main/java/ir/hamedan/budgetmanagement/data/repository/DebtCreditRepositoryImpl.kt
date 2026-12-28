@@ -18,7 +18,11 @@ class DebtCreditRepositoryImpl(
     override suspend fun insertOrUpdate(debtCredit: DebtCreditEntity) {
         val now = System.currentTimeMillis()
         val current = debtCreditDao.getById(debtCredit.id)
-        val updated = debtCredit.copy(createdAt = if (debtCredit.createdAt > 0L) debtCredit.createdAt else now, updatedAt = now)
+        // An existing record keeps its creation time whatever the caller built.
+        val createdAt = current?.createdAt?.takeIf { it > 0L }
+            ?: debtCredit.createdAt.takeIf { it > 0L }
+            ?: now
+        val updated = debtCredit.copy(createdAt = createdAt, updatedAt = now)
         syncLocalDataSource.transaction {
             debtCreditDao.insertOrUpdate(updated)
             syncLocalDataSource.recordMutationInTransaction(SyncEntityType.DEBT_CREDIT, updated.id, now)
@@ -51,7 +55,10 @@ class DebtCreditRepositoryImpl(
     override suspend fun update(debtCredit: DebtCreditEntity) {
         val now = System.currentTimeMillis()
         val current = debtCreditDao.getById(debtCredit.id)
-        val updated = debtCredit.copy(updatedAt = now)
+        val updated = debtCredit.copy(
+            createdAt = current?.createdAt?.takeIf { it > 0L } ?: debtCredit.createdAt,
+            updatedAt = now
+        )
         syncLocalDataSource.transaction {
             debtCreditDao.update(updated)
             syncLocalDataSource.recordMutationInTransaction(SyncEntityType.DEBT_CREDIT, updated.id, now)

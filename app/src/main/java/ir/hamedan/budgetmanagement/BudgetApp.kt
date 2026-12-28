@@ -8,7 +8,6 @@ import android.net.NetworkRequest
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.preferences.NotificationPreferences
 import ir.hamedan.budgetmanagement.di.AppContainer
 import ir.hamedan.budgetmanagement.data.notification.AppNotificationManager
@@ -19,7 +18,6 @@ import ir.hamedan.budgetmanagement.worker.MonthlyGoalDepositWorker
 import ir.hamedan.budgetmanagement.worker.ProfileOccasionWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -94,44 +92,9 @@ class BudgetApp : Application() {
         }
     }
 
-    /**
-     * Seed built-in categories by stable identity, not by an installation-wide flag.
-     * Pull existing account data first so a second device reuses the account's
-     * canonical categories instead of creating another set with random UUIDs.
-     */
+    /** Creates missing built-in categories, after pulling the account's own data. */
     suspend fun seedDefaultCategoriesIfNeeded() = withContext(Dispatchers.IO) {
-        if (container.authRepository.isAuthenticated()) {
-            runCatching { container.syncEngine.sync() }
-        }
-
-        val definitions = listOf(
-            Triple("FOOD", "🍕", true),
-            Triple("TRANSPORT", "🚗", true),
-            Triple("SHOPPING", "🛍️", true),
-            Triple("BILL", "📄", true),
-            Triple("DEBT_CREDIT_PAYABLE", "💸", true),
-            Triple("SALARY", "💰", false),
-            Triple("INVESTMENT", "📈", false),
-            Triple("DEBT_CREDIT_RECEIVABLE", "📥", false),
-            Triple("SAVING_GOAL", "🐷", true)
-        )
-        val systemTitles = setOf("DEBT_CREDIT_PAYABLE", "DEBT_CREDIT_RECEIVABLE", "SAVING_GOAL")
-        val currentCategories = container.categoryRepository.getAllCategories().first()
-        definitions.forEach { (title, emoji, isExpense) ->
-            if (currentCategories.none { it.title == title }) {
-                // Stable IDs make simultaneous first sign-ins on different devices converge.
-                val stableId = ir.hamedan.budgetmanagement.utils.CategoryRules.stableDefaultId(title)
-                container.categoryRepository.insertCategory(
-                    CategoryEntity(
-                        id = stableId,
-                        title = title,
-                        iconEmoji = emoji,
-                        isExpense = isExpense,
-                        isSystem = title in systemTitles
-                    )
-                )
-            }
-        }
+        container.defaultCategorySeeder.seedIfNeeded()
     }
 
     private fun scheduleWorkers() {

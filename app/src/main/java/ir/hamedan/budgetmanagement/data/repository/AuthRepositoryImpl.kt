@@ -19,6 +19,7 @@ import ir.hamedan.budgetmanagement.data.security.DeviceInfoProvider
 import ir.hamedan.budgetmanagement.data.security.RememberedLoginStore
 import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
 import ir.hamedan.budgetmanagement.data.sync.SyncEngine
+import ir.hamedan.budgetmanagement.data.sync.SyncGate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ir.hamedan.budgetmanagement.worker.SyncScheduler
@@ -30,6 +31,7 @@ class AuthRepositoryImpl(
     private val sessionStore: AuthSessionStore,
     private val syncKeyManager: SyncKeyManager,
     private val syncEngine: SyncEngine,
+    private val syncGate: SyncGate,
     private val syncLocalDataSource: SyncLocalDataSource,
     private val deviceIdentityStore: DeviceIdentityStore,
     private val rememberedLoginStore: RememberedLoginStore,
@@ -57,14 +59,15 @@ class AuthRepositoryImpl(
             }
         }
 
-        override suspend fun wipeIfSynced(): Int = syncEngine.runExclusive {
+        override suspend fun wipeIfSynced(): Int =
             syncLocalDataSource.clearAccountDataIfSynced().also { if (it == 0) syncKeyManager.clear() }
-        }
 
-        override suspend fun wipeAll() = syncEngine.runExclusive {
+        override suspend fun wipeAll() {
             syncLocalDataSource.clearAccountData()
             syncKeyManager.clear()
         }
+
+        override suspend fun <T> exclusive(block: suspend () -> T): T = syncGate.exclusive(block)
 
         override suspend fun endSession() {
             sessionStore.refreshToken()?.takeIf { it.isNotBlank() }?.let { token ->
@@ -107,16 +110,18 @@ class AuthRepositoryImpl(
                         deviceInfo = deviceInfoProvider.toJson(),
                         restoreAccount = restoreAccount
                     )
-                    // Before anything local changes: this may be a different account.
-                    try {
-                        guard.requireSafeSignIn(response.userId, discardUnsynced)
-                    } catch (e: UnsyncedDataException) {
-                        runCatching { authApi.logout(response.refreshToken) }
-                        throw e
+                    syncGate.exclusive {
+                        // Before anything local changes: this may be a different account.
+                        try {
+                            guard.requireSafeSignIn(response.userId, discardUnsynced)
+                        } catch (e: UnsyncedDataException) {
+                            runCatching { authApi.logout(response.refreshToken) }
+                            throw e
+                        }
+                        // Credentials are verified; only now may the guest workspace be discarded.
+                        if (discardGuestData) guestModeManager.deleteWorkspace().getOrThrow()
+                        persistSession(response, password, masterKey, identifier = identifier.trim())
                     }
-                    // Credentials are verified; only now may the guest workspace be discarded.
-                    if (discardGuestData) guestModeManager.deleteWorkspace().getOrThrow()
-                    persistSession(response, password, masterKey, identifier = identifier.trim())
                 } finally {
                     SyncKeyManager.wipe(masterKey)
                 }
@@ -129,30 +134,32 @@ class AuthRepositoryImpl(
 
     override suspend fun deleteAccount(password: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            require(password.isNotEmpty()) { "Password must not be empty." }
-            require(sessionStore.isAuthenticated()) { "Not signed in." }
-            // Signing out of this device happens inside the API client's lock, right after the
-            // server confirmed the deletion (see AccountApi.deleteAccount).
-            val kdfSalt = sessionStore.kdfSalt()?.takeIf { it.isNotBlank() } ?: error("Account key salt is missing.")
-            val masterKey = syncKeyManager.deriveMasterKey(password.toCharArray(), kdfSalt)
-            try {
-                accountApi.deleteAccount(syncKeyManager.authSecret(masterKey)) { sessionStore.clear() }
-            } finally {
-                SyncKeyManager.wipe(masterKey)
+            syncGate.exclusive {
+                require(password.isNotEmpty()) { "Password must not be empty." }
+                require(sessionStore.isAuthenticated()) { "Not signed in." }
+                // Signing out of this device happens inside the API client's lock, right after the
+                // server confirmed the deletion (see AccountApi.deleteAccount).
+                val kdfSalt = sessionStore.kdfSalt()?.takeIf { it.isNotBlank() } ?: error("Account key salt is missing.")
+                val masterKey = syncKeyManager.deriveMasterKey(password.toCharArray(), kdfSalt)
+                try {
+                    accountApi.deleteAccount(syncKeyManager.authSecret(masterKey)) { sessionStore.clear() }
+                } finally {
+                    SyncKeyManager.wipe(masterKey)
+                }
+                // From here on the account is deleted server-side; local cleanup must not turn that
+                // into a reported failure, so each step is attempted independently.
+                runCatching { syncLocalDataSource.clearAccountData() }
+                runCatching { syncKeyManager.clear() }
+                runCatching { rememberedLoginStore.clearLocalReauthentication() }
+                runCatching {
+                    // Unbind the local database from the deleted account so a later sign-in (to this or
+                    // another account) starts from a clean state instead of treating data as unsynced.
+                    syncStateRepository.save(syncStateRepository.get().copy(accountUserId = null, syncRequired = false))
+                }
+                // The cleanup steps above return their own Result values; end the block with Unit so the
+                // outer runCatching yields Result<Unit> instead of Result<Result<Unit>>.
+                Unit
             }
-            // From here on the account is deleted server-side; local cleanup must not turn that
-            // into a reported failure, so each step is attempted independently.
-            runCatching { syncLocalDataSource.clearAccountData() }
-            runCatching { syncKeyManager.clear() }
-            runCatching { rememberedLoginStore.clearLocalReauthentication() }
-            runCatching {
-                // Unbind the local database from the deleted account so a later sign-in (to this or
-                // another account) starts from a clean state instead of treating data as unsynced.
-                syncStateRepository.save(syncStateRepository.get().copy(accountUserId = null, syncRequired = false))
-            }
-            // The cleanup steps above return their own Result values; end the block with Unit so the
-            // outer runCatching yields Result<Unit> instead of Result<Result<Unit>>.
-            Unit
         }
     }
 
@@ -161,39 +168,41 @@ class AuthRepositoryImpl(
         discardUnsynced: Boolean
     ): Result<AuthRepository.RegistrationResult> = withContext(Dispatchers.IO) {
         runCatching {
-            require(input.phoneNumber.isNotBlank()) { "Phone number must not be blank." }
-            require(input.password.length in 8..256) { "Password must be between 8 and 256 characters." }
-            // Checked first: creating the key material already replaces the stored data key.
-            guard.requireSafeSignIn(newAccountId = null, discardUnsynced = discardUnsynced)
-            val deviceId = deviceIdentityStore.getOrCreate()
-            val material = syncKeyManager.createRegistrationMaterial(input.password.toCharArray())
-            val response = authApi.register(
-                AuthApi.RegisterInput(
-                    phoneNumber = input.phoneNumber,
-                    authSecret = material.authSecret,
-                    deviceId = deviceId,
-                    otpChallengeId = input.otpChallengeId,
-                    otpCode = input.otpCode,
-                    kdfSalt = material.kdfSalt,
-                    passwordKeyEnvelope = material.passwordKeyEnvelope,
-                    passwordKeyNonce = material.passwordKeyNonce,
-                    recoveryKeyHash = material.recoveryKeyHash,
-                    recoveryKeyEnvelope = material.recoveryKeyEnvelope,
-                    recoveryKeyNonce = material.recoveryKeyNonce,
-                    deviceInfo = deviceInfoProvider.toJson()
+            syncGate.exclusive {
+                require(input.phoneNumber.isNotBlank()) { "Phone number must not be blank." }
+                require(input.password.length in 8..256) { "Password must be between 8 and 256 characters." }
+                // Checked first: creating the key material already replaces the stored data key.
+                guard.requireSafeSignIn(newAccountId = null, discardUnsynced = discardUnsynced)
+                val deviceId = deviceIdentityStore.getOrCreate()
+                val material = syncKeyManager.createRegistrationMaterial(input.password.toCharArray())
+                val response = authApi.register(
+                    AuthApi.RegisterInput(
+                        phoneNumber = input.phoneNumber,
+                        authSecret = material.authSecret,
+                        deviceId = deviceId,
+                        otpChallengeId = input.otpChallengeId,
+                        otpCode = input.otpCode,
+                        kdfSalt = material.kdfSalt,
+                        passwordKeyEnvelope = material.passwordKeyEnvelope,
+                        passwordKeyNonce = material.passwordKeyNonce,
+                        recoveryKeyHash = material.recoveryKeyHash,
+                        recoveryKeyEnvelope = material.recoveryKeyEnvelope,
+                        recoveryKeyNonce = material.recoveryKeyNonce,
+                        deviceInfo = deviceInfoProvider.toJson()
+                    )
                 )
-            )
-            try {
-                persistSession(response, input.password, material.masterKey, phoneNumber = input.phoneNumber)
-            } finally {
-                SyncKeyManager.wipe(material.masterKey)
+                try {
+                    persistSession(response, input.password, material.masterKey, phoneNumber = input.phoneNumber)
+                } finally {
+                    SyncKeyManager.wipe(material.masterKey)
+                }
+                // The recovery key is returned exactly once so the registration UI can
+                // force an explicit secure backup instead of silently persisting it.
+                AuthRepository.RegistrationResult(
+                    recoveryKey = material.recoveryKey,
+                    recoveryRequired = response.recoveryRequired
+                )
             }
-            // The recovery key is returned exactly once so the registration UI can
-            // force an explicit secure backup instead of silently persisting it.
-            AuthRepository.RegistrationResult(
-                recoveryKey = material.recoveryKey,
-                recoveryRequired = response.recoveryRequired
-            )
         }
     }
 
@@ -222,33 +231,35 @@ class AuthRepositoryImpl(
         discardUnsynced: Boolean
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            require(newPassword.length in 8..256) { "Password must be between 8 and 256 characters." }
-            // Checked before the server call and before the stored data key is replaced.
-            guard.requireSafeSignIn(userId, discardUnsynced)
-            val deviceId = deviceIdentityStore.getOrCreate()
-            val passwordMaterial = syncKeyManager.createPasswordResetMaterial(
-                newPassword = newPassword.toCharArray(),
-                kdfSaltB64 = kdfSalt,
-                recoveryKey = recoveryKey,
-                recoveryKeyEnvelopeB64 = recoveryKeyEnvelope,
-                recoveryKeyNonceB64 = recoveryKeyNonce
-            )
-            val response = authApi.resetPassword(
-                AuthApi.ResetPasswordInput(
-                    recoverySessionToken = recoverySessionToken,
-                    newAuthSecret = passwordMaterial.authSecret,
-                    deviceId = deviceId,
-                    kdfSalt = passwordMaterial.kdfSalt,
-                    passwordKeyEnvelope = passwordMaterial.passwordKeyEnvelope,
-                    passwordKeyNonce = passwordMaterial.passwordKeyNonce,
-                    deviceInfo = deviceInfoProvider.toJson()
+            syncGate.exclusive {
+                require(newPassword.length in 8..256) { "Password must be between 8 and 256 characters." }
+                // Checked before the server call and before the stored data key is replaced.
+                guard.requireSafeSignIn(userId, discardUnsynced)
+                val deviceId = deviceIdentityStore.getOrCreate()
+                val passwordMaterial = syncKeyManager.createPasswordResetMaterial(
+                    newPassword = newPassword.toCharArray(),
+                    kdfSaltB64 = kdfSalt,
+                    recoveryKey = recoveryKey,
+                    recoveryKeyEnvelopeB64 = recoveryKeyEnvelope,
+                    recoveryKeyNonceB64 = recoveryKeyNonce
                 )
-            )
-            syncKeyManager.storeRecoveredDataKey(passwordMaterial.dataKey)
-            try {
-                persistSession(response, newPassword, passwordMaterial.masterKey, expectedUserId = userId)
-            } finally {
-                SyncKeyManager.wipe(passwordMaterial.masterKey, passwordMaterial.dataKey)
+                val response = authApi.resetPassword(
+                    AuthApi.ResetPasswordInput(
+                        recoverySessionToken = recoverySessionToken,
+                        newAuthSecret = passwordMaterial.authSecret,
+                        deviceId = deviceId,
+                        kdfSalt = passwordMaterial.kdfSalt,
+                        passwordKeyEnvelope = passwordMaterial.passwordKeyEnvelope,
+                        passwordKeyNonce = passwordMaterial.passwordKeyNonce,
+                        deviceInfo = deviceInfoProvider.toJson()
+                    )
+                )
+                syncKeyManager.storeRecoveredDataKey(passwordMaterial.dataKey)
+                try {
+                    persistSession(response, newPassword, passwordMaterial.masterKey, expectedUserId = userId)
+                } finally {
+                    SyncKeyManager.wipe(passwordMaterial.masterKey, passwordMaterial.dataKey)
+                }
             }
         }
     }

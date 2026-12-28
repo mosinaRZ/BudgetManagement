@@ -25,10 +25,17 @@
 -dontwarn androidx.room.paging.**
 
 # ============================================================
-# SQLCipher
+# SQLCipher (net.zetetic:sqlcipher-android)
+# The rules published by the library (sqlcipher/consumer-rules.pro, bundled in the AAR since
+# 4.14.0). Repeated here so a dependency change cannot silently drop them: the native code
+# looks classes, fields and method descriptors up by name.
 # ============================================================
--keep class net.sqlcipher.** { *; }
--dontwarn net.sqlcipher.**
+-keep,includedescriptorclasses class net.zetetic.database.** { *; }
+-keep,includedescriptorclasses interface net.zetetic.database.** { *; }
+-keepclasseswithmembernames class net.zetetic.database.** {
+    native <methods>;
+}
+-dontwarn net.zetetic.database.**
 
 # ============================================================
 # Security Crypto / Google Tink
@@ -63,6 +70,9 @@
 -keep class androidx.glance.** { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
 -keep class * extends androidx.glance.appwidget.GlanceAppWidgetReceiver { *; }
+# actionRunCallback<T>() stores T's class name in the widget's PendingIntent and recreates it by
+# reflection, possibly from a widget drawn by the previous release.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); }
 
 # ============================================================
 # Lottie

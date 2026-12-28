@@ -42,7 +42,9 @@ import ir.hamedan.budgetmanagement.data.security.DeviceIdentityStore
 import ir.hamedan.budgetmanagement.data.security.DeviceInfoProvider
 import ir.hamedan.budgetmanagement.data.security.RememberedLoginStore
 import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
+import ir.hamedan.budgetmanagement.data.sync.DefaultCategorySeeder
 import ir.hamedan.budgetmanagement.data.sync.SyncEngine
+import ir.hamedan.budgetmanagement.data.sync.SyncGate
 import ir.hamedan.budgetmanagement.worker.SyncScheduler
 
 class AppContainer(context: Context) {
@@ -89,8 +91,18 @@ class AppContainer(context: Context) {
     val deviceIdentityStore: DeviceIdentityStore by lazy { DeviceIdentityStore(appContext) }
     val rememberedLoginStore: RememberedLoginStore by lazy { RememberedLoginStore(appContext) }
     val syncKeyManager: SyncKeyManager by lazy { SyncKeyManager(appContext) }
+    /** The one lock shared by synchronization, session changes, data wipes and seeding. */
+    val syncGate: SyncGate = SyncGate()
     val syncEngine: SyncEngine by lazy {
-        SyncEngine(database, syncApi, authSessionStore, syncKeyManager)
+        SyncEngine(database, syncApi, authSessionStore, syncKeyManager, syncGate)
+    }
+    val defaultCategorySeeder: DefaultCategorySeeder by lazy {
+        DefaultCategorySeeder(
+            gate = syncGate,
+            categoryRepository = categoryRepository,
+            isAuthenticated = { authSessionStore.isAuthenticated() },
+            sync = { syncEngine.sync() }
+        )
     }
 
     val guestModeStore: GuestModeStore by lazy { GuestModeStore(appContext) }
@@ -105,7 +117,8 @@ class AppContainer(context: Context) {
             userDao = database.userDao(),
             syncStateRepository = syncStateRepository,
             syncLocalDataSource = syncLocalDataSource,
-            isAccountSignedIn = { authSessionStore.isAuthenticated() }
+            isAccountSignedIn = { authSessionStore.isAuthenticated() },
+            syncGate = syncGate
         )
     }
 
@@ -117,6 +130,7 @@ class AppContainer(context: Context) {
             sessionStore = authSessionStore,
             syncKeyManager = syncKeyManager,
             syncEngine = syncEngine,
+            syncGate = syncGate,
             syncLocalDataSource = syncLocalDataSource,
             deviceIdentityStore = deviceIdentityStore,
             rememberedLoginStore = rememberedLoginStore,

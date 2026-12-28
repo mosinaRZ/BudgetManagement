@@ -28,7 +28,7 @@ class AuthRepositoryImplTest {
     private val deviceInfo = mockk<DeviceInfoProvider>(relaxed = true)
     private val guest = mockk<GuestModeManager>(relaxed = true)
 
-    private val subject = AuthRepositoryImpl(authApi, userDao, syncStateRepository, session, keys, syncEngine,
+    private val subject = AuthRepositoryImpl(authApi, userDao, syncStateRepository, session, keys, syncEngine, ir.hamedan.budgetmanagement.data.sync.SyncGate(),
         local, identity, remembered, scheduler, accountApi, deviceInfo, guest)
 
     @Test fun `blank login input is rejected before any API or credential access`() = runTest {

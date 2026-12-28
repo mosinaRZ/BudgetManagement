@@ -12,11 +12,11 @@ val configuredBackendBaseUrl = providers.gradleProperty("backendBaseUrl")
     .orElse("https://api.example.com/")
     .get()
 
-// Debug backend: emulator host by default; override with -PdebugBackendBaseUrl=http://<LAN-IP>:8080/
-// or DEBUG_BACKEND_BASE_URL (debug builds only, never shipped).
+// Debug backend: localhost by default (run `adb reverse tcp:8080 tcp:8080`, which works for
+// emulators and USB devices); override with -PdebugBackendBaseUrl or DEBUG_BACKEND_BASE_URL.
 val debugBackendBaseUrl = providers.gradleProperty("debugBackendBaseUrl")
     .orElse(providers.environmentVariable("DEBUG_BACKEND_BASE_URL"))
-    .orElse("http://10.79.1.17:8080/")
+    .orElse("http://localhost:8080/")
     .get()
     .trim().trimEnd('/') + "/"
 
@@ -27,7 +27,20 @@ val keystoreProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 fun signingValue(key: String, env: String): String? =
-    keystoreProps.getProperty(key) ?: System.getenv(env)
+    (keystoreProps.getProperty(key) ?: System.getenv(env))?.takeIf { it.isNotBlank() }
+
+/** Everything that would keep a release APK/AAB from being signed; empty when signing is ready. */
+fun releaseSigningProblems(): List<String> {
+    val missing = listOf(
+        "storeFile" to "RELEASE_STORE_FILE",
+        "storePassword" to "RELEASE_STORE_PASSWORD",
+        "keyAlias" to "RELEASE_KEY_ALIAS",
+        "keyPassword" to "RELEASE_KEY_PASSWORD"
+    ).filter { (key, env) -> signingValue(key, env) == null }.map { (key, env) -> "$key / $env is not set" }
+    val store = signingValue("storeFile", "RELEASE_STORE_FILE")
+    return if (store != null && !rootProject.file(store).isFile) missing + "keystore $store does not exist"
+    else missing
+}
 
 fun requireProductionBackendUrl(url: String): String {
     val normalized = url.trim().trimEnd('/') + "/"
@@ -141,9 +154,19 @@ gradle.taskGraph.whenReady {
 
     if (releaseRequested) {
         requireProductionBackendUrl(configuredBackendBaseUrl)
-        val publishing = allTasks.any { it.name.startsWith("bundle") && it.name.contains("Release") }
-        require(!publishing || signingValue("storeFile", "RELEASE_STORE_FILE") != null) {
-            "Release bundles must be signed: create keystore.properties (storeFile, storePassword, keyAlias, keyPassword) or set RELEASE_* environment variables."
+        // Exact task names: unit tests and lint also run "...Release..." tasks and need no key.
+        val producesArtifact = allTasks.any {
+            it.project == project && it.name in setOf(
+                "assembleRelease", "packageRelease", "installRelease",
+                "bundleRelease", "packageReleaseBundle", "signReleaseBundle"
+            )
+        }
+        if (producesArtifact) {
+            val problems = releaseSigningProblems()
+            require(problems.isEmpty()) {
+                "Release APK/AAB must be signed (keystore.properties or RELEASE_* variables): " +
+                    problems.joinToString("; ")
+            }
         }
     }
 }

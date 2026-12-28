@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 object DateUtils {
@@ -34,6 +35,73 @@ object DateUtils {
         return "$dayName $jalaliDay ${PERSIAN_MONTH_NAMES[jalaliMonth - 1]} $jalaliYear"
     }
 
+    fun getDaysInJalaliMonth(year: Int, month: Int): Int {
+        return when (month) {
+            in 1..6 -> 31
+            in 7..11 -> 30
+            12 -> if (isJalaliLeapYear(year)) 30 else 29
+            else -> 30
+        }
+    }
+
+    /** A year is leap when the next Farvardin 1 is 366 days later. */
+    private fun isJalaliLeapYear(year: Int): Boolean =
+        ChronoUnit.DAYS.between(farvardinFirst(year), farvardinFirst(year + 1)) == 366L
+
+    /** Years where the 33-year leap cycle of the Jalali calendar is re-phased (Borkowski's table). */
+    private val JALALI_BREAKS = intArrayOf(
+        -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210,
+        1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
+    )
+
+    /** Gregorian date of Farvardin 1 of [year] (the algorithm used by jalaali-js). */
+    private fun farvardinFirst(year: Int): LocalDate {
+        require(year >= JALALI_BREAKS.first() && year < JALALI_BREAKS.last()) { "Jalali year out of range." }
+        val gregorianYear = year + 621
+        var jalaliLeaps = -14
+        var previous = JALALI_BREAKS[0]
+        var jump = 0
+        for (i in 1 until JALALI_BREAKS.size) {
+            val next = JALALI_BREAKS[i]
+            jump = next - previous
+            if (year < next) break
+            jalaliLeaps += jump / 33 * 8 + jump % 33 / 4
+            previous = next
+        }
+        val sinceBreak = year - previous
+        jalaliLeaps += sinceBreak / 33 * 8 + (sinceBreak % 33 + 3) / 4
+        if (jump % 33 == 4 && jump - sinceBreak == 4) jalaliLeaps += 1
+        val gregorianLeaps = gregorianYear / 4 - (gregorianYear / 100 + 1) * 3 / 4 - 150
+        return LocalDate.of(gregorianYear, 3, 1).plusDays((20 + jalaliLeaps - gregorianLeaps - 1).toLong())
+    }
+
+    fun toJalali(date: LocalDate): Triple<Int, Int, Int> {
+        var year = date.year - 621
+        var start = farvardinFirst(year)
+        if (date.isBefore(start)) {
+            year -= 1
+            start = farvardinFirst(year)
+        }
+        val dayOfYear = ChronoUnit.DAYS.between(start, date).toInt()
+        return if (dayOfYear < 186) {
+            Triple(year, dayOfYear / 31 + 1, dayOfYear % 31 + 1)
+        } else {
+            val secondHalf = dayOfYear - 186
+            Triple(year, secondHalf / 30 + 7, secondHalf % 30 + 1)
+        }
+    }
+
+    /**
+     * Inverse of [toJalali]. A day the month does not have (31 Mehr, 30 Esfand of a common year)
+     * becomes the month's last day.
+     */
+    fun fromJalali(year: Int, month: Int, day: Int): LocalDate {
+        val m = month.coerceIn(1, 12)
+        val d = day.coerceIn(1, getDaysInJalaliMonth(year, m))
+        val dayOfYear = if (m <= 6) (m - 1) * 31 + d - 1 else 186 + (m - 7) * 30 + d - 1
+        return farvardinFirst(year).plusDays(dayOfYear.toLong())
+    }
+
     fun formatTimestamp(millis: Long, isPersian: Boolean): String {
         val localDate = Instant.ofEpochMilli(millis)
             .atZone(ZoneId.systemDefault())
@@ -60,95 +128,7 @@ object DateUtils {
     ): Long {
         val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
         val target = Instant.ofEpochMilli(timestampMillis).atZone(zoneId).toLocalDate()
-        return java.time.temporal.ChronoUnit.DAYS.between(today, target)
-    }
-
-    fun getDaysInJalaliMonth(year: Int, month: Int): Int {
-        return when (month) {
-            in 1..6 -> 31
-            in 7..11 -> 30
-            12 -> if (isJalaliLeapYear(year)) 30 else 29
-            else -> 30
-        }
-    }
-
-    private fun isJalaliLeapYear(year: Int): Boolean {
-        val breaks = intArrayOf(
-            -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210,
-            1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178
-        )
-        val jp = breaks.firstOrNull { year < it } ?: breaks.last()
-        var jg = year - jp
-        if (jg < 0) jg += 33
-        val leap = (jg % 33) % 4
-        return leap == 1
-    }
-
-    fun toJalali(date: LocalDate): Triple<Int, Int, Int> {
-        val gYear = date.year
-        val gMonth = date.monthValue
-        val gDay = date.dayOfMonth
-
-        val gDaysInMonth = intArrayOf(0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
-        if ((gYear % 4 == 0 && gYear % 100 != 0) || (gYear % 400 == 0)) {
-            gDaysInMonth[2] = 29
-        }
-
-        var totalDays = gDay
-        for (i in 1 until gMonth) {
-            totalDays += gDaysInMonth[i]
-        }
-
-        var jalaliYear = gYear - 621
-        var jalaliMonth: Int
-        var jalaliDay: Int
-
-        if (totalDays > 79) {
-            val subDays = totalDays - 79
-            if (subDays <= 186) {
-                jalaliMonth = (subDays - 1) / 31 + 1
-                jalaliDay = (subDays - 1) % 31 + 1
-            } else {
-                val subDays2 = subDays - 186
-                jalaliMonth = (subDays2 - 1) / 30 + 7
-                jalaliDay = (subDays2 - 1) % 30 + 1
-            }
-        } else {
-            jalaliYear -= 1
-            var subDays = totalDays + 286
-            val prevGYear = gYear - 1
-            val isPrevLeap = (prevGYear % 4 == 0 && prevGYear % 100 != 0) || (prevGYear % 400 == 0)
-            if (isPrevLeap) subDays += 1
-
-            if (subDays <= 186) {
-                jalaliMonth = (subDays - 1) / 31 + 1
-                jalaliDay = (subDays - 1) % 31 + 1
-            } else {
-                val subDays2 = subDays - 186
-                jalaliMonth = (subDays2 - 1) / 30 + 7
-                jalaliDay = (subDays2 - 1) % 30 + 1
-            }
-        }
-
-        return Triple(jalaliYear, jalaliMonth, jalaliDay)
-    }
-
-    /**
-     * Inverse of [toJalali]: the Gregorian date of a Jalali date. It searches around an estimate and
-     * checks with [toJalali] itself, so the two conversions always agree with each other (including
-     * Esfand 30 in leap years). A day that does not exist in that month falls back to the previous day.
-     */
-    fun fromJalali(year: Int, month: Int, day: Int): LocalDate {
-        val m = month.coerceIn(1, 12)
-        val d = day.coerceIn(1, if (m <= 6) 31 else 30)
-        val dayOfYear = if (m <= 6) (m - 1) * 31 + d else 186 + (m - 7) * 30 + d
-        val estimate = LocalDate.of(year + 621, 3, 21).plusDays((dayOfYear - 1).toLong())
-        for (shift in intArrayOf(0, -1, 1, -2, 2, -3, 3)) {
-            val candidate = estimate.plusDays(shift.toLong())
-            if (toJalali(candidate) == Triple(year, m, d)) return candidate
-        }
-        // The month has no such day in this year's arithmetic (e.g. a leap-day mismatch): use the previous day.
-        return if (d > 1) fromJalali(year, m, d - 1) else estimate
+        return ChronoUnit.DAYS.between(today, target)
     }
 
     private fun toJalaliFull(date: LocalDate): Quadruple<Int, Int, Int, String> {

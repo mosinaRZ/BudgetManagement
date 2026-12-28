@@ -33,10 +33,29 @@ interface SyncStateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(state: SyncStateEntity)
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(state: SyncStateEntity)
+
+    /** The pull cursor only moves forward; only [resetCursor] (account data wiped) rewinds it. */
     @Query(
         """
         UPDATE sync_state
-        SET lastServerRevision = :serverRevision,
+        SET lastServerRevision = MAX(lastServerRevision, :serverRevision),
+            lastSuccessfulSyncAt = :syncTime,
+            syncRequired = :syncRequired
+        WHERE id = 1
+        """
+    )
+    suspend fun advanceCursor(
+        serverRevision: Long,
+        syncTime: Long,
+        syncRequired: Boolean
+    ): Int
+
+    @Query(
+        """
+        UPDATE sync_state
+        SET lastServerRevision = MAX(lastServerRevision, :serverRevision),
             lastSuccessfulSyncAt = :syncTime,
             syncRequired = 0
         WHERE id = 1

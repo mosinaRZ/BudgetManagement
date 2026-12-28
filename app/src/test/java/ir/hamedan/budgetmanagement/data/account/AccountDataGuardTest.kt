@@ -22,9 +22,19 @@ class AccountDataGuardTest {
             if (pending == 0) wipeAll()
             return pending
         }
-        override suspend fun wipeAll() { wiped = true; pending = 0; bound = null }
-        override suspend fun endSession() { signedIn = false; sessionEnded = true }
+        override suspend fun wipeAll() { note("wipe"); wiped = true; pending = 0; bound = null }
+        override suspend fun endSession() { note("endSession"); signedIn = false; sessionEnded = true }
         override suspend fun markSyncRequired() = Unit
+
+        private var held = false
+        /** Every destructive or session-ending step must happen with synchronization locked out. */
+        val outsideLock = mutableListOf<String>()
+        override suspend fun <T> exclusive(block: suspend () -> T): T {
+            val before = held
+            held = true
+            return try { block() } finally { held = before }
+        }
+        fun note(step: String) { if (!held) outsideLock += step }
     }
 
     private fun untouched(port: FakePort) {
@@ -79,5 +89,13 @@ class AccountDataGuardTest {
 
     @Test fun `guest data with no bound account never blocks sign-in`() = runBlocking {
         AccountDataGuard(FakePort(signedIn = false, bound = null, pending = 9)).requireSafeSignIn("user-b", false)
+    }
+
+    @Test fun `wipe and sign-out happen in one locked section`() = runBlocking {
+        UnsyncedChoice.entries.forEach { choice ->
+            val port = FakePort(pending = 0)
+            AccountDataGuard(port).logout(choice)
+            assertEquals("$choice", emptyList<String>(), port.outsideLock)
+        }
     }
 }
