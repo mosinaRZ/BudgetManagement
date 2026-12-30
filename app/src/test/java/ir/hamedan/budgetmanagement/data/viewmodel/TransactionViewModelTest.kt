@@ -107,6 +107,9 @@ class TransactionViewModelTest {
 
         every { transactionRepository.getAllTransactions() } returns transactionsFlow
         every { categoryRepository.getCategoriesByExpenseStatus(any()) } returns flowOf(emptyList())
+        every {
+            categoryRepository.getAllCategories()
+        } returns flowOf(emptyList())
 
         mockkStatic("androidx.glance.appwidget.GlanceAppWidgetKt")
         coEvery { any<BalanceWidget>().updateAll(any()) } just Runs

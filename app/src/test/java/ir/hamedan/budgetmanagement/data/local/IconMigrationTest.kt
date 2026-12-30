@@ -12,7 +12,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(
+    sdk = [35],
+    application = android.app.Application::class
+)
 class IconMigrationTest {
     private fun SupportSQLiteDatabase.row(sql: String): String =
         query(sql).use { it.moveToFirst(); it.getString(0) }

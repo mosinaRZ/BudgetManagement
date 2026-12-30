@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.sync
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -24,7 +25,10 @@ import org.robolectric.annotation.Config
 
 /** C-02 and H-02. The fake key manager "encrypts" by copying. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(
+    sdk = [35],
+    application = Application::class
+)
 class SyncIssuesTest {
     private lateinit var db: AppDatabase
     private val api = mockk<SyncApi>()

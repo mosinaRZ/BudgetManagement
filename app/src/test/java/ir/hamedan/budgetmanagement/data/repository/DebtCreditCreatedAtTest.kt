@@ -18,8 +18,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
-class DebtCreditCreatedAtTest {
+@Config(
+    manifest = Config.NONE,
+    application = android.app.Application::class
+)
+class ApiHttpClientTest {
     private val db = Room.inMemoryDatabaseBuilder(
         ApplicationProvider.getApplicationContext<Context>(), AppDatabase::class.java
     ).allowMainThreadQueries().build()

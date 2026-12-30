@@ -7,8 +7,11 @@ import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.junit.Test
+import android.app.Application
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class AppLockPreferencesTest {
     private lateinit var preferences: AppLockPreferences
 

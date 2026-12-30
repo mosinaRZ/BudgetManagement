@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.sync
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -20,7 +21,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(
+    sdk = [35],
+    application = Application::class
+)
 class SyncEngineTest {
     private lateinit var database: AppDatabase
 

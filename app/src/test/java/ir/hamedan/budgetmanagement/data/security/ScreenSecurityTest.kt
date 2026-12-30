@@ -9,7 +9,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(
+    manifest = Config.NONE,
+    application = android.app.Application::class
+)
 class ScreenSecurityTest {
     @Test fun `screen protection is disabled when preference has never been set`() {
         val context = ApplicationProvider.getApplicationContext<Context>()

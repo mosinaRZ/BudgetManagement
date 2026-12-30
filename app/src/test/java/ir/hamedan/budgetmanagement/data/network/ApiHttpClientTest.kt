@@ -14,7 +14,10 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 @RunWith(RobolectricTestRunner::class)
-@Config(manifest = Config.NONE)
+@Config(
+    manifest = Config.NONE,
+    application = android.app.Application::class
+)
 class ApiHttpClientTest {
 
     @Test

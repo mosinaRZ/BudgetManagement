@@ -132,18 +132,36 @@ class AnalyticsViewModelTest {
 
     @Test
     fun monthlyFilter_excludesTransactionsFromPreviousMonth() = runTest {
-        val cal = Calendar.getInstance()
-        cal.set(Calendar.DAY_OF_MONTH, 15)
-        val thisMonth = cal.timeInMillis
-        cal.add(Calendar.MONTH, -1)
-        val lastMonth = cal.timeInMillis
+        val thisMonth = System.currentTimeMillis()
+
+        val lastMonth = Calendar.getInstance().apply {
+            timeInMillis = thisMonth
+            add(Calendar.MONTH, -1)
+        }.timeInMillis
 
         transactionsFlow.value = listOf(
-            TransactionEntity(id = "old", title = "o", amount = 999L, type = "EXPENSE", categoryId = "FOOD", timestamp = lastMonth),
-            TransactionEntity(id = "new", title = "n", amount = 10L, type = "EXPENSE", categoryId = "FOOD", timestamp = thisMonth)
+            TransactionEntity(
+                id = "old",
+                title = "o",
+                amount = 999L,
+                type = "EXPENSE",
+                categoryId = "FOOD",
+                timestamp = lastMonth
+            ),
+            TransactionEntity(
+                id = "new",
+                title = "n",
+                amount = 10L,
+                type = "EXPENSE",
+                categoryId = "FOOD",
+                timestamp = thisMonth
+            )
         )
+
         viewModel.onTimeFilterChanged(TimeFilter.MONTHLY)
+
         val state = collectLastUiState()
+
         assertThat(state.totalExpense).isEqualTo(10.0)
     }
 
