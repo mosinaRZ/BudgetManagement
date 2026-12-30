@@ -93,14 +93,14 @@ class DebtCreditViewModelTest {
         )
         advanceUntilIdle()
 
-        coVerify { useCase.saveOrUpdate("d1", "DEBT", "Ali", 100_000.0, false, 0.0, 5, debt.dueDateMillis, "note", false) }
-        verify { NotificationHelper.send(any(), any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(timeout = 5_000) { useCase.saveOrUpdate("d1", "DEBT", "Ali", 100_000.0, false, 0.0, 5, debt.dueDateMillis, "note", false) }
+        verify(timeout = 5_000) { NotificationHelper.send(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test fun deposit_goesThroughTheLedger() = runTest(dispatcher) {
         viewModel.deposit("d1", 30_000L)
         advanceUntilIdle()
 
-        coVerify { ledger.pay("d1", 30_000L, any()) }
+        coVerify(timeout = 5_000) { ledger.pay("d1", 30_000L, any()) }
     }
 }

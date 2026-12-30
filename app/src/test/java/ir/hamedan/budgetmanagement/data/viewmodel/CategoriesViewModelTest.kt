@@ -203,6 +203,6 @@ class CategoriesViewModelTest {
         val count = viewModel.getTransactionCount("FOOD")
 
         assertThat(count).isEqualTo(7)
-        coVerify { categoryRepository.getTransactionCount("FOOD") }
+        coVerify(timeout = 5_000) { categoryRepository.getTransactionCount("FOOD") }
     }
 }

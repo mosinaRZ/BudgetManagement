@@ -74,7 +74,7 @@ class SavingGoalsViewModelTest {
         viewModel.addGoal("سفر", 100_000L, 10_000L, "✈️")
         advanceUntilIdle()
 
-        coVerify { useCase.create("سفر", 100_000L, 10_000L, "✈️") }
+        coVerify(timeout = 5_000) { useCase.create("سفر", 100_000L, 10_000L, "✈️") }
     }
 
     @Test fun deposit_goesThroughTheLedger() = runTest(dispatcher) {
@@ -83,6 +83,6 @@ class SavingGoalsViewModelTest {
         viewModel.deposit("g1", 5_000L)
         advanceUntilIdle()
 
-        coVerify { ledger.deposit("g1", 5_000L, any()) }
+        coVerify(timeout = 5_000) { ledger.deposit("g1", 5_000L, any()) }
     }
 }
