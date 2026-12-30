@@ -428,7 +428,7 @@ fun CapsuleBottomNavigation(
                         translate(left = -delta.x, top = -delta.y) { drawLayer(backdrop.layer) }
                     }
                     val blurPx = blurRadius.toPx()
-                    if (glassShader != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && glassShader != null) {
                         barLayer.renderEffect = glassShader.createEffect(
                             barSize = size,
                             lensLeft = lensLeft, lensTop = lensTop,
