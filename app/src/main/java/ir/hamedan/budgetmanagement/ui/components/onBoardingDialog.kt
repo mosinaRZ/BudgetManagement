@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -108,10 +111,8 @@ import kotlinx.coroutines.launch
 
 private data class OnboardingFeature(
     val accent: SettingsAccent,
-    val titleFa: String,
-    val titleEn: String,
-    val descFa: String,
-    val descEn: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
     val icon: ImageVector? = null,
     @DrawableRes val iconRes: Int? = null
 )
@@ -120,51 +121,43 @@ private data class OnboardingFeature(
 private val coreFeatures = listOf(
     OnboardingFeature(
         accent = SettingsAccent.ROSE, icon = Icons.Rounded.MicNone,
-        titleFa = "ثبت با صدا", titleEn = "Voice entry",
-        descFa = "کافی است بگویید؛ تراکنش از روی گفتار شما ثبت می‌شود.",
-        descEn = "Just speak; the transaction is recorded from what you say."
+        titleRes = R.string.onboarding_dialog_voice_entry,
+        descRes = R.string.onboarding_dialog_just_speak_the_transaction_is
     ),
     OnboardingFeature(
         accent = SettingsAccent.TEAL, iconRes = R.drawable.ic_category,
-        titleFa = "دسته‌بندی هوشمند", titleEn = "Smart categories",
-        descFa = "با نوشتن عنوان، دسته‌ی مناسب پیشنهاد می‌شود؛ دسته‌ها را هم با آیکون دلخواه خودتان بسازید.",
-        descEn = "A fitting category is suggested as you type; create your own with a custom icon."
+        titleRes = R.string.onboarding_dialog_smart_categories,
+        descRes = R.string.onboarding_dialog_a_fitting_category_is_suggested
     ),
     OnboardingFeature(
         accent = SettingsAccent.AMBER, iconRes = R.drawable.ic_limit,
-        titleFa = "سقف بودجه", titleEn = "Budget limits",
-        descFa = "برای هر دسته سقف تعیین کنید و در ۵۰٪، ۸۰٪ و ۱۰۰٪ هشدار بگیرید.",
-        descEn = "Set a limit per category and get alerts at 50%, 80% and 100%."
+        titleRes = R.string.onboarding_dialog_budget_limits,
+        descRes = R.string.onboarding_dialog_set_a_limit_per_category
     ),
     OnboardingFeature(
         accent = SettingsAccent.VIOLET, iconRes = R.drawable.ic_goal,
-        titleFa = "اهداف پس‌انداز", titleEn = "Saving goals",
-        descFa = "مبلغ ماهانه تعیین کنید؛ واریز خودکار و پیشرفت هدف را دنبال کنید.",
-        descEn = "Choose a monthly amount and follow automatic deposits and progress."
+        titleRes = R.string.onboarding_dialog_saving_goals,
+        descRes = R.string.onboarding_dialog_choose_a_monthly_amount_and
     ),
     OnboardingFeature(
         accent = SettingsAccent.INDIGO, iconRes = R.drawable.ic_debtcredit,
-        titleFa = "بدهی و طلب", titleEn = "Debts & credits",
-        descFa = "سررسیدها را با یادآوری ۱، ۳ یا ۷ روز قبل از موعد مدیریت کنید.",
-        descEn = "Manage due dates with reminders 1, 3 or 7 days ahead."
+        titleRes = R.string.onboarding_dialog_debts_credits,
+        descRes = R.string.onboarding_dialog_manage_due_dates_with_reminders
     ),
     OnboardingFeature(
         accent = SettingsAccent.SKY, icon = Icons.Rounded.BarChart,
-        titleFa = "گزارش و خروجی", titleEn = "Reports & export",
-        descFa = "نمودار درآمد و هزینه ببینید و خروجی PDF یا Excel بگیرید.",
-        descEn = "See income and expense charts and export to PDF or Excel."
+        titleRes = R.string.onboarding_dialog_reports_export,
+        descRes = R.string.onboarding_dialog_see_income_and_expense_charts
     ),
     OnboardingFeature(
         accent = SettingsAccent.ROSE, icon = Icons.Rounded.Share,
-        titleFa = "اشتراک‌گذاری تراکنش", titleEn = "Share a transaction",
-        descFa = "از هر تراکنش یک تصویر زیبا بسازید و ذخیره یا ارسال کنید.",
-        descEn = "Turn any transaction into a beautiful image to save or send."
+        titleRes = R.string.onboarding_dialog_share_a_transaction,
+        descRes = R.string.onboarding_dialog_turn_any_transaction_into_a
     ),
     OnboardingFeature(
         accent = SettingsAccent.SLATE, iconRes = R.drawable.ic_widget,
-        titleFa = "ویجت و میان‌بر", titleEn = "Widget & shortcut",
-        descFa = "موجودی را از صفحه اصلی ببینید و تراکنش جدید را با یک میان‌بر ثبت کنید.",
-        descEn = "See your balance on the home screen and add a transaction from a shortcut."
+        titleRes = R.string.onboarding_dialog_widget_shortcut,
+        descRes = R.string.onboarding_dialog_see_your_balance_on_the
     )
 )
 
@@ -172,27 +165,23 @@ private val coreFeatures = listOf(
 private val trustFeatures = listOf(
     OnboardingFeature(
         accent = SettingsAccent.SKY, icon = Icons.Rounded.CloudSync,
-        titleFa = "همگام‌سازی رمزنگاری‌شده", titleEn = "Encrypted sync",
-        descFa = "اطلاعات مالی شما پیش از ارسال رمزنگاری می‌شود و روی چند دستگاه هماهنگ می‌ماند.",
-        descEn = "Your financial data is encrypted before it leaves the device and stays in sync across devices."
+        titleRes = R.string.onboarding_dialog_encrypted_sync_2,
+        descRes = R.string.onboarding_dialog_your_financial_data_is_encrypted
     ),
     OnboardingFeature(
         accent = SettingsAccent.TEAL, icon = Icons.Rounded.Fingerprint,
-        titleFa = "قفل برنامه و ورود بیومتریک", titleEn = "App lock & biometrics",
-        descFa = "با اثر انگشت وارد شوید؛ برنامه پس از مدتی دور بودن، خودکار قفل می‌شود.",
-        descEn = "Sign in with your fingerprint; the app locks itself after a while in the background."
+        titleRes = R.string.onboarding_dialog_app_lock_biometrics,
+        descRes = R.string.onboarding_dialog_sign_in_with_your_fingerprint
     ),
     OnboardingFeature(
         accent = SettingsAccent.INDIGO, icon = Icons.Rounded.Devices,
-        titleFa = "دستگاه اصلی و هشدار ورود", titleEn = "Primary device & sign-in alerts",
-        descFa = "اولین دستگاه شما «دستگاه اصلی» است و فقط خودش می‌تواند دستگاه‌های دیگر را حذف کند. با ورود یا حذف هر دستگاه، بلافاصله هشدار می‌گیرید.",
-        descEn = "Your first device is the primary one and the only one that can remove other devices. You're alerted whenever a device signs in or is removed."
+        titleRes = R.string.onboarding_dialog_primary_device_sign_in_alerts,
+        descRes = R.string.onboarding_dialog_your_first_device_is_the
     ),
     OnboardingFeature(
         accent = SettingsAccent.VIOLET, icon = Icons.Rounded.VisibilityOff,
-        titleFa = "محافظت از محتوای صفحه", titleEn = "Screen content protection",
-        descFa = "در تنظیمات می‌توانید اسکرین‌شات را مسدود و اطلاعات را در فهرست برنامه‌های اخیر پنهان کنید.",
-        descEn = "In Settings you can block screenshots and hide your data in the Recents list."
+        titleRes = R.string.onboarding_dialog_screen_content_protection,
+        descRes = R.string.onboarding_dialog_in_settings_you_can_block
     )
 )
 
@@ -202,10 +191,8 @@ data class OnboardingPermission(
     val key: String, // شناسهٔ پایدار (برای ذخیره‌سازی در سیستم یادآوری)، مستقل از لیست رشته‌های مجوز
     val permissions: List<String>, // یک یا چند رشته Manifest.permission که با هم درخواست می‌شوند
     val emoji: String,
-    val titleFa: String,
-    val titleEn: String,
-    val reasonFa: String,
-    val reasonEn: String,
+    @StringRes val titleRes: Int,
+    @StringRes val reasonRes: Int,
     /**
      * آیا این مجوز مستحق یادآوریِ دوره‌ای است؟ مجوزهایی که فقط هنگام استفادهٔ آگاهانه از یک قابلیت لازم‌اند
      * مزاحم کاربر نمی‌شوند و همان لحظه درخواست می‌شوند.
@@ -220,10 +207,8 @@ fun onboardingPermissions(sdkInt: Int): List<OnboardingPermission> = buildList {
                 key = "notifications",
                 permissions = listOf(Manifest.permission.POST_NOTIFICATIONS),
                 emoji = "🔔",
-                titleFa = "نوتیفیکیشن",
-                titleEn = "Notifications",
-                reasonFa = "برای اطلاع از واریز/برداشت، یادآوری سررسید بدهی‌ها و پیشرفت اهداف پس‌انداز.",
-                reasonEn = "To notify you about deposits/withdrawals, due dates and saving-goal progress."
+                titleRes = R.string.onboarding_dialog_notifications,
+                reasonRes = R.string.onboarding_dialog_to_notify_you_about_deposits
             )
         )
     }
@@ -450,6 +435,7 @@ private fun OnboardingTopBar(
     isPersian: Boolean,
     onSkip: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).height(40.dp),
@@ -485,7 +471,7 @@ private fun OnboardingTopBar(
             Row {
                 Spacer(Modifier.width(14.dp))
                 Text(
-                    text = if (isPersian) "رد کردن" else "Skip",
+                    text = resources.getString(R.string.onboarding_dialog_skip),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.onSurface,
@@ -509,6 +495,7 @@ private fun OnboardingBottomBar(
     onBack: () -> Unit,
     onNext: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val buttonShape = RoundedCornerShape(20.dp)
     Row(
@@ -532,7 +519,7 @@ private fun OnboardingBottomBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = if (isPersian) "قبلی" else "Back",
+                    contentDescription = resources.getString(R.string.onboarding_dialog_back),
                     tint = colors.onSurface,
                     modifier = Modifier.size(22.dp)
                 )
@@ -579,6 +566,7 @@ private fun OnboardingBottomBar(
 
 @Composable
 private fun WelcomePage(isPersian: Boolean, active: Boolean) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp),
@@ -590,7 +578,7 @@ private fun WelcomePage(isPersian: Boolean, active: Boolean) {
         Spacer(Modifier.height(20.dp))
         Stagger(index = 1, active = active) {
             Text(
-                text = if (isPersian) "به سیدنا خوش آمدید" else "Welcome to Cidna",
+                text = resources.getString(R.string.onboarding_dialog_welcome_to_cidna),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -600,10 +588,7 @@ private fun WelcomePage(isPersian: Boolean, active: Boolean) {
         Spacer(Modifier.height(10.dp))
         Stagger(index = 2, active = active) {
             Text(
-                text = if (isPersian)
-                    "دستیار شما برای ثبت، پیگیری و کنترل پول؛ ساده، امن و همیشه همراه شما."
-                else
-                    "Your companion to record, track and control your money; simple, secure and always with you.",
+                text = resources.getString(R.string.onboarding_dialog_your_companion_to_record_track),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant
@@ -612,8 +597,8 @@ private fun WelcomePage(isPersian: Boolean, active: Boolean) {
         Spacer(Modifier.height(22.dp))
         Stagger(index = 3, active = active) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                HighlightChip(Icons.Rounded.CloudSync, if (isPersian) "همگام‌سازی رمزنگاری‌شده" else "Encrypted sync", SettingsAccent.SKY)
-                HighlightChip(Icons.Rounded.Translate, if (isPersian) "فارسی و English" else "Persian & English", SettingsAccent.VIOLET)
+                HighlightChip(Icons.Rounded.CloudSync, resources.getString(R.string.onboarding_dialog_encrypted_sync), SettingsAccent.SKY)
+                HighlightChip(Icons.Rounded.Translate, resources.getString(R.string.onboarding_dialog_persian_english), SettingsAccent.VIOLET)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -827,6 +812,7 @@ private fun HeaderOrb(icon: ImageVector) {
 /** کارت عمودیِ شبکه‌ی امکانات: کاشی آیکون، عنوان و توضیح. */
 @Composable
 private fun FeatureTile(feature: OnboardingFeature, isPersian: Boolean) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -838,13 +824,13 @@ private fun FeatureTile(feature: OnboardingFeature, isPersian: Boolean) {
         OnbIconTile(feature = feature, size = 46)
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                text = if (isPersian) feature.titleFa else feature.titleEn,
+                text = resources.getString(feature.titleRes),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface
             )
             Text(
-                text = if (isPersian) feature.descFa else feature.descEn,
+                text = resources.getString(feature.descRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -855,6 +841,7 @@ private fun FeatureTile(feature: OnboardingFeature, isPersian: Boolean) {
 /** کارت افقی برای متن‌های بلندتر (صفحه‌ی امنیت). */
 @Composable
 private fun FeatureRow(feature: OnboardingFeature, isPersian: Boolean) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -867,13 +854,13 @@ private fun FeatureRow(feature: OnboardingFeature, isPersian: Boolean) {
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = if (isPersian) feature.titleFa else feature.titleEn,
+                text = resources.getString(feature.titleRes),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface
             )
             Text(
-                text = if (isPersian) feature.descFa else feature.descEn,
+                text = resources.getString(feature.descRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant
             )
@@ -896,6 +883,7 @@ private fun PermissionsPage(
     isPermissionBlocked: (OnboardingPermission) -> Boolean,
     onRequestPermissions: (List<String>) -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val permissions = remember { onboardingPermissions(Build.VERSION.SDK_INT) }
 
@@ -908,20 +896,17 @@ private fun PermissionsPage(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 HeaderOrb(icon = Icons.Rounded.Notifications)
                 Spacer(Modifier.height(12.dp))
-                EyebrowPill(text = if (isPersian) "دسترسی‌ها" else "Permissions")
+                EyebrowPill(text = resources.getString(R.string.onboarding_dialog_permissions))
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = if (isPersian) "دسترسی‌های برنامه" else "App permissions",
+                    text = resources.getString(R.string.onboarding_dialog_app_permissions),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = if (isPersian)
-                        "این دسترسی‌ها اختیاری‌اند و هر زمان از تنظیمات گوشی قابل تغییرند."
-                    else
-                        "These are optional and can be changed anytime in your phone settings.",
+                    text = resources.getString(R.string.onboarding_dialog_these_are_optional_and_can),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     color = colors.onSurfaceVariant,
@@ -933,8 +918,7 @@ private fun PermissionsPage(
 
         if (permissions.isEmpty()) {
             Text(
-                text = if (isPersian) "این نسخه از برنامه به هیچ دسترسی ویژه‌ای نیاز ندارد."
-                else "This version of the app doesn't need any special permissions.",
+                text = resources.getString(R.string.onboarding_dialog_this_version_of_the_app),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant,
@@ -948,13 +932,13 @@ private fun PermissionsPage(
                 Stagger(index = 1 + index, active = active) {
                     PermissionCard(
                         icon = permissionIcon(perm.key),
-                        title = if (isPersian) perm.titleFa else perm.titleEn,
-                        reason = if (isPersian) perm.reasonFa else perm.reasonEn,
+                        title = resources.getString(perm.titleRes),
+                        reason = resources.getString(perm.reasonRes),
                         granted = granted,
-                        grantedLabel = if (isPersian) "فعال" else "Granted",
+                        grantedLabel = resources.getString(R.string.onboarding_dialog_granted),
                         allowLabel = when {
-                            isPermissionBlocked(perm) -> if (isPersian) "باز کردن تنظیمات" else "Open settings"
-                            else -> if (isPersian) "اجازه دادن" else "Allow"
+                            isPermissionBlocked(perm) -> resources.getString(R.string.onboarding_dialog_open_settings)
+                            else -> resources.getString(R.string.onboarding_dialog_allow)
                         },
                         onAllow = { onRequestPermissions(perm.permissions) }
                     )
@@ -1027,7 +1011,7 @@ private fun PermissionCard(
         } else {
             FilledTonalButton(
                 onClick = onAllow,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                 shape = RoundedCornerShape(16.dp)
             ) { Text(allowLabel, fontWeight = FontWeight.SemiBold) }
         }

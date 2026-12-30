@@ -187,8 +187,7 @@ class ExportPeriodCalculatorTest {
     @Test
     fun periodTitles_areNonBlank() {
         ExportPeriod.entries.forEach { period ->
-            assertThat(period.titleFa).isNotEmpty()
-            assertThat(period.titleEn).isNotEmpty()
+            assertThat(period.titleRes).isNotEqualTo(0)
         }
     }
 }

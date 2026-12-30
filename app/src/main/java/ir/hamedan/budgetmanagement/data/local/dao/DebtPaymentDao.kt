@@ -32,4 +32,11 @@ interface DebtPaymentDao {
     /** Every row, for the local backup export (not observed, not paged). */
     @Query("SELECT * FROM debt_payments")
     suspend fun getAllSnapshot(): List<DebtPaymentEntity>
+
+    @Query("SELECT * FROM debt_payments WHERE transactionId = :transactionId LIMIT 1")
+    suspend fun getByTransactionId(transactionId: String): DebtPaymentEntity?
+
+    /** Undo and legacy clients may bring a row back. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: DebtPaymentEntity)
 }

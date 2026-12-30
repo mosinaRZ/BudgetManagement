@@ -65,9 +65,9 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: ./gradlew --no-daemon testStoreDebugUnitTest testAdminDebugUnitTest
       - name: Lint
-        run: ./gradlew --no-daemon lintDebug
+        run: ./gradlew --no-daemon lintStoreDebug lintAdminDebug
       - name: Release build is refused without a signing key
         run: |
           if ./gradlew --no-daemon assembleRelease; then

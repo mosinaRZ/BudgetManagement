@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement
 
+import ir.hamedan.budgetmanagement.data.local.models.SyncIssueEntity
+import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
+import ir.hamedan.budgetmanagement.data.preferences.NotificationType
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
@@ -40,6 +43,7 @@ class BudgetApp : Application() {
         // It is recorded in MainActivity.onStart() (see AppUsagePreferences.markOpened).
         // Launcher shortcuts follow the in-app language, not the system language.
         CoroutineScope(Dispatchers.IO).launch { ShortcutsHelper.update(this@BudgetApp) }
+        CoroutineScope(Dispatchers.IO).launch { announceSyncConflicts() }
         // A build that is too old stays quiet until it is updated.
         if (container.authRepository.isAuthenticated() && !container.appUpdateManager.isBlocked()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -95,6 +99,28 @@ class BudgetApp : Application() {
     /** Creates missing built-in categories, after pulling the account's own data. */
     suspend fun seedDefaultCategoriesIfNeeded() = withContext(Dispatchers.IO) {
         container.defaultCategorySeeder.seedIfNeeded()
+        // Guests never synchronize, so the duplicate-category repair also runs here.
+        container.syncGate.exclusive { container.uncategorizedMerge.run() }
+    }
+
+    /** Tells the user when one of their edits was replaced; the tag makes each one appear once. */
+    private suspend fun announceSyncConflicts() {
+        runCatching {
+            container.database.syncIssueDao().observeAll().collect { issues ->
+                issues.filter { it.kind == SyncIssueEntity.CONFLICT }.forEach { issue ->
+                    NotificationHelper.send(
+                        context = this,
+                        notificationType = NotificationType.TRANSACTION_EDIT,
+                        type = "WARNING",
+                        titleFa = "تغییر همزمان در دو دستگاه",
+                        titleEn = "Changed on two devices",
+                        descFa = "یک تغییر این دستگاه جایگزین شد. در تنظیمات بررسی کنید.",
+                        descEn = "A change made on this device was replaced. Review it in Settings.",
+                        tag = "SYNC_CONFLICT_${issue.id}_${issue.createdAt}"
+                    )
+                }
+            }
+        }
     }
 
     private fun scheduleWorkers() {

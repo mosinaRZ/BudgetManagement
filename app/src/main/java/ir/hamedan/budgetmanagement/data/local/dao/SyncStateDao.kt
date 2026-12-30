@@ -80,8 +80,13 @@ interface SyncStateDao {
         SET lastServerRevision = 0,
             lastSuccessfulSyncAt = 0,
             accountUserId = NULL,
-            syncRequired = 0
+            syncRequired = 0,
+            lastError = NULL,
+            lastAttemptAt = 0
         WHERE id = 1
     """)
     suspend fun resetCursor(): Int
+
+    @Query("UPDATE sync_state SET lastAttemptAt = :time, lastError = :error WHERE id = 1")
+    suspend fun recordAttempt(time: Long, error: String?)
 }

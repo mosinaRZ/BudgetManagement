@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,6 +82,7 @@ fun PermissionReminderSheet(
     onNeverAskAgain: () -> Unit,
     onAllGranted: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -170,13 +174,12 @@ fun PermissionReminderSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isPersian) "دسترسی‌های فعال" else "Permissions enabled",
+                        text = resources.getString(R.string.permission_reminder_sheet_permissions_enabled),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.onSurfaceVariant
                     )
                     Text(
-                        text = if (isPersian) "${numberFormat.format(grantedCount)} از ${numberFormat.format(total)}"
-                        else "${numberFormat.format(grantedCount)} of ${numberFormat.format(total)}",
+                        text = resources.getString(R.string.permission_reminder_sheet_of, numberFormat.format(grantedCount), numberFormat.format(total)),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.primary
@@ -226,21 +229,21 @@ fun PermissionReminderSheet(
                 ) {
                     TextButton(
                         onClick = onNeverAskAgain,
-                        modifier = Modifier.weight(1f).height(50.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp)
                     ) {
                         Text(
-                            text = if (isPersian) "دیگه نشون نده" else "Don't ask again",
+                            text = resources.getString(R.string.permission_reminder_sheet_don_t_ask_again),
                             color = colors.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
                     FilledTonalButton(
                         onClick = onLater,
-                        modifier = Modifier.weight(1f).height(50.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 50.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Text(
-                            text = if (isPersian) "بعداً یادآوری کن" else "Remind me later",
+                            text = resources.getString(R.string.permission_reminder_sheet_remind_me_later),
                             fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Center
                         )
@@ -257,6 +260,7 @@ private fun PermissionReminderCard(
     item: PermissionReminderItem,
     onAllow: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val permission = item.permission
     val borderColor = if (item.granted) colors.primary.copy(alpha = 0.45f) else colors.outline.copy(alpha = 0.16f)
@@ -286,13 +290,13 @@ private fun PermissionReminderCard(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = if (isPersian) permission.titleFa else permission.titleEn,
+                        text = resources.getString(permission.titleRes),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface
                     )
                     Text(
-                        text = if (isPersian) permission.reasonFa else permission.reasonEn,
+                        text = resources.getString(permission.reasonRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -308,7 +312,7 @@ private fun PermissionReminderCard(
                     Icon(Icons.Rounded.CheckCircle, null, tint = colors.primary, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (isPersian) "فعال است" else "Enabled",
+                        text = resources.getString(R.string.permission_reminder_sheet_enabled),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = colors.primary
@@ -317,20 +321,19 @@ private fun PermissionReminderCard(
 
                 item.permanentlyDenied -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (isPersian) "این دسترسی قبلاً رد شده؛ برای فعال‌سازی باید از تنظیمات گوشی اجازه بدهید."
-                        else "This was denied earlier; you can enable it from your phone settings.",
+                        text = resources.getString(R.string.permission_reminder_sheet_this_was_denied_earlier_you),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant
                     )
                     OutlinedButton(
                         onClick = onAllow,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Icon(Icons.Rounded.Settings, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (isPersian) "باز کردن تنظیمات" else "Open settings",
+                            text = resources.getString(R.string.onboarding_dialog_open_settings),
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -338,11 +341,11 @@ private fun PermissionReminderCard(
 
                 else -> Button(
                     onClick = onAllow,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = if (isPersian) "فعال‌سازی" else "Enable",
+                        text = resources.getString(R.string.permission_reminder_sheet_enable),
                         fontWeight = FontWeight.SemiBold
                     )
                 }

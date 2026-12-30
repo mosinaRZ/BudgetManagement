@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.categories
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -81,6 +83,7 @@ internal fun AddCategoryFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var hintVisible by remember { mutableStateOf(false) }
     val latestOnClick by rememberUpdatedState(onClick)
@@ -118,11 +121,7 @@ internal fun AddCategoryFab(
     ) {
         AddHintBubble(
             visible = hintVisible,
-            text = if (isPersian) {
-                if (isExpense) "اینجا می‌تونی یه دسته‌بندی هزینه‌ی جدید بسازی" else "اینجا می‌تونی یه دسته‌بندی درآمد جدید بسازی"
-            } else {
-                if (isExpense) "Tap here to add a new expense category" else "Tap here to add a new income category"
-            },
+            text = if (isExpense) (resources.getString(R.string.add_category_fab_tap_here_to_add_a)) else (resources.getString(R.string.add_category_fab_tap_here_to_add_a_2)),
             onClick = ::open
         )
 
@@ -142,7 +141,7 @@ internal fun AddCategoryFab(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = if (isPersian) "افزودن دسته‌بندی" else "Add category",
+                    contentDescription = resources.getString(R.string.add_category_fab_add_category),
                     modifier = Modifier.size(28.dp)
                 )
             }

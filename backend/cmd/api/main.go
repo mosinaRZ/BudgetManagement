@@ -89,6 +89,17 @@ func run() error {
 	}
 	otpUC := authUsecase.NewOTPService(otpRepo, delivery, keys, cfg.OTPExpiry)
 
+	smsLimits := repository.DefaultOTPSendLimits()
+	for _, l := range []struct{ configured, dst *int }{
+		{&cfg.OTPPhoneHourly, &smsLimits.PhoneHourly}, {&cfg.OTPPhoneDaily, &smsLimits.PhoneDaily},
+		{&cfg.OTPGlobalHourly, &smsLimits.GlobalHourly}, {&cfg.OTPGlobalDaily, &smsLimits.GlobalDaily},
+	} {
+		if *l.configured > 0 {
+			*l.dst = *l.configured
+		}
+	}
+	otpUC.SetSendQuota(mongodb.NewOTPQuotaRepository(db), smsLimits)
+
 	userRepo := mongodb.NewUserRepository(db)
 	refreshRepo := mongodb.NewRefreshTokenRepository(db)
 	recoverySessionRepo := mongodb.NewRecoverySessionRepository(db)
@@ -104,7 +115,9 @@ func run() error {
 	deviceUC := deviceUsecase.NewService(deviceRepo, refreshRepo)
 	deviceUC.SetEventRepository(deviceEventRepo)
 	deviceUC.SetSecurityEventRepository(securityRepo)
-	panelUC := adminUsecase.NewPanelService(userRepo, mongodb.NewAdminQueryRepository(db), securityRepo, refreshRepo, auditRepo)
+	adminQueries := mongodb.NewAdminQueryRepository(db)
+	roleUC.SetAdminCounter(adminQueries)
+	panelUC := adminUsecase.NewPanelService(userRepo, adminQueries, securityRepo, refreshRepo, auditRepo)
 	authHandler := handler.NewAuthHandler(authUC, validate, otpUC)
 
 	trustedProxies, err := parseCIDRs(cfg.TrustedProxyCIDRs)

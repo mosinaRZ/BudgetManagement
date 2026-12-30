@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.debtCredit
 
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -119,14 +122,10 @@ class DebtCreditFormState(
     val hasAmount: Boolean get() = amountValue > 0L
 
     /** متن خطای بخش «نحوه‌ی تسویه»؛ null یعنی معتبر است. */
-    fun planError(isPersian: Boolean): String? = when {
+    fun planError(resources: Resources, isPersian: Boolean): String? = when {
         !isMonthly -> null
-        monthlyValue <= 0L -> tr(isPersian, "مبلغ هر قسط رو وارد کن", "Enter the installment amount")
-        monthlyValue > amountValue -> tr(
-            isPersian,
-            "قسط نمی‌تواند از مبلغ کل بیشتر باشد",
-            "The installment can't be more than the total"
-        )
+        monthlyValue <= 0L -> resources.getString(R.string.debt_credit_form_parts_enter_the_installment_amount)
+        monthlyValue > amountValue -> resources.getString(R.string.debt_credit_form_parts_the_installment_can_t_be)
         else -> null
     }
 
@@ -309,10 +308,11 @@ internal fun debtCreditUpdatedContent(personName: String, isPersian: Boolean): S
 /** بدهی با رنگ خطا (مثل کارت‌های فهرست) و طلب با رنگ اصلی. */
 @Composable
 internal fun DebtTypeToggle(isDebt: Boolean, isPersian: Boolean, onSetType: (Boolean) -> Unit) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     TwoOptionToggle(
-        firstLabel = tr(isPersian, "بدهی (پرداختی)", "Debt"),
-        secondLabel = tr(isPersian, "طلب (دریافتی)", "Credit"),
+        firstLabel = resources.getString(R.string.debt_credit_form_parts_debt),
+        secondLabel = resources.getString(R.string.debt_credit_form_parts_credit),
         firstSelected = isDebt,
         firstColor = scheme.error,
         onFirstColor = scheme.onError,
@@ -333,6 +333,7 @@ internal fun AmountReminder(
     accent: Color,
     onClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
@@ -345,7 +346,7 @@ internal fun AmountReminder(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = if (isDebt) tr(isPersian, "بدهی", "Debt") else tr(isPersian, "طلب", "Credit"),
+            text = if (isDebt) resources.getString(R.string.add_debt_credit_debt) else resources.getString(R.string.add_debt_credit_credit),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = accent,
@@ -365,6 +366,7 @@ internal fun AmountReminder(
 /** ثبت با یک جمله: «۵۰۰ هزار تومان بدهی به علی». کل ردیف لمس‌پذیر است. */
 @Composable
 internal fun DebtVoicePill(isPersian: Boolean, accent: Color, onResult: (String) -> Unit) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     val launchSpeech = rememberVoiceInputLauncher(
@@ -379,14 +381,14 @@ internal fun DebtVoicePill(isPersian: Boolean, accent: Color, onResult: (String)
             .border(1.dp, accent.copy(alpha = 0.2f), shape)
             .clickable(
                 role = Role.Button,
-                onClickLabel = tr(isPersian, "شروع ضبط صدا", "Start voice input"),
+                onClickLabel = resources.getString(R.string.add_transaction_start_voice_input),
                 onClick = launchSpeech
             )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = tr(isPersian, "بگو: «۵۰۰ هزار تومان بدهی به علی»", "Say: “owe Ali 500k”"),
+            text = resources.getString(R.string.debt_credit_form_parts_say_owe_ali_500k),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -415,10 +417,11 @@ internal fun DebtNameField(
     isError: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     OutlinedTextField(
         value = value,
         onValueChange = { input -> if (input.length <= MAX_NAME_LENGTH) onValueChange(input) },
-        label = { Text(tr(isPersian, "نام طرف حساب", "Person name")) },
+        label = { Text(resources.getString(R.string.debt_credit_form_parts_person_name)) },
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         singleLine = true,
@@ -426,11 +429,7 @@ internal fun DebtNameField(
         supportingText = if (isError) {
             {
                 Text(
-                    tr(
-                        isPersian,
-                        "نام طرف حساب رو فراموش کردی؛ یه اسم کوتاه بنویس",
-                        "You forgot the person's name; add a short one"
-                    )
+                    resources.getString(R.string.debt_credit_form_parts_you_forgot_the_person_s)
                 )
             }
         } else {
@@ -458,11 +457,12 @@ internal fun DebtNoteField(
     isPersian: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     OutlinedTextField(
         value = value,
         onValueChange = { if (it.length <= MAX_NOTE_LENGTH) onValueChange(it) },
-        label = { Text(tr(isPersian, "یادداشت (اختیاری)", "Note (optional)")) },
+        label = { Text(resources.getString(R.string.add_transaction_note_optional)) },
         modifier = modifier
             .fillMaxWidth()
             .padding(top = 4.dp),
@@ -539,11 +539,12 @@ internal fun PlanSection(
     isPersian: Boolean,
     errorText: String?
 ) {
+    val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxWidth()) {
         TwoOptionToggle(
-            firstLabel = tr(isPersian, "یک‌جا", "One-time"),
-            secondLabel = tr(isPersian, "اقساطی", "Installments"),
+            firstLabel = resources.getString(R.string.add_debt_credit_one_time),
+            secondLabel = resources.getString(R.string.debt_credit_form_parts_installments),
             firstSelected = !form.isMonthly,
             firstColor = accent,
             onFirstColor = onAccent,
@@ -580,6 +581,7 @@ internal fun PlanSection(
 
 @Composable
 private fun OneTimePlan(form: DebtCreditFormState, accent: Color, isPersian: Boolean) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     var pickerOpen by remember { mutableStateOf(false) }
     val today = remember { LocalDate.now() }
@@ -593,23 +595,23 @@ private fun OneTimePlan(form: DebtCreditFormState, accent: Color, isPersian: Boo
     val isCustom = dueDate != null && !isWeek && !isMonth
 
     Text(
-        text = tr(isPersian, "مهلت تسویه", "Due date"),
+        text = resources.getString(R.string.add_debt_credit_due_date),
         style = MaterialTheme.typography.labelLarge,
         color = scheme.onSurfaceVariant
     )
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        DateChip(tr(isPersian, "بدون مهلت", "No date"), due <= 0L, accent, Modifier.weight(1f)) {
+        DateChip(resources.getString(R.string.debt_credit_form_parts_no_date), due <= 0L, accent, Modifier.weight(1f)) {
             form.dueMillis = 0L
         }
-        DateChip(tr(isPersian, "۱ هفته", "1 week"), isWeek, accent, Modifier.weight(1f)) {
+        DateChip(resources.getString(R.string.debt_credit_form_parts_1_week), isWeek, accent, Modifier.weight(1f)) {
             form.dueMillis = dateToMillis(weekDate)
         }
-        DateChip(tr(isPersian, "۱ ماه", "1 month"), isMonth, accent, Modifier.weight(1f)) {
+        DateChip(resources.getString(R.string.debt_credit_form_parts_1_month), isMonth, accent, Modifier.weight(1f)) {
             form.dueMillis = dateToMillis(monthDate)
         }
         DateChip(
-            if (isCustom) formatDueDate(due, isPersian) else tr(isPersian, "📅 انتخاب", "📅 Pick"),
+            if (isCustom) formatDueDate(due, isPersian) else resources.getString(R.string.add_transaction_pick),
             isCustom,
             accent,
             Modifier.weight(1.3f)
@@ -621,17 +623,9 @@ private fun OneTimePlan(form: DebtCreditFormState, accent: Color, isPersian: Boo
         Spacer(Modifier.height(10.dp))
         Text(
             text = if (daysLeft >= 0L) {
-                tr(
-                    isPersian,
-                    "سررسید ${formatDueDate(due, isPersian)} · ${localDigits(daysLeft, isPersian)} روز دیگر",
-                    "Due ${formatDueDate(due, isPersian)} · in $daysLeft days"
-                )
+                resources.getString(R.string.debt_credit_form_parts_due_in_days, formatDueDate(due, isPersian), daysLeft, localDigits(daysLeft, isPersian))
             } else {
-                tr(
-                    isPersian,
-                    "سررسید ${formatDueDate(due, isPersian)} · گذشته",
-                    "Due ${formatDueDate(due, isPersian)} · overdue"
-                )
+                resources.getString(R.string.debt_credit_form_parts_due_overdue, formatDueDate(due, isPersian))
             },
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant
@@ -639,11 +633,7 @@ private fun OneTimePlan(form: DebtCreditFormState, accent: Color, isPersian: Boo
     } else {
         Spacer(Modifier.height(10.dp))
         Text(
-            text = tr(
-                isPersian,
-                "بدون مهلت، یادآوری سررسید برای این مورد ارسال نمی‌شود.",
-                "With no due date, no due reminders are sent for this record."
-            ),
+            text = resources.getString(R.string.debt_credit_form_parts_with_no_due_date_no),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant
         )
@@ -652,7 +642,7 @@ private fun OneTimePlan(form: DebtCreditFormState, accent: Color, isPersian: Boo
     if (pickerOpen) {
         WheelDatePickerDialog(
             isPersian = isPersian,
-            title = tr(isPersian, "مهلت تسویه", "Due date"),
+            title = resources.getString(R.string.add_debt_credit_due_date),
             initialMillis = if (due > 0L) due else dateToMillis(monthDate),
             onConfirm = { picked ->
                 form.dueMillis = picked
@@ -672,6 +662,7 @@ private fun MonthlyPlan(
     isPersian: Boolean,
     errorText: String?
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val total = form.amountValue
     val monthly = form.monthlyValue
@@ -679,7 +670,7 @@ private fun MonthlyPlan(
     val supporting = errorText ?: words
 
     Text(
-        text = tr(isPersian, "مبلغ هر قسط", "Installment amount"),
+        text = resources.getString(R.string.debt_credit_form_parts_installment_amount),
         style = MaterialTheme.typography.labelLarge,
         color = scheme.onSurfaceVariant
     )
@@ -690,7 +681,7 @@ private fun MonthlyPlan(
             val digits = input.filter { it.isDigit() }.trimStart('0')
             if (digits.length <= MAX_AMOUNT_DIGITS) form.monthlyAmount = digits
         },
-        label = { Text(tr(isPersian, "قسط ماهانه (${unitLabel(currencyUnit, true)})", "Monthly installment (${unitLabel(currencyUnit, false)})")) },
+        label = { Text(resources.getString(R.string.debt_credit_form_parts_monthly_installment, unitLabel(currencyUnit, false), unitLabel(currencyUnit, true))) },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         singleLine = true,
@@ -712,7 +703,7 @@ private fun MonthlyPlan(
     if (total > 0L) {
         Spacer(Modifier.height(10.dp))
         Text(
-            text = tr(isPersian, "تقسیم سریع مبلغ کل", "Split the total quickly"),
+            text = resources.getString(R.string.debt_credit_form_parts_split_the_total_quickly),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant
         )
@@ -721,7 +712,7 @@ private fun MonthlyPlan(
             listOf(3L, 6L, 12L, 24L).forEach { count ->
                 val perInstallment = (total + count - 1) / count
                 DateChip(
-                    label = tr(isPersian, "${localDigits(count, true)} قسط", "${count}×"),
+                    label = resources.getString(R.string.debt_credit_form_parts_text, count, localDigits(count, true)),
                     selected = perInstallment > 0L && monthly == perInstallment,
                     accent = accent,
                     modifier = Modifier.weight(1f)
@@ -737,7 +728,7 @@ private fun MonthlyPlan(
     Spacer(Modifier.height(16.dp))
 
     Text(
-        text = tr(isPersian, "روز سررسید هر قسط", "Due day of each month"),
+        text = resources.getString(R.string.debt_credit_form_parts_due_day_of_each_month),
         style = MaterialTheme.typography.labelLarge,
         color = scheme.onSurfaceVariant
     )
@@ -752,11 +743,7 @@ private fun MonthlyPlan(
     if (form.dueDay >= 29) {
         Spacer(Modifier.height(6.dp))
         Text(
-            text = tr(
-                isPersian,
-                "در ماه‌هایی که این روز را ندارند، آخرین روز ماه در نظر گرفته می‌شود.",
-                "In months without this day, the last day of the month is used."
-            ),
+            text = resources.getString(R.string.debt_credit_form_parts_in_months_without_this_day),
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant
         )
@@ -789,11 +776,7 @@ private fun MonthlyPlan(
             if (last != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = tr(
-                        isPersian,
-                        "آخرین قسط: ${formatDueDate(last, true)}",
-                        "Last installment: ${formatDueDate(last, false)}"
-                    ),
+                    text = resources.getString(R.string.debt_credit_form_parts_last_installment, formatDueDate(last, false), formatDueDate(last, true)),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )

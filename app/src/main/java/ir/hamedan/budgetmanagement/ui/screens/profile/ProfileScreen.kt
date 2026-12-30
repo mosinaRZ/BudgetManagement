@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.profile
 
+import ir.hamedan.budgetmanagement.R
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.navigationBarBottom
@@ -26,17 +28,13 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,62 +48,34 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Female
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockReset
-import androidx.compose.material.icons.filled.Male
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonOutline
-import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -115,59 +85,30 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.hamedan.budgetmanagement.BudgetApp
 import ir.hamedan.budgetmanagement.data.local.models.UserEntity
-import ir.hamedan.budgetmanagement.data.share.TransactionShareFormatter
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
-import ir.hamedan.budgetmanagement.ui.screens.auth.AuthInputNormalizer
-import ir.hamedan.budgetmanagement.ui.screens.auth.credentialTextStyle
 import ir.hamedan.budgetmanagement.ui.screens.settings.ChangePasswordDialog
 import ir.hamedan.budgetmanagement.ui.screens.guest.GuestPasscodeDialog
 import ir.hamedan.budgetmanagement.ui.theme.isPersianLocale
-import ir.hamedan.budgetmanagement.utils.AppHapticType
-import ir.hamedan.budgetmanagement.utils.DateUtils
-import ir.hamedan.budgetmanagement.utils.rememberAppHaptics
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /* ────────────────────────────────────────────────────────────────────────────
  *  Profile screen
@@ -182,21 +123,24 @@ import kotlin.math.roundToInt
  *  exists while there are unsaved edits.
  * ──────────────────────────────────────────────────────────────────────────── */
 
-private enum class GenderOption(val value: String) {
+internal enum class GenderOption(val value: String) {
     MALE("male"), FEMALE("female"), PREFER_NOT_TO_SAY("prefer_not_to_say")
 }
 
 /** The five sections that make up the completion ring, in ring order. */
-private enum class ProfileStep { FIRST_NAME, LAST_NAME, GENDER, BIRTH_DATE }
+internal enum class ProfileStep { FIRST_NAME, LAST_NAME, GENDER, BIRTH_DATE }
 
-private const val ITEM_HERO = "hero"
-private const val ITEM_PERSONAL = "personal"
-private const val ITEM_CONTACT = "contact"
-private const val ITEM_SECURITY = "security"
+internal const val ITEM_HERO = "hero"
+
+internal const val ITEM_PERSONAL = "personal"
+
+internal const val ITEM_CONTACT = "contact"
+
+internal const val ITEM_SECURITY = "security"
 
 /* ───────────────────────────── Form state ───────────────────────────────── */
 
-private data class FormSnapshot(
+internal data class FormSnapshot(
     val first: String = "",
     val last: String = "",
     val gender: String = "",
@@ -209,7 +153,7 @@ private data class FormSnapshot(
  * overwrites what the person is typing.
  */
 @Stable
-private class ProfileFormState {
+internal class ProfileFormState {
     var firstName by mutableStateOf("")
     var lastName by mutableStateOf("")
     var gender by mutableStateOf("")
@@ -286,7 +230,7 @@ private class ProfileFormState {
     }
 }
 
-private fun String?.normalized(): String? = this?.takeIf { it.isNotBlank() }
+internal fun String?.normalized(): String? = this?.takeIf { it.isNotBlank() }
 
 /* ─────────────────────────────── Screen ─────────────────────────────────── */
 
@@ -296,6 +240,7 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onForgotPassword: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val app = context.applicationContext as BudgetApp
     val viewModel: ProfileViewModel = viewModel(factory = app.container.viewModelFactory())
@@ -345,7 +290,7 @@ fun ProfileScreen(
         if (notice == null) return@LaunchedEffect
         if (notice == ProfileNotice.PROFILE_SAVED) form.markSaved()
         snackbarHost.showInfo(
-            if (isPersian) "تغییرات ذخیره شد" else "Changes saved"
+            resources.getString(R.string.profile_changes_saved)
         )
         viewModel.consumeNotice()
     }
@@ -427,20 +372,20 @@ fun ProfileScreen(
 
                     item(key = ITEM_SECURITY) {
                         ProfileSheet(
-                            title = if (isPersian) "امنیت حساب" else "Account security",
-                            subtitle = if (isPersian) "مدیریت گذرواژه و بازیابی حساب" else "Manage your password and account recovery"
+                            title = resources.getString(R.string.profile_account_security),
+                            subtitle = resources.getString(R.string.profile_manage_your_password_and_account)
                         ) {
                             ProfileRow(
                                 icon = Icons.Default.LockReset,
                                 label = if (viewModel.isGuest) {
-                                    if (isPersian) "تغییر گذرواژه مهمان" else "Change guest passcode"
+                                    resources.getString(R.string.guest_dialogs_change_guest_passcode)
                                 } else {
-                                    if (isPersian) "تغییر یا فراموشی رمز عبور" else "Change or forgot password"
+                                    resources.getString(R.string.profile_change_or_forgot_password)
                                 },
                                 value = if (viewModel.isGuest) {
-                                    if (isPersian) "گذرواژه محلی این دستگاه را تعیین یا تغییر دهید." else "Set or change the passcode stored on this device."
+                                    resources.getString(R.string.profile_set_or_change_the_passcode)
                                 } else {
-                                    if (isPersian) "رمز فعلی را تغییر دهید یا وارد فرایند بازیابی شوید." else "Change your current password or start account recovery."
+                                    resources.getString(R.string.profile_change_your_current_password_or)
                                 },
                                 valueIsHint = true,
                                 onClick = { showChangePassword = true }
@@ -531,22 +476,21 @@ fun ProfileScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    if (isPersian) "تغییرات ذخیره نشده" else "Unsaved changes",
+                    resources.getString(R.string.profile_unsaved_changes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    if (isPersian) "اگر خارج شوید، تغییرات شما ذخیره نمی‌شود."
-                    else "If you leave now, your changes won't be saved.",
+                    resources.getString(R.string.profile_if_you_leave_now_your),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(if (isPersian) "ماندن" else "Keep editing")
+                    Text(resources.getString(R.string.profile_keep_editing))
                 }
             },
             dismissButton = {
@@ -558,7 +502,7 @@ fun ProfileScreen(
                     }
                 ) {
                     Text(
-                        if (isPersian) "خروج بدون ذخیره" else "Leave without saving",
+                        resources.getString(R.string.profile_leave_without_saving),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -570,20 +514,21 @@ fun ProfileScreen(
 /* ───────────────────────────── Top bar ──────────────────────────────────── */
 
 @Composable
-private fun ProfileTopBar(
+internal fun ProfileTopBar(
     isPersian: Boolean,
     isRefreshing: Boolean,
     onBack: () -> Unit,
     onRefresh: () -> Unit
 ) {
+    val resources = LocalResources.current
     AppBackTopBar(
-        title = if (isPersian) "پروفایل من" else "My Profile",
+        title = resources.getString(R.string.profile_my_profile),
         onBack = onBack,
-        backContentDescription = if (isPersian) "بازگشت" else "Back",
+        backContentDescription = resources.getString(R.string.add_back),
         trailing = {
             AppBarIconSlot(
                 onClick = onRefresh,
-                contentDescription = if (isPersian) "به‌روزرسانی" else "Refresh",
+                contentDescription = resources.getString(R.string.profile_refresh),
                 enabled = !isRefreshing
             ) {
                 if (isRefreshing) {
@@ -591,7 +536,7 @@ private fun ProfileTopBar(
                 } else {
                     Icon(
                         Icons.Default.Refresh,
-                        contentDescription = if (isPersian) "به‌روزرسانی" else "Refresh"
+                        contentDescription = resources.getString(R.string.profile_refresh)
                     )
                 }
             }
@@ -600,13 +545,13 @@ private fun ProfileTopBar(
 }
 
 /** فضای زیر لیست برای نوار ذخیره‌ی شناور (بدون nav bar سیستم). */
-private val ProfileSaveBarClearance = 108.dp
+internal val ProfileSaveBarClearance = 108.dp
 
 /* ────────────────────────────── Hero ────────────────────────────────────── */
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileHero(
+internal fun ProfileHero(
     firstName: String,
     lastName: String,
     steps: List<Boolean>,
@@ -614,17 +559,18 @@ private fun ProfileHero(
     isPersian: Boolean,
     onStepClick: (ProfileStep) -> Unit
 ) {
+    val resources = LocalResources.current
     // Profile completion steps contain personal details only. Entries keep the same
     // order as ProfileStep, which is why indexing from the start is safe.
     val total = steps.size
     val fullName = listOf(firstName, lastName).filter { it.isNotBlank() }.joinToString(" ").trim()
-    val countText = if (isPersian) "${persianDigits(completion.toString())} از ${persianDigits(total.toString())}" else "$completion of $total"
-    val statusText = if (isPersian) "پروفایل شما $countText بخش تکمیل شده" else "$countText profile sections completed"
+    val countText = resources.getString(R.string.home_of_2, completion, total, persianDigits(completion.toString()), persianDigits(total.toString()))
+    val statusText = resources.getString(R.string.profile_profile_sections_completed, countText)
     val message = when {
-        completion == 0 -> if (isPersian) "با چند دقیقه تکمیلش کن؛ پروفایلت برای شخصی‌سازی آماده می‌شود." else "Take a few minutes to complete it and unlock a more personal experience."
-        completion < 3 -> if (isPersian) "شروع خوبی است؛ فقط چند بخش مهم دیگر مانده." else "Good start. A few important details are still missing."
-        completion < total -> if (isPersian) "تقریباً کامل شد؛ یک قدم دیگر تا پروفایل کامل." else "Almost there. One more step toward a complete profile."
-        else -> if (isPersian) "پروفایل کامل است؛ از تجربه شخصی‌تر Cidna لذت ببر." else "Your profile is complete. Enjoy a more personal Cidna experience."
+        completion == 0 -> resources.getString(R.string.profile_take_a_few_minutes_to)
+        completion < 3 -> resources.getString(R.string.profile_good_start_a_few_important)
+        completion < total -> resources.getString(R.string.profile_almost_there_one_more_step)
+        else -> resources.getString(R.string.profile_your_profile_is_complete_enjoy)
     }
 
     Column(
@@ -632,7 +578,7 @@ private fun ProfileHero(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         SegmentedAvatar(
-            initials = initialsOf(firstName, lastName, isPersian),
+            initials = initialsOf(resources, firstName, lastName, isPersian),
             steps = steps,
             complete = completion == total,
             description = statusText
@@ -641,7 +587,7 @@ private fun ProfileHero(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = fullName.ifBlank { if (isPersian) "پروفایل شما" else "Your profile" },
+            text = fullName.ifBlank { resources.getString(R.string.profile_your_profile) },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -674,7 +620,7 @@ private fun ProfileHero(
             ) {
                 missing.forEach { step ->
                     MissingStepChip(
-                        label = stepLabel(step, isPersian),
+                        label = stepLabel(resources, step, isPersian),
                         icon = stepIcon(step),
                         onClick = { onStepClick(step) }
                     )
@@ -686,7 +632,7 @@ private fun ProfileHero(
 
 /** Avatar with a five-arc completion ring; arcs fill in sequence the first time they appear. */
 @Composable
-private fun SegmentedAvatar(
+internal fun SegmentedAvatar(
     initials: String,
     steps: List<Boolean>,
     complete: Boolean,
@@ -801,7 +747,7 @@ private fun SegmentedAvatar(
 }
 
 @Composable
-private fun MissingStepChip(label: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun MissingStepChip(label: String, icon: ImageVector, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
@@ -821,742 +767,5 @@ private fun MissingStepChip(label: String, icon: ImageVector, onClick: () -> Uni
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary
         )
-    }
-}
-
-/* ───────────────────────────── Sheets (groups) ──────────────────────────── */
-
-@Composable
-private fun ProfileSheet(
-    title: String,
-    subtitle: String?,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(24.dp)
-    Column(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 6.dp).padding(bottom = 10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), shape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f), shape)
-                .clip(shape),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun SheetDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 70.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
-    )
-}
-
-@Composable
-private fun PersonalInfoSheet(
-    form: ProfileFormState,
-    isPersian: Boolean,
-    firstNameFocus: FocusRequester,
-    lastNameFocus: FocusRequester,
-    onGenderClick: () -> Unit,
-    onBirthClick: () -> Unit
-) {
-    val focusManager = LocalFocusManager.current
-    ProfileSheet(
-        title = if (isPersian) "اطلاعات شخصی" else "Personal information",
-        subtitle = if (isPersian) "هر زمان خواستی می‌توانی این اطلاعات را ویرایش کنی." else "You can update these details whenever you want."
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            NameField(
-                value = form.firstName,
-                onValueChange = { form.firstName = it.take(80) },
-                label = if (isPersian) "نام" else "First name",
-                requiredText = if (isPersian) "الزامی" else "Required",
-                focusRequester = firstNameFocus,
-                imeAction = ImeAction.Next,
-                onImeAction = { focusManager.moveFocus(FocusDirection.Next) },
-                modifier = Modifier.weight(1f)
-            )
-            NameField(
-                value = form.lastName,
-                onValueChange = { form.lastName = it.take(80) },
-                label = if (isPersian) "نام خانوادگی" else "Last name",
-                requiredText = if (isPersian) "الزامی" else "Required",
-                focusRequester = lastNameFocus,
-                imeAction = ImeAction.Done,
-                onImeAction = { focusManager.clearFocus() },
-                modifier = Modifier.weight(1f)
-            )
-        }
-        SheetDivider()
-        val genderChosen = ProfileCompletion.isGenderAnswered(form.gender)
-        ProfileRow(
-            icon = genderIcon(form.gender),
-            label = if (isPersian) "جنسیت" else "Gender",
-            value = if (genderChosen) genderLabel(form.gender, isPersian)
-            else if (isPersian) "جنسیت خود را انتخاب کنید" else "Choose your gender",
-            valueIsHint = !genderChosen,
-            done = genderChosen,
-            actionText = if (isPersian) "انتخاب" else "Choose",
-            onClick = onGenderClick
-        )
-        SheetDivider()
-        val hasBirth = !form.birthDate.isNullOrBlank()
-        ProfileRow(
-            icon = Icons.Default.Cake,
-            label = if (isPersian) "تاریخ تولد" else "Date of birth",
-            value = form.birthDate?.let { formatBirthDate(it, isPersian) }
-                ?: if (isPersian) "تاریخ تولد را اضافه کنید" else "Add your birth date",
-            valueIsHint = !hasBirth,
-            done = hasBirth,
-            actionText = if (isPersian) "افزودن" else "Add",
-            onClick = onBirthClick
-        )
-    }
-}
-
-@Composable
-private fun ContactSheet(
-    phone: String,
-    isPersian: Boolean
-) {
-    ProfileSheet(
-        title = if (isPersian) "راه‌های ارتباطی" else "Contact",
-        subtitle = null
-    ) {
-        ProfileRow(
-            icon = Icons.Default.Phone,
-            label = if (isPersian) "شماره موبایل" else "Mobile number",
-            value = maskPhone(phone),
-            valueIsLtr = true,
-            supporting = if (isPersian) "برای امنیت حساب قابل تغییر نیست." else "This number cannot be changed for account security.",
-            trailing = {
-                Icon(
-                    Icons.Default.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-                )
-            }
-        )
-    }
-}
-
-/**
- * One line inside a sheet: icon badge, small label, value, and an optional trailing slot.
- * When [trailing] is not supplied the row shows a check (when [done]) or an [actionText]
- * pill, followed by a chevron if it is tappable.
- */
-@Composable
-private fun ProfileRow(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    valueIsHint: Boolean = false,
-    valueIsLtr: Boolean = false,
-    done: Boolean = false,
-    actionText: String? = null,
-    supporting: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    onClick: (() -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            val valueStyle = if (valueIsHint) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge
-            Text(
-                text = value,
-                style = if (valueIsLtr) valueStyle.copy(textDirection = TextDirection.Ltr) else valueStyle,
-                fontWeight = if (valueIsHint) FontWeight.Normal else FontWeight.SemiBold,
-                color = if (valueIsHint) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                else MaterialTheme.colorScheme.onSurface,
-                maxLines = if (valueIsHint) 3 else 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (supporting != null) {
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        if (trailing != null) {
-            trailing()
-        } else {
-            if (done) {
-                Icon(
-                    Icons.Default.CheckCircle,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            } else if (actionText != null) {
-                ActionPill(actionText)
-            }
-            if (onClick != null) {
-                Spacer(Modifier.width(4.dp))
-                RowChevron()
-            }
-        }
-    }
-}
-
-@Composable
-private fun RowChevron() {
-    Icon(
-        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        contentDescription = null,
-        modifier = Modifier.size(20.dp),
-        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
-    )
-}
-
-@Composable
-private fun ActionPill(text: String) {
-    Row(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
-}
-
-@Composable
-private fun StatusPill(text: String, icon: ImageVector?, container: Color, content: Color) {
-    Row(
-        modifier = Modifier
-            .background(container, RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = content)
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = content)
-    }
-}
-
-@Composable
-private fun NameField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String,
-    requiredText: String,
-    focusRequester: FocusRequester,
-    imeAction: ImeAction,
-    onImeAction: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // A field only complains after the person has been in it and left it empty.
-    var wasFocused by remember { mutableStateOf(false) }
-    var touched by remember { mutableStateOf(false) }
-    val showError = touched && value.isBlank()
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .focusRequester(focusRequester)
-            .onFocusChanged { focus ->
-                if (wasFocused && !focus.isFocused) touched = true
-                wasFocused = focus.isFocused
-            },
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        singleLine = true,
-        isError = showError,
-        supportingText = if (showError) ({ Text(requiredText) }) else null,
-        shape = RoundedCornerShape(16.dp),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = imeAction),
-        keyboardActions = KeyboardActions(onNext = { onImeAction() }, onDone = { onImeAction() })
-    )
-}
-
-/* ──────────────────────────── Save bar ──────────────────────────────────── */
-
-@Composable
-private fun SaveBar(
-    isPersian: Boolean,
-    isSaving: Boolean,
-    canSave: Boolean,
-    onDiscard: () -> Unit,
-    onSave: () -> Unit
-) {
-    val shape = RoundedCornerShape(24.dp)
-    Surface(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .shadow(10.dp, shape, clip = false),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            TextButton(onClick = onDiscard, enabled = !isSaving) {
-                Text(if (isPersian) "بازگردانی" else "Discard")
-            }
-            Button(
-                onClick = onSave,
-                enabled = canSave,
-                modifier = Modifier.weight(1f).height(50.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                if (isSaving) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (isPersian) "ذخیره تغییرات" else "Save changes", fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-    }
-}
-
-/* ─────────────────────────── Gender sheet ───────────────────────────────── */
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun GenderSheet(
-    isPersian: Boolean,
-    selected: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                if (isPersian) "جنسیت" else "Gender",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(bottom = 6.dp)
-            )
-            GenderOption.entries.forEach { option ->
-                val isSelected = selected == option.value
-                val shape = RoundedCornerShape(16.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            shape
-                        )
-                        .border(
-                            1.dp,
-                            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                            else MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
-                            shape
-                        )
-                        .selectable(selected = isSelected, role = Role.RadioButton) {
-                            onSelect(option.value)
-                            scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                        }
-                        .heightIn(min = 60.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(genderIcon(option.value), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(14.dp))
-                    Text(
-                        genderLabel(option.value, isPersian),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (isSelected) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-        }
-    }
-}
-
-private fun stepLabel(step: ProfileStep, isPersian: Boolean): String = when (step) {
-    ProfileStep.FIRST_NAME -> if (isPersian) "نام" else "First name"
-    ProfileStep.LAST_NAME -> if (isPersian) "نام خانوادگی" else "Last name"
-    ProfileStep.GENDER -> if (isPersian) "جنسیت" else "Gender"
-    ProfileStep.BIRTH_DATE -> if (isPersian) "تاریخ تولد" else "Date of birth"
-}
-
-private fun stepIcon(step: ProfileStep): ImageVector = when (step) {
-    ProfileStep.FIRST_NAME -> Icons.Default.Person
-    ProfileStep.LAST_NAME -> Icons.Default.Badge
-    ProfileStep.GENDER -> Icons.Default.PersonOutline
-    ProfileStep.BIRTH_DATE -> Icons.Default.Cake
-}
-
-private fun initialsOf(first: String, last: String, isPersian: Boolean): String {
-    val a = first.trim().firstOrNull { it.isLetter() }
-    val b = last.trim().firstOrNull { it.isLetter() }
-    // A zero-width non-joiner keeps two Persian letters from joining into one shape.
-    return listOfNotNull(a, b).joinToString(if (isPersian) "\u200C" else "") { it.uppercase() }
-}
-
-private fun persianDigits(value: String): String = TransactionShareFormatter.toPersianDigits(value)
-
-private fun genderLabel(value: String, isPersian: Boolean): String = when (value) {
-    "male" -> if (isPersian) "پسر / مرد" else "Male"
-    "female" -> if (isPersian) "دختر / زن" else "Female"
-    else -> if (isPersian) "ترجیح می‌دهم نگویم" else "Prefer not to say"
-}
-
-private fun genderIcon(value: String): ImageVector = when (value) {
-    "male" -> Icons.Default.Male
-    "female" -> Icons.Default.Female
-    else -> Icons.Default.PersonOutline
-}
-
-private fun maskPhone(phone: String): String {
-    if (phone.length < 7) return phone
-    return phone.take(3) + "••••••" + phone.takeLast(2)
-}
-
-/** Persian UI shows the Jalali date, English UI the Gregorian one. [value] is stored as ISO yyyy-MM-dd. */
-private fun formatBirthDate(value: String, isPersian: Boolean): String = runCatching {
-    val date = LocalDate.parse(value)
-    if (isPersian) {
-        val (y, m, d) = DateUtils.toJalali(date)
-        "${persianDigits(d.toString())} ${DateUtils.PERSIAN_MONTH_NAMES[m - 1]} ${persianDigits(y.toString())}"
-    } else {
-        date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH))
-    }
-}.getOrDefault(value)
-
-/* ───────────────────── Birth date: calendar maths ─────────────────────── */
-
-private data class YMD(val y: Int, val m: Int, val d: Int)
-
-private fun fieldsOf(date: LocalDate, jalali: Boolean): YMD =
-    if (jalali) DateUtils.toJalali(date).let { YMD(it.first, it.second, it.third) }
-    else YMD(date.year, date.monthValue, date.dayOfMonth)
-
-private fun daysIn(y: Int, m: Int, jalali: Boolean): Int =
-    if (jalali) DateUtils.getDaysInJalaliMonth(y, m) else java.time.YearMonth.of(y, m).lengthOfMonth()
-
-/**
- * Jalali -> Gregorian by inverting the app's own [DateUtils.toJalali], so a date picked here
- * always displays back as exactly the same Jalali date everywhere else in the app.
- */
-private fun dateOf(f: YMD, jalali: Boolean): LocalDate? {
-    if (!jalali) return runCatching { LocalDate.of(f.y, f.m, f.d) }.getOrNull()
-    var day = f.d
-    while (day >= 1) {
-        val target = f.y * 10000 + f.m * 100 + day
-        val monthOffset = if (f.m <= 7) (f.m - 1) * 31L else 186L + (f.m - 7) * 30L
-        var candidate = LocalDate.of(f.y + 621, 3, 21).plusDays(monthOffset + day - 1)
-        repeat(8) {
-            val (jy, jm, jd) = DateUtils.toJalali(candidate)
-            val key = jy * 10000 + jm * 100 + jd
-            if (key == target) return candidate
-            candidate = candidate.plusDays(if (key < target) 1 else -1)
-        }
-        day-- // that day does not exist in this month/year (e.g. 30 Esfand); try the previous one
-    }
-    return null
-}
-
-/* ───────────────────── Birth date: wheel picker sheet ─────────────────── */
-
-private class WheelSpec(
-    val label: String,
-    val items: List<String>,
-    val selectedIndex: Int,
-    val onSelect: (Int) -> Unit,
-    val weight: Float
-)
-
-/**
- * Three snapping wheels (day / month / year). The calendar follows the app language: Jalali with
- * Persian month names and digits in Persian, Gregorian in English. Future dates are not selectable.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BirthDateSheet(
-    isPersian: Boolean,
-    initialIso: String?,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    val jalali = isPersian
-
-    val today = remember { LocalDate.now() }
-    val max = remember(jalali) { fieldsOf(today, jalali) }
-    val minYear = if (jalali) 1279 else 1900
-
-    fun clamp(v: YMD): YMD {
-        val y = v.y.coerceIn(minYear, max.y)
-        val m = v.m.coerceIn(1, if (y == max.y) max.m else 12)
-        var dayMax = daysIn(y, m, jalali)
-        if (y == max.y && m == max.m) dayMax = minOf(dayMax, max.d)
-        return YMD(y, m, v.d.coerceIn(1, dayMax))
-    }
-
-    var picked by remember {
-        val start = initialIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today.minusYears(25)
-        mutableStateOf(clamp(fieldsOf(start, jalali)))
-    }
-
-    fun num(n: Int) = if (isPersian) persianDigits(n.toString()) else n.toString()
-
-    val monthCount = if (picked.y == max.y) max.m else 12
-    var dayCount = daysIn(picked.y, picked.m, jalali)
-    if (picked.y == max.y && picked.m == max.m) dayCount = minOf(dayCount, max.d)
-    val monthNames = if (jalali) DateUtils.PERSIAN_MONTH_NAMES else DateUtils.ENGLISH_MONTH_NAMES
-
-    val dayWheel = WheelSpec(
-        label = if (isPersian) "روز" else "Day",
-        items = (1..dayCount).map(::num),
-        selectedIndex = picked.d - 1,
-        onSelect = { picked = clamp(picked.copy(d = it + 1)) },
-        weight = 1f
-    )
-    val monthWheel = WheelSpec(
-        label = if (isPersian) "ماه" else "Month",
-        items = (1..monthCount).map { monthNames[it - 1] },
-        selectedIndex = picked.m - 1,
-        onSelect = { picked = clamp(picked.copy(m = it + 1)) },
-        weight = 1.5f
-    )
-    val yearWheel = WheelSpec(
-        label = if (isPersian) "سال" else "Year",
-        items = (minYear..max.y).map(::num),
-        selectedIndex = picked.y - minYear,
-        onSelect = { picked = clamp(picked.copy(y = minYear + it)) },
-        weight = 1.2f
-    )
-    // Day first in Persian (۲۵ مهر ۱۳۷۵), month first in English (Oct 25, 1996).
-    val wheels = if (isPersian) listOf(dayWheel, monthWheel, yearWheel) else listOf(monthWheel, dayWheel, yearWheel)
-
-    val pickedDate = remember(picked, jalali) { dateOf(picked, jalali) }
-    val itemHeight = 44.dp
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                if (isPersian) "تاریخ تولد" else "Date of birth",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                if (isPersian) "تقویم شمسی" else "Gregorian calendar",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = pickedDate?.let { formatBirthDate(it.toString(), isPersian) }.orEmpty(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.height(16.dp))
-
-            CompositionLocalProvider(
-                LocalLayoutDirection provides if (isPersian) LayoutDirection.Rtl else LayoutDirection.Ltr
-            ) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    wheels.forEach { wheel ->
-                        Text(
-                            wheel.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(wheel.weight)
-                        )
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(itemHeight * 5)) {
-                    val band = RoundedCornerShape(16.dp)
-                    Box(
-                        Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth()
-                            .height(itemHeight)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), band)
-                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), band)
-                    )
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        wheels.forEach { wheel ->
-                            WheelPicker(
-                                items = wheel.items,
-                                selectedIndex = wheel.selectedIndex,
-                                onSelected = wheel.onSelect,
-                                itemHeight = itemHeight,
-                                modifier = Modifier.weight(wheel.weight)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = {
-                    pickedDate?.let { onConfirm(it.toString()) }
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
-                },
-                enabled = pickedDate != null,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text(if (isPersian) "تأیید" else "Confirm", fontWeight = FontWeight.SemiBold)
-            }
-            TextButton(
-                onClick = { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() } },
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-            ) {
-                Text(if (isPersian) "انصراف" else "Cancel")
-            }
-        }
-    }
-}
-
-/**
- * One snapping wheel. The centred row is the selection; neighbours fade with distance.
- * Selection is reported once the wheel has settled, and the wheel follows [selectedIndex]
- * when the parent changes it (for example when a shorter month clamps the day).
- */
-@Composable
-private fun WheelPicker(
-    items: List<String>,
-    selectedIndex: Int,
-    onSelected: (Int) -> Unit,
-    itemHeight: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier
-) {
-    val lastIndex = (items.size - 1).coerceAtLeast(0)
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceIn(0, lastIndex))
-    val fling = rememberSnapFlingBehavior(lazyListState = listState)
-    val haptics = rememberAppHaptics()
-    val scope = rememberCoroutineScope()
-    val itemPx = with(LocalDensity.current) { itemHeight.toPx() }
-    val currentOnSelected by rememberUpdatedState(onSelected)
-
-    // The list has two rows of padding above and below, so scroll position 0 centres item 0.
-    val centerIndex by remember(items.size) {
-        derivedStateOf {
-            (listState.firstVisibleItemIndex + (listState.firstVisibleItemScrollOffset / itemPx).roundToInt())
-                .coerceIn(0, lastIndex)
-        }
-    }
-
-    LaunchedEffect(listState, items.size) {
-        snapshotFlow { if (listState.isScrollInProgress) -1 else centerIndex }
-            .filter { it >= 0 }
-            .distinctUntilChanged()
-            .collect { currentOnSelected(it) }
-    }
-    LaunchedEffect(listState, items.size) {
-        snapshotFlow { centerIndex }.drop(1).collect { haptics.perform(AppHapticType.Tick) }
-    }
-    LaunchedEffect(selectedIndex, items.size) {
-        if (!listState.isScrollInProgress && selectedIndex in items.indices && selectedIndex != centerIndex) {
-            listState.animateScrollToItem(selectedIndex)
-        }
-    }
-
-    LazyColumn(
-        state = listState,
-        flingBehavior = fling,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = itemHeight * 2)
-    ) {
-        itemsIndexed(items) { index, label ->
-            val distance = abs(index - centerIndex)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(itemHeight)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { scope.launch { listState.animateScrollToItem(index) } },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (distance == 0) FontWeight.Bold else FontWeight.Normal,
-                    color = MaterialTheme.colorScheme.onSurface.copy(
-                        alpha = when (distance) {
-                            0 -> 1f
-                            1 -> 0.55f
-                            2 -> 0.28f
-                            else -> 0.12f
-                        }
-                    ),
-                    maxLines = 1
-                )
-            }
-        }
     }
 }

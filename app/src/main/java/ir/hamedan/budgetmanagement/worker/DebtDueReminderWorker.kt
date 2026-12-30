@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.worker
 
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
+import ir.hamedan.budgetmanagement.R
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
@@ -178,7 +180,8 @@ class DebtDueReminderWorker(
         val inRial = CurrencySharedPreferences.getCurrency(context) == "IRR"
         val value = if (inRial) tomanAmount * 10L else tomanAmount
         val formatter = NumberFormat.getIntegerInstance(if (isPersian) Locale("fa", "IR") else Locale.US)
-        val unit = if (isPersian) (if (inRial) "ریال" else "تومان") else (if (inRial) "Rial" else "Toman")
+        val strings = context.localizedResources(if (isPersian) "fa" else "en")
+        val unit = if (inRial) (strings.getString(R.string.xlsx_exporter_rial)) else (strings.getString(R.string.xlsx_exporter_toman))
         return "${formatter.format(value)} $unit"
     }
 

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.account.ExitResult
 import ir.hamedan.budgetmanagement.data.account.UnsyncedChoice
 import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
@@ -71,6 +73,7 @@ fun LoginScreen(
     // The build is too old and an update screen covers this one: never start a fingerprint prompt behind it.
     updateBlocked: Boolean = false
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = isPersianLocale()
     val scope = rememberCoroutineScope()
@@ -122,16 +125,8 @@ fun LoginScreen(
     LaunchedEffect(localUnlockOnly) {
         if (!localUnlockOnly) {
             errorMessage = when (app.container.authSessionStore.consumeEnd()) {
-                AuthSessionStore.SessionEnd.DEVICE_REMOVED -> if (isPersian) {
-                    "این دستگاه از حساب شما حذف شده است. برای استفاده دوباره، با رمز عبور وارد شوید. اگر این کار را شما انجام نداده‌اید، پس از ورود رمز عبور خود را تغییر دهید."
-                } else {
-                    "This device was removed from your account. Sign in with your password to use it again. If you didn't do this, change your password after signing in."
-                }
-                AuthSessionStore.SessionEnd.EXPIRED -> if (isPersian) {
-                    "نشست شما پایان یافته است. برای ادامه دوباره وارد شوید."
-                } else {
-                    "Your session has ended. Please sign in again."
-                }
+                AuthSessionStore.SessionEnd.DEVICE_REMOVED -> resources.getString(R.string.login_this_device_was_removed_from)
+                AuthSessionStore.SessionEnd.EXPIRED -> resources.getString(R.string.login_your_session_has_ended_please)
                 AuthSessionStore.SessionEnd.NONE -> errorMessage
             }
         }
@@ -163,13 +158,13 @@ fun LoginScreen(
     fun startBiometricUnlock() {
         if (isLoggingIn || biometricPromptShown) return
         if (typedAccountDiffers()) {
-            errorMessage = if (isPersian) "اثر انگشت فقط برای حساب ذخیره‌شده روی این دستگاه است. برای حساب دیگر، رمز عبورش را وارد کنید." else "Fingerprint only unlocks the account saved on this device. For another account, enter its password."
+            errorMessage = resources.getString(R.string.login_fingerprint_only_unlocks_the_account)
             return
         }
         val activity = context as? FragmentActivity
         val cipher = rememberedLoginStore.prepareDecryptionCipher()
         if (activity == null || cipher == null) {
-            errorMessage = if (isPersian) "ورود بیومتریک آماده نیست؛ لطفاً با رمز عبور ادامه دهید." else "Biometric login is unavailable; continue with your password."
+            errorMessage = resources.getString(R.string.login_biometric_login_is_unavailable_continue)
             return
         }
 
@@ -186,7 +181,7 @@ fun LoginScreen(
                 } else {
                     isLoggingIn = false
                     biometricPromptShown = false
-                    errorMessage = if (isPersian) "ورود بیومتریک انجام نشد؛ با رمز عبور ادامه دهید." else "Biometric login failed; continue with your password."
+                    errorMessage = resources.getString(R.string.login_biometric_login_failed_continue_with)
                 }
             }
 
@@ -199,14 +194,14 @@ fun LoginScreen(
 
             override fun onAuthenticationFailed() {
                 super.onAuthenticationFailed()
-                errorMessage = if (isPersian) "اثر انگشت شناسایی نشد؛ دوباره تلاش کنید." else "Biometric not recognized; try again."
+                errorMessage = resources.getString(R.string.login_biometric_not_recognized_try_again)
             }
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(if (isPersian) "تأیید هویت برای ورود" else "Verify to continue")
-                .setSubtitle(if (isPersian) "برای ورود به برنامه اثر انگشت خود را تأیید کنید" else "Confirm your biometric to unlock the app")
-                .setNegativeButtonText(if (isPersian) "انصراف" else "Cancel")
+                .setTitle(resources.getString(R.string.login_verify_to_continue))
+                .setSubtitle(resources.getString(R.string.login_confirm_your_biometric_to_unlock))
+                .setNegativeButtonText(resources.getString(R.string.biometric_reminder_sheet_cancel))
                 .build(),
             BiometricPrompt.CryptoObject(cipher)
         )
@@ -249,7 +244,7 @@ fun LoginScreen(
                         isLoggingIn = false
                         AccountSwitchGate.inProgress = false
                         errorMessage = error.message?.takeIf { it.isNotBlank() }
-                            ?: if (isPersian) "آماده‌سازی اولیه برنامه انجام نشد" else "Initial app setup failed"
+                            ?: resources.getString(R.string.login_initial_app_setup_failed)
                     }
                 }
                 .onFailure { error ->
@@ -277,7 +272,7 @@ fun LoginScreen(
 
     fun submitServerLogin() {
         if (isLoggingIn) return
-        val validationError = LoginInputValidator.validate(username, password, isPersian)
+        val validationError = LoginInputValidator.validate(resources, username, password, isPersian)
         if (validationError != null) {
             errorMessage = validationError
             return
@@ -285,7 +280,7 @@ fun LoginScreen(
         // "09123456789" / "0912 345 6789" / Persian digits -> "+989123456789" (what the API expects).
         val identifier = AuthInputNormalizer.identifier(username)
         if (identifier == null) {
-            errorMessage = if (isPersian) "شماره موبایل معتبر نیست" else "Enter a valid phone number"
+            errorMessage = resources.getString(R.string.login_enter_a_valid_phone_number)
             return
         }
         // A guest workspace on this device must be decided on before it can merge into an account.
@@ -350,20 +345,20 @@ fun LoginScreen(
         if (isLoggingIn) return
         if (typedAccountDiffers()) {
             // Check the typed details first: nothing is signed out because of a typo.
-            val validationError = LoginInputValidator.validate(username, password, isPersian)
+            val validationError = LoginInputValidator.validate(resources, username, password, isPersian)
             if (validationError != null) {
                 errorMessage = validationError
                 return
             }
             if (AuthInputNormalizer.identifier(username) == null) {
-                errorMessage = if (isPersian) "شماره موبایل معتبر نیست" else "Enter a valid phone number"
+                errorMessage = resources.getString(R.string.login_enter_a_valid_phone_number)
                 return
             }
             switchAccount()
             return
         }
         if (!passwordUnlockReady) {
-            errorMessage = if (isPersian) "رمز ورود محلی هنوز آماده نیست؛ یک‌بار با اتصال به سرور وارد شوید." else "Local password verification is not initialized; sign in once with the server."
+            errorMessage = resources.getString(R.string.login_local_password_verification_is_not)
             return
         }
         isLoggingIn = true
@@ -372,7 +367,7 @@ fun LoginScreen(
             finishLocalUnlock()
         } else {
             isLoggingIn = false
-            errorMessage = if (isPersian) "رمز عبور نادرست است." else "Incorrect password."
+            errorMessage = resources.getString(R.string.login_incorrect_password)
         }
     }
 
@@ -415,13 +410,9 @@ fun LoginScreen(
                     isLoggingIn = false
                     AccountSwitchGate.inProgress = false
                     errorMessage = if (error is GuestModeManager.UnsyncedAccountException) {
-                        if (isPersian) {
-                            "روی این دستگاه داده‌ای از یک حساب هست که هنوز همگام‌سازی نشده. ابتدا با همان حساب وارد شوید تا همگام شود."
-                        } else {
-                            "This device holds data of an account that has not synced yet. Sign in to that account first so it can sync."
-                        }
+                        resources.getString(R.string.login_this_device_holds_data_of)
                     } else {
-                        if (isPersian) "ورود مهمان انجام نشد. دوباره تلاش کنید." else "Guest sign-in failed. Please try again."
+                        resources.getString(R.string.login_guest_sign_in_failed_please)
                     }
                 }
         }
@@ -454,11 +445,7 @@ fun LoginScreen(
         val activity = context as? FragmentActivity
         val cipher = guestStore.prepareUnlockCipher()
         if (activity == null || cipher == null) {
-            errorMessage = if (isPersian) {
-                "اثر انگشت برای حالت مهمان در دسترس نیست. با گذرواژه مهمان ادامه دهید."
-            } else {
-                "Fingerprint is unavailable for guest mode. Continue with the guest passcode."
-            }
+            errorMessage = resources.getString(R.string.login_fingerprint_is_unavailable_for_guest)
             if (guestStore.hasPasscode()) guestPasscodeRequested = true
             return
         }
@@ -476,7 +463,7 @@ fun LoginScreen(
                     if (verified) {
                         onVerified()
                     } else {
-                        errorMessage = if (isPersian) "احراز هویت با اثر انگشت کامل نشد." else "Fingerprint verification did not complete."
+                        errorMessage = resources.getString(R.string.login_fingerprint_verification_did_not_complete)
                     }
                 }
 
@@ -490,15 +477,15 @@ fun LoginScreen(
                 }
 
                 override fun onAuthenticationFailed() {
-                    errorMessage = if (isPersian) "اثر انگشت شناسایی نشد؛ دوباره تلاش کنید." else "Biometric not recognized; try again."
+                    errorMessage = resources.getString(R.string.login_biometric_not_recognized_try_again)
                 }
             }
         )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(if (isPersian) "ورود به حالت مهمان" else "Guest sign-in")
-                .setSubtitle(if (isPersian) "برای ورود، اثر انگشت خود را تأیید کنید" else "Confirm your fingerprint to continue")
-                .setNegativeButtonText(if (isPersian) "انصراف" else "Cancel")
+                .setTitle(resources.getString(R.string.login_guest_sign_in))
+                .setSubtitle(resources.getString(R.string.login_confirm_your_fingerprint_to_continue))
+                .setNegativeButtonText(resources.getString(R.string.biometric_reminder_sheet_cancel))
                 .build(),
             BiometricPrompt.CryptoObject(cipher)
         )
@@ -519,11 +506,11 @@ fun LoginScreen(
     fun submitGuestPasscode() {
         if (isLoggingIn) return
         if (guestPasscode.isEmpty()) {
-            errorMessage = if (isPersian) "گذرواژه مهمان را وارد کنید." else "Enter the guest passcode."
+            errorMessage = resources.getString(R.string.login_enter_the_guest_passcode)
             return
         }
         if (!guestStore.verifyPasscode(guestPasscode)) {
-            errorMessage = if (isPersian) "گذرواژه مهمان نادرست است." else "Incorrect guest passcode."
+            errorMessage = resources.getString(R.string.login_incorrect_guest_passcode)
             return
         }
         if (guestLock) completeGuestUnlock() else openGuestWorkspace()
@@ -566,17 +553,14 @@ fun LoginScreen(
             containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Text(
-                    text = if (isPersian) "این حساب حذف شده است" else "This account was deleted",
+                    text = resources.getString(R.string.login_this_account_was_deleted),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = if (isPersian)
-                        "این حساب را قبلاً حذف کرده‌اید، اما هنوز در مهلت بازیابی هستید. با بازیابی، حساب و اطلاعات همگام‌شده‌ی شما دوباره فعال می‌شود."
-                    else
-                        "You deleted this account earlier, but it can still be restored. Restoring brings back your account and synced data.",
+                    text = resources.getString(R.string.login_you_deleted_this_account_earlier),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -589,11 +573,11 @@ fun LoginScreen(
                         if (identifier != null) runServerLogin(identifier, restoreAccount = true, discardGuestData = pendingDiscardGuestData)
                     },
                     shape = RoundedCornerShape(12.dp)
-                ) { Text(if (isPersian) "بازیابی حساب" else "Restore account") }
+                ) { Text(resources.getString(R.string.login_restore_account)) }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreDialog = false }) {
-                    Text(if (isPersian) "انصراف" else "Cancel")
+                    Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
                 }
             }
         )
@@ -612,7 +596,7 @@ fun LoginScreen(
             (context as? Activity)?.finish()
         } else {
             LocalLoginBackPress.current = currentTime
-            Toast.makeText(context, if (isPersian) "برای خروج، دوباره دکمه بازگشت را بزنید" else "Press back again to exit", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, resources.getString(R.string.login_press_back_again_to_exit), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -628,21 +612,21 @@ fun LoginScreen(
 
     val guestUsesFingerprint = guestStore.hasWorkspace() && guestStore.isBiometricEnabled()
     val guestEntryLabel = when {
-        guestUsesFingerprint -> if (isPersian) "ورود مهمان با اثر انگشت" else "Guest sign-in with fingerprint"
-        guestStore.hasWorkspace() && guestStore.hasPasscode() -> if (isPersian) "ورود مهمان با گذرواژه" else "Guest sign-in with passcode"
-        else -> if (isPersian) "ورود به عنوان مهمان" else "Continue as guest"
+        guestUsesFingerprint -> resources.getString(R.string.login_guest_sign_in_with_fingerprint)
+        guestStore.hasWorkspace() && guestStore.hasPasscode() -> resources.getString(R.string.login_guest_sign_in_with_passcode)
+        else -> resources.getString(R.string.login_continue_as_guest)
     }
 
     AuthScreenContainer {
         AuthHeader(
             icon = AppLogoIcon,
-            title = if (isPersian) "خوش آمدید" else "Welcome back",
+            title = resources.getString(R.string.login_welcome_back),
             subtitle = when {
-                guestLock -> if (isPersian) "برای ادامه در حالت مهمان، هویت خود را تأیید کنید" else "Verify your identity to continue as guest"
-                guestPrompt -> if (isPersian) "شما به عنوان مهمان وارد می‌شوید. برای ادامه، گذرواژه مهمان یا اثر انگشت خود را وارد کنید" else "You are entering as a guest. Enter your guest passcode or fingerprint to continue."
-                unlockMode -> if (isPersian) "برای ادامه، هویت خود را تأیید کنید" else "Verify your identity to continue"
-                guestPasscodeRequested -> if (isPersian) "برای ورود به حالت مهمان، گذرواژه مهمان را وارد کنید" else "Enter your guest passcode to continue as guest"
-                else -> if (isPersian) "برای ورود، مشخصات حساب خود را وارد کنید" else "Sign in with your account details"
+                guestLock -> resources.getString(R.string.login_verify_your_identity_to_continue)
+                guestPrompt -> resources.getString(R.string.login_you_are_entering_as_a)
+                unlockMode -> resources.getString(R.string.login_verify_your_identity_to_continue_2)
+                guestPasscodeRequested -> resources.getString(R.string.login_enter_your_guest_passcode_to)
+                else -> resources.getString(R.string.login_sign_in_with_your_account)
             }
         )
 
@@ -684,7 +668,7 @@ fun LoginScreen(
                     value = username,
                     onValueChange = { username = it; errorMessage = null },
                     enabled = !isLoggingIn,
-                    label = { Text(if (isPersian) "شماره موبایل" else "Phone number") },
+                    label = { Text(resources.getString(R.string.login_phone_number)) },
                     leadingIcon = { Icon(Icons.Default.Person, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -698,7 +682,7 @@ fun LoginScreen(
                     value = password,
                     onValueChange = { password = it; errorMessage = null },
                     enabled = !isLoggingIn,
-                    label = { Text(if (isPersian) "گذرواژه" else "Password") },
+                    label = { Text(resources.getString(R.string.login_password)) },
                     leadingIcon = { Icon(Icons.Default.Lock, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -710,7 +694,7 @@ fun LoginScreen(
                         IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                             Icon(
                                 imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
+                                contentDescription = resources.getString(R.string.login_toggle_password_visibility)
                             )
                         }
                     },
@@ -723,12 +707,12 @@ fun LoginScreen(
 
                 LoadingButton(
                     text = when {
-                        !unlockMode -> if (isPersian) "ورود به حساب" else "Sign In"
-                        password.isBlank() && biometricReady -> if (isPersian) "ورود با اثر انگشت" else "Sign in with fingerprint"
-                        else -> if (isPersian) "ورود با رمز عبور" else "Sign in with password"
+                        !unlockMode -> resources.getString(R.string.login_sign_in)
+                        password.isBlank() && biometricReady -> resources.getString(R.string.login_sign_in_with_fingerprint)
+                        else -> resources.getString(R.string.login_sign_in_with_password)
                     },
                     isLoading = isLoggingIn,
-                    loadingText = if (unlockMode) (if (isPersian) "در حال بررسی..." else "Verifying...") else null,
+                    loadingText = if (unlockMode) (resources.getString(R.string.login_verifying)) else null,
                     onClick = when {
                         !unlockMode -> ::submitServerLogin
                         password.isBlank() && biometricReady -> ::startBiometricUnlock
@@ -742,7 +726,7 @@ fun LoginScreen(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text(
-                        text = if (isPersian) "رمز عبور را فراموش کرده‌اید؟" else "Forgot your password?",
+                        text = resources.getString(R.string.login_forgot_your_password),
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -764,7 +748,7 @@ fun LoginScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            if (isPersian) "حساب کاربری ندارید؟" else "Don't have an account?",
+                            resources.getString(R.string.login_don_t_have_an_account),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                         )
@@ -775,7 +759,7 @@ fun LoginScreen(
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                         ) {
                             Text(
-                                if (isPersian) "ساخت حساب" else "Create account",
+                                resources.getString(R.string.login_create_account),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -809,12 +793,13 @@ private fun GuestPasscodeCard(
     onFingerprintClick: () -> Unit,
     onBack: () -> Unit
 ) {
+    val resources = LocalResources.current
     AuthCard {
         OutlinedTextField(
             value = passcode,
             onValueChange = onPasscodeChange,
             enabled = !isLoading,
-            label = { Text(if (isPersian) "گذرواژه مهمان" else "Guest passcode") },
+            label = { Text(resources.getString(R.string.login_guest_passcode)) },
             leadingIcon = { Icon(Icons.Default.Lock, null) },
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
@@ -830,7 +815,7 @@ private fun GuestPasscodeCard(
         }
 
         LoadingButton(
-            text = if (isPersian) "ورود مهمان" else "Continue as guest",
+            text = resources.getString(R.string.login_continue_as_guest_2),
             isLoading = isLoading,
             onClick = onSubmit
         )
@@ -842,7 +827,7 @@ private fun GuestPasscodeCard(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text(
-                    text = if (isPersian) "ورود با اثر انگشت" else "Use fingerprint instead",
+                    text = resources.getString(R.string.login_use_fingerprint_instead),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -855,7 +840,7 @@ private fun GuestPasscodeCard(
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(
-                text = if (isPersian) "بازگشت به ورود حساب کاربری" else "Back to account sign-in",
+                text = resources.getString(R.string.login_back_to_account_sign_in),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -880,11 +865,12 @@ private fun GuestLockCard(
     onContinueClick: () -> Unit,
     onAccountSignInClick: (() -> Unit)? = null
 ) {
+    val resources = LocalResources.current
     AuthCard {
         when {
             fingerprintEnabled && !showPasscode -> {
                 LoadingButton(
-                    text = if (isPersian) "ورود با اثر انگشت" else "Sign in with fingerprint",
+                    text = resources.getString(R.string.login_sign_in_with_fingerprint),
                     isLoading = isLoading,
                     onClick = onFingerprintClick
                 )
@@ -895,7 +881,7 @@ private fun GuestLockCard(
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text(
-                            text = if (isPersian) "ورود با گذرواژه مهمان" else "Use guest passcode instead",
+                            text = resources.getString(R.string.login_use_guest_passcode_instead),
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -907,7 +893,7 @@ private fun GuestLockCard(
                     value = passcode,
                     onValueChange = onPasscodeChange,
                     enabled = !isLoading,
-                    label = { Text(if (isPersian) "گذرواژه مهمان" else "Guest passcode") },
+                    label = { Text(resources.getString(R.string.login_guest_passcode)) },
                     leadingIcon = { Icon(Icons.Default.Lock, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -918,7 +904,7 @@ private fun GuestLockCard(
                     modifier = Modifier.fillMaxWidth()
                 )
                 LoadingButton(
-                    text = if (isPersian) "ورود" else "Unlock",
+                    text = resources.getString(R.string.login_unlock),
                     isLoading = isLoading,
                     onClick = onPasscodeSubmit
                 )
@@ -926,7 +912,7 @@ private fun GuestLockCard(
             else -> {
                 // No secret was set up for the guest workspace, so there is nothing to verify.
                 LoadingButton(
-                    text = if (isPersian) "ادامه" else "Continue",
+                    text = resources.getString(R.string.draft_components_continue),
                     isLoading = isLoading,
                     onClick = onContinueClick
                 )
@@ -944,7 +930,7 @@ private fun GuestLockCard(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
                 Text(
-                    text = if (isPersian) "ورود به حساب کاربری" else "Sign in to an account",
+                    text = resources.getString(R.string.login_sign_in_to_an_account),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1014,7 +1000,7 @@ fun LoadingButton(
         onClick = { if (!isLoading) onClick() },
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .heightIn(min = 56.dp),
         shape = buttonShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = if (isLoading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,

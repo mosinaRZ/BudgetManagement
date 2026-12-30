@@ -33,6 +33,7 @@ var (
 )
 
 type ServiceImpl struct {
+	refreshGrace          time.Duration
 	users                 repository.UserRepository
 	refresh               repository.RefreshTokenRepository
 	devices               repository.DeviceRepository
@@ -44,6 +45,9 @@ type ServiceImpl struct {
 	accessTTL, refreshTTL time.Duration
 	restoreWindow         time.Duration
 }
+
+// DefaultRefreshGrace covers a retry after a response lost on a mobile network.
+const DefaultRefreshGrace = 60 * time.Second
 
 func NewService(
 	users repository.UserRepository,
@@ -67,6 +71,7 @@ func NewService(
 		refreshTTL: refreshTTL,
 
 		restoreWindow: DefaultAccountRestoreWindow,
+		refreshGrace:  DefaultRefreshGrace,
 	}
 }
 
@@ -354,7 +359,16 @@ func (s *ServiceImpl) Refresh(ctx context.Context, in RefreshInput) (RefreshOutp
 		return RefreshOutput{}, apperror.ErrUnauthorized("invalid refresh token")
 	}
 
-	if old.RevokedAt != nil {
+	graced := false
+	if old.RevokedAt != nil && s.mayRetry(old, in.DeviceID) {
+		// Same device, moments after a rotation whose successor was never used.
+		graced, err = s.refresh.(repository.RefreshGraceRepository).TakeGrace(ctx, h, old.ReplacedByHash)
+		if err != nil {
+			return RefreshOutput{}, err
+		}
+	}
+
+	if old.RevokedAt != nil && !graced {
 		// Removing a device revokes its refresh tokens too. When the removed device later tries
 		// to refresh, that is not a replay of a stolen token and must not sign every other
 		// device out: it just learns that it was removed. If the device still exists the token
@@ -386,7 +400,12 @@ func (s *ServiceImpl) Refresh(ctx context.Context, in RefreshInput) (RefreshOutp
 		)
 	}
 
-	if err := s.refresh.Revoke(ctx, h); err != nil {
+	// A graced token is already revoked.
+	var revokeErr error
+	if !graced {
+		revokeErr = s.refresh.Revoke(ctx, h)
+	}
+	if err := revokeErr; err != nil {
 		// A concurrent refresh may have revoked the same token after our read.
 		// Treat that as refresh-token reuse and invalidate every session.
 		if code, ok := apperror.CodeOf(err); ok && code == apperror.CodeConflict {
@@ -401,9 +420,21 @@ func (s *ServiceImpl) Refresh(ctx context.Context, in RefreshInput) (RefreshOutp
 		return RefreshOutput{}, err
 	}
 
+	if graced && s.devices != nil && old.DeviceID != "" {
+		if exists, err := s.devices.Exists(ctx, old.UserID, old.DeviceID); err != nil || !exists {
+			return RefreshOutput{}, apperror.ErrUnauthorized("invalid refresh token")
+		}
+	}
+
 	sess, err := s.issueRefreshAndAccess(ctx, u, old.DeviceID)
 	if err != nil {
 		return RefreshOutput{}, err
+	}
+	if linker, ok := s.refresh.(repository.RefreshGraceRepository); ok && !graced {
+		// Best effort: without the link the old token simply gets no retry.
+		if err := linker.LinkSuccessor(ctx, h, infraauth.HashRefreshToken(sess.RefreshToken)); err != nil {
+			slog.Warn("could not link rotated refresh token", "error", err)
+		}
 	}
 
 	return RefreshOutput{
@@ -412,6 +443,13 @@ func (s *ServiceImpl) Refresh(ctx context.Context, in RefreshInput) (RefreshOutp
 		Role:         u.Role,
 	}, nil
 }
+func (s *ServiceImpl) mayRetry(old *entity.RefreshToken, deviceID string) bool {
+	_, supported := s.refresh.(repository.RefreshGraceRepository)
+	return supported && s.refreshGrace > 0 && deviceID != "" && deviceID == old.DeviceID &&
+		old.ReplacedByHash != "" && old.GraceUsedAt == nil &&
+		time.Since(*old.RevokedAt) <= s.refreshGrace && time.Now().Before(old.ExpiresAt)
+}
+
 func (s *ServiceImpl) Logout(ctx context.Context, raw string) error {
 	if strings.TrimSpace(raw) == "" {
 		return apperror.ErrUnauthorized("invalid refresh token")
@@ -426,8 +464,13 @@ func (s *ServiceImpl) Logout(ctx context.Context, raw string) error {
 			return err
 		}
 	}
-	if _, err := s.users.IncrementSessionVersion(ctx, token.UserID); err != nil {
-		return err
+	// Only this device's session ends. Removing its row makes the auth middleware refuse its
+	// access token immediately, without touching the other devices. A session that is not bound
+	// to a device row cannot be singled out, so then every access token is invalidated.
+	if s.devices == nil || token.DeviceID == "" {
+		if _, err := s.users.IncrementSessionVersion(ctx, token.UserID); err != nil {
+			return err
+		}
 	}
 	// Signing out gives up this device's place on the account. Its row is removed so the remaining
 	// devices can take over: the earliest-registered device left becomes the primary device.
@@ -1030,6 +1073,10 @@ func verifyRecoveryProof(stored, proof string) bool {
 	got := infraauth.RecoveryKeyHashFromProof(raw)
 	return hmac.Equal(got, want)
 }
+
+// NormalizePhone is the canonical form of a phone number, so that every spelling of one number
+// is counted as the same subject by the rate limiter.
+func NormalizePhone(v string) (string, error) { return normalizePhone(v) }
 
 // IdentifierHashForCLI hashes a normalized identifier with the phone hash key, exactly as
 // registration and login do. Maintenance tools must use it instead of re-implementing the hash.

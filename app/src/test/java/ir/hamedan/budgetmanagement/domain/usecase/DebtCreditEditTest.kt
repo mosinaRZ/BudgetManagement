@@ -1,10 +1,9 @@
 package ir.hamedan.budgetmanagement.domain.usecase
 
-import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
-import ir.hamedan.budgetmanagement.testing.FakeCategoryRepository
 import ir.hamedan.budgetmanagement.testing.FakeDebtCreditRepository
-import ir.hamedan.budgetmanagement.testing.FakeTransactionRepository
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
+import ir.hamedan.budgetmanagement.testing.FakeLedgerStore
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -14,14 +13,12 @@ import org.junit.Test
 
 class DebtCreditEditTest {
     private val debts = FakeDebtCreditRepository()
-    private val categories = FakeCategoryRepository(
-        CategoryEntity(id = "debt", title = "DEBT_CREDIT_PAYABLE", isExpense = true)
-    )
+    private val store = FakeLedgerStore()
 
     private fun millis(date: LocalDate) = date.atTime(9, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     private fun useCase(today: LocalDate) = DebtCreditUseCase(
-        debts, FakeTransactionRepository(), categories,
+        debts, MoneyLedger(store),
         Clock.fixed(today.atTime(9, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)
     )
 
@@ -34,6 +31,7 @@ class DebtCreditEditTest {
 
     private fun edit(name: String = "Ali", total: Double = 12.0) = runBlocking {
         debts.items["d"] = original
+        store.debts = mapOf("d" to original)
         useCase(today = LocalDate.of(2026, 8, 1)).saveOrUpdate(
             "d", "DEBT", name, total, true, 1.0, 15, 0L, null, false
         )

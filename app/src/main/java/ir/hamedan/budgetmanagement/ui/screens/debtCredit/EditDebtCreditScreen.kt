@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.debtCredit
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -129,6 +131,7 @@ private fun EditorContent(
     viewModel: DebtCreditViewModel,
     onClose: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -195,7 +198,7 @@ private fun EditorContent(
     val newTotalStored = MoneyContract.inputToStorage(parsedTotal, currencyUnit)
     val parsedMonthly = form.monthlyAmount.toDoubleOrNull() ?: 0.0
     val newMonthlyStored = if (form.isMonthly) MoneyContract.inputToStorage(parsedMonthly, currencyUnit) else 0L
-    val planError = form.planError(isPersian)
+    val planError = form.planError(resources, isPersian)
 
     val hasChanges = form.isDebt != (item.type == "DEBT") ||
             form.name.trim() != item.personName.trim() ||
@@ -211,11 +214,7 @@ private fun EditorContent(
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             scope.launch {
                 snackbarHostState.showSnackbar(
-                    tr(
-                        isPersian,
-                        "به‌خاطر پرداخت/دریافت‌های ثبت‌شده، نوع قابل تغییر نیست",
-                        "The type can't be changed because payments are already recorded"
-                    )
+                    resources.getString(R.string.edit_debt_credit_the_type_can_t_be)
                 )
             }
             return
@@ -239,17 +238,13 @@ private fun EditorContent(
             when {
                 !amountOk -> {
                     editingAmount = true
-                    toast(tr(isPersian, "مبلغ رو وارد کن", "Enter an amount"))
+                    toast(resources.getString(R.string.budget_limit_editor_enter_an_amount))
                 }
                 !aboveOrEqualPaid -> {
                     editingAmount = true
                     val paid = formatSuccessAmountFromToman(item.paidAmount, currencyUnit, isPersian)
                     toast(
-                        tr(
-                            isPersian,
-                            "مبلغ کل نمی‌تواند کمتر از مبلغ ${if (item.type == "DEBT") "پرداخت‌شده" else "دریافت‌شده"} ($paid) باشد",
-                            "The total can't be less than the amount already ${if (item.type == "DEBT") "paid" else "received"} ($paid)"
-                        )
+                        resources.getString(R.string.edit_debt_credit_the_total_can_t_be, if (item.type == "DEBT") "paid" else "received", paid, if (item.type == "DEBT") "پرداخت‌شده" else "دریافت‌شده")
                     )
                 }
                 !nameOk -> {
@@ -313,8 +308,8 @@ private fun EditorContent(
                 .imePadding()
         ) {
             EditTopBar(
-                title = tr(isPersian, "ویرایش بدهی / طلب", "Edit debt / credit"),
-                closeLabel = tr(isPersian, "بستن", "Close"),
+                title = resources.getString(R.string.edit_debt_credit_edit_debt_credit),
+                closeLabel = resources.getString(R.string.add_transaction_close),
                 onClose = { if (editingAmount) editingAmount = false else onClose() }
             )
 
@@ -339,7 +334,7 @@ private fun EditorContent(
                 if (!editingAmount) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = tr(isPersian, "برای تغییر مبلغ لمس کن", "Tap to change the amount"),
+                        text = resources.getString(R.string.edit_debt_credit_tap_to_change_the_amount),
                         style = MaterialTheme.typography.labelMedium,
                         color = accent
                     )
@@ -372,7 +367,7 @@ private fun EditorContent(
                         )
                         Spacer(Modifier.height(12.dp))
                         PrimaryActionButton(
-                            text = tr(isPersian, "تأیید مبلغ", "Confirm amount"),
+                            text = resources.getString(R.string.budget_limit_editor_confirm_amount),
                             enabled = form.amount.toLongOrNull()?.let { it > 0L } == true &&
                                     form.amount.length <= MAX_AMOUNT_DIGITS,
                             accent = accent,
@@ -401,7 +396,7 @@ private fun EditorContent(
                         planErrorText = if (showPlanError) planError else null
                     ) {
                         SwipeToConfirmButton(
-                            text = tr(isPersian, "برای ذخیره بکشید", "Swipe to save"),
+                            text = resources.getString(R.string.budget_limit_editor_swipe_to_save),
                             isPersian = isPersian,
                             resetTrigger = resetKey,
                             onConfirm = ::save,
@@ -410,7 +405,7 @@ private fun EditorContent(
                             accentColor = accent,
                             onBlockedAttempt = {
                                 if (!isSaving) {
-                                    toast(tr(isPersian, "هنوز تغییری ایجاد نکردی", "Nothing has changed yet"))
+                                    toast(resources.getString(R.string.budget_limit_editor_nothing_has_changed_yet))
                                 }
                             }
                         )
@@ -485,6 +480,7 @@ private fun DetailsPanel(
     planErrorText: String?,
     action: @Composable () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
 
     Column(
@@ -513,9 +509,9 @@ private fun DetailsPanel(
                 ) {
                     Text(
                         text = if (item.type == "DEBT") {
-                            tr(isPersian, "🔒 تاکنون $paid پرداخت شده", "🔒 $paid has been paid so far")
+                            resources.getString(R.string.edit_debt_credit_has_been_paid_so_far, paid)
                         } else {
-                            tr(isPersian, "🔒 تاکنون $paid دریافت شده", "🔒 $paid has been received so far")
+                            resources.getString(R.string.edit_debt_credit_has_been_received_so_far, paid)
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
@@ -523,11 +519,7 @@ private fun DetailsPanel(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = tr(
-                            isPersian,
-                            "نوع قابل تغییر نیست و مبلغ کل نمی‌تواند از این مقدار کمتر شود.",
-                            "The type can't be changed and the total can't go below this amount."
-                        ),
+                        text = resources.getString(R.string.edit_debt_credit_the_type_can_t_be_2),
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant
                     )
@@ -547,7 +539,7 @@ private fun DetailsPanel(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = tr(isPersian, "نحوه‌ی تسویه", "Settlement"),
+                text = resources.getString(R.string.edit_debt_credit_settlement),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurfaceVariant
             )
@@ -566,7 +558,7 @@ private fun DetailsPanel(
 
             if (!noteOpen) {
                 Text(
-                    text = tr(isPersian, "＋ افزودن یادداشت", "＋ Add a note"),
+                    text = resources.getString(R.string.add_transaction_add_a_note),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = accent,

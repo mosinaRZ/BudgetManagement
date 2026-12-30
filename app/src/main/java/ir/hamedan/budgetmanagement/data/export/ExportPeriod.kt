@@ -1,14 +1,16 @@
 package ir.hamedan.budgetmanagement.data.export
 
+import androidx.annotation.StringRes
+import ir.hamedan.budgetmanagement.R
 import java.util.Calendar
 
-enum class ExportPeriod(val titleFa: String, val titleEn: String) {
-    CURRENT_MONTH("ماه جاری", "Current Month"),
-    ONE_MONTH("یک ماه اخیر", "Last 1 Month"),
-    TWO_MONTHS("دو ماه اخیر", "Last 2 Months"),
-    THREE_MONTHS("سه ماه اخیر", "Last 3 Months"),
-    SIX_MONTHS("شش ماه اخیر", "Last 6 Months"),
-    ONE_YEAR("یک سال اخیر", "Last 1 Year")
+enum class ExportPeriod(@StringRes val titleRes: Int) {
+    CURRENT_MONTH(R.string.export_period_current_month),
+    ONE_MONTH(R.string.export_period_last_1_month),
+    TWO_MONTHS(R.string.export_period_last_2_months),
+    THREE_MONTHS(R.string.export_period_last_3_months),
+    SIX_MONTHS(R.string.export_period_last_6_months),
+    ONE_YEAR(R.string.export_period_last_1_year)
 }
 
 data class DateRange(val startMillis: Long, val endMillis: Long)

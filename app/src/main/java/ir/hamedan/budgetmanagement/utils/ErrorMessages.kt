@@ -96,18 +96,16 @@ inline fun <T> runCatchingCancellable(block: () -> T): Result<T> = try {
  * here instead of crashing the app: it is logged and reported to the screen as a localized message.
  * Cancellation never reaches a [CoroutineExceptionHandler].
  *
- * Usage: `private val errorHandler = viewModelErrorHandler(context, "MyVM") { _errorMessage.tryEmit(it) }`
+ * Usage: `private val errorHandler = viewModelErrorHandler({ environment.isPersian }, "MyVM") { _errorMessage.tryEmit(it) }`
  * and `viewModelScope.launch(errorHandler) { ... }` / `launch(ioDispatcher + errorHandler) { ... }`.
  */
 fun viewModelErrorHandler(
-    context: android.content.Context,
+    language: () -> Boolean,
     tag: String,
     onMessage: (String) -> Unit
 ): kotlinx.coroutines.CoroutineExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
     // android.util.Log throws on the plain JVM (unit tests); logging must never be the new crash.
     runCatching { android.util.Log.e(tag, "Unhandled error in ViewModel coroutine", throwable) }
-    val isPersian = runCatching {
-        ir.hamedan.budgetmanagement.platform.locale.LocaleHelper.getLanguage(context) == "fa"
-    }.getOrDefault(true)
+    val isPersian = runCatching { language() }.getOrDefault(true)
     runCatching { onMessage(ErrorMessages.of(throwable, isPersian)) }
 }

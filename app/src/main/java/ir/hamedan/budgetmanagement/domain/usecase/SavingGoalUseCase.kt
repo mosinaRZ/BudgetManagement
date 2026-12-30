@@ -19,18 +19,4 @@ class SavingGoalUseCase(private val repository: SavingGoalRepository) {
         require(goal.targetAmount > 0L) { "Saving goal target must be greater than zero." }
         repository.updateGoal(goal)
     }
-
-    suspend fun deposit(goalId: String, amount: Long) {
-        require(amount > 0L) { "Deposit amount must be greater than zero." }
-        repository.depositToGoal(goalId, amount)
-    }
-
-    suspend fun withdraw(goalId: String, amount: Long) {
-        require(amount > 0L) { "Withdrawal amount must be greater than zero." }
-        repository.withdrawFromGoal(goalId, amount)
-    }
-
-    suspend fun delete(goal: SavingGoalEntity) = repository.deleteGoal(goal)
-    suspend fun restore(goal: SavingGoalEntity) = repository.insertGoal(goal)
-    suspend fun updateAutoDeposit(goalId: String, timestamp: Long) = repository.updateLastAutoDepositTimestamp(goalId, timestamp)
 }

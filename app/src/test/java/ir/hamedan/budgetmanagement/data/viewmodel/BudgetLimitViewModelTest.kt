@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
@@ -49,7 +50,7 @@ class BudgetLimitViewModelTest {
             catRepo,
             txRepo,
             notificationRepo,
-            mockk<Context>(relaxed = true)
+            AndroidAppEnvironment(mockk<Context>(relaxed = true))
         )
         val result = vm.budgetLimitsWithSpent.first { it.isNotEmpty() }
         assertThat(result).hasSize(1)

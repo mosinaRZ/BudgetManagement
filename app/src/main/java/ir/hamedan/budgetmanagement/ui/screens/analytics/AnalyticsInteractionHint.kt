@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.analytics
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,6 +52,7 @@ fun AnalyticsInteractionHint(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     if (!visible) return
 
     var expanded by remember(visible) { mutableStateOf(false) }
@@ -158,11 +161,7 @@ fun AnalyticsInteractionHint(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Text(
-                        text = if (isPersian) {
-                            "برای دیدن جزئیات، روی ستون یک بازه بزنید؛ برای بازگشت دوباره همان ستون را لمس کنید"
-                        } else {
-                            "Tap a bar to explore a period; tap it again to return"
-                        },
+                        text = resources.getString(R.string.analytics_interaction_hint_tap_a_bar_to_explore),
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,

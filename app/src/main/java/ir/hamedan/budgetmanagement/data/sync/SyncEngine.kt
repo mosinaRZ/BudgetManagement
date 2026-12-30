@@ -3,17 +3,24 @@ package ir.hamedan.budgetmanagement.data.sync
 import android.util.Base64
 import androidx.room.withTransaction
 import ir.hamedan.budgetmanagement.data.local.AppDatabase
+import ir.hamedan.budgetmanagement.data.local.models.SyncIssueEntity
+import ir.hamedan.budgetmanagement.utils.CategoryRules
+import kotlinx.coroutines.CancellationException
 import ir.hamedan.budgetmanagement.data.local.dao.*
 import ir.hamedan.budgetmanagement.data.local.models.*
 import ir.hamedan.budgetmanagement.data.network.ApiException
 import ir.hamedan.budgetmanagement.data.network.SyncApi
+import ir.hamedan.budgetmanagement.data.network.SessionEnd
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import ir.hamedan.budgetmanagement.data.security.AuthSessionStore
 import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
 import ir.hamedan.budgetmanagement.utils.IconRepair
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 import ir.hamedan.budgetmanagement.data.time.ApiTime
-import java.util.UUID
 
 /**
  * Offline-first synchronization coordinator.
@@ -32,73 +39,173 @@ class SyncEngine(
     private val sessionStore: AuthSessionStore,
     private val syncKeyManager: SyncKeyManager,
     /** Shared with every flow that changes the session or wipes data. */
-    private val gate: SyncGate = SyncGate()
+    private val gate: SyncGate = SyncGate(),
+    /** Heals local data (duplicate fallback categories) before anything is pushed. */
+    private val repair: suspend () -> Unit = {}
 ) {
+    private val _restoreProgress = MutableStateFlow<RestoreProgress?>(null)
+    val restoreProgress: StateFlow<RestoreProgress?> = _restoreProgress.asStateFlow()
+
+    /** True while the current run started with an empty local copy. */
+    private var fromStart = false
+
     suspend fun sync(): SyncResult = gate.singleFlight {
-        sessionStore.accessToken() ?: return@singleFlight SyncResult.NotAuthenticated
-        ensureAggregateBaselines()
-        when (val outcome = SyncDriver(batchSize = MAX_CHANGES_PER_REQUEST).run(rounds)) {
-            is SyncDriver.Outcome.Finished -> SyncResult.Success(outcome.applied, outcome.conflicts, outcome.cursor)
-            is SyncDriver.Outcome.Incomplete -> SyncResult.Incomplete(outcome.pending)
-            SyncDriver.Outcome.ReauthenticationRequired -> SyncResult.ReauthenticationRequired
+        sessionStore.accessToken() ?: run {
+            _restoreProgress.value = null
+            return@singleFlight SyncResult.NotAuthenticated
         }
+        try {
+            fromStart = rounds.cursor() == 0L
+            // A fresh start never continues the numbers of an earlier account or attempt.
+            if (fromStart) _restoreProgress.value = null
+            repair()
+            ensureAggregateBaselines()
+            retryIncoming()
+            when (val outcome = SyncDriver(batchSize = MAX_CHANGES_PER_REQUEST).run(rounds)) {
+                is SyncDriver.Outcome.Finished -> {
+                    recordAttempt(null)
+                    SyncResult.Success(outcome.applied, outcome.conflicts, outcome.cursor)
+                }
+                is SyncDriver.Outcome.Incomplete -> {
+                    recordAttempt("INCOMPLETE")
+                    pauseProgress()
+                    SyncResult.Incomplete(outcome.pending, outcome.retryAfterMs)
+                }
+                SyncDriver.Outcome.ReauthenticationRequired -> {
+                    _restoreProgress.value = null
+                    recordAttempt("SIGN_IN_REQUIRED")
+                    SyncResult.ReauthenticationRequired
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            pauseProgress()
+            recordAttempt(
+                when (e) {
+                    is ApiException -> "SERVER"
+                    is java.io.IOException -> "NETWORK"
+                    else -> "LOCAL"
+                }
+            )
+            throw e
+        }
+    }
+
+    private fun pauseProgress() = _restoreProgress.update { it?.copy(waiting = true) }
+
+    private suspend fun recordAttempt(error: String?) {
+        // A first attempt can fail before any response has created the row.
+        sessionStore.deviceId()?.let { database.syncStateDao().insertIfAbsent(SyncStateEntity(id = 1, deviceId = it)) }
+        database.syncStateDao().recordAttempt(ApiTime.nowMillis(), error)
     }
 
     private val rounds = object : SyncDriver.Rounds<SyncMetadataEntity> {
         override suspend fun cursor(): Long = database.syncStateDao().get()?.lastServerRevision ?: 0L
 
-        override suspend fun pending(): List<SyncMetadataEntity> =
-            (database.syncMetadataDao().getPendingMetadata() + database.syncMetadataDao().getPendingTombstones())
+        /** Quarantined versions are left out; a later edit (new version) is tried again. */
+        override suspend fun pending(): List<SyncMetadataEntity> {
+            val quarantined = database.syncIssueDao().byKind(SyncIssueEntity.QUARANTINE_OUT)
+                .map { Triple(it.entityType, it.entityId, it.version) }.toSet()
+            return (database.syncMetadataDao().getPendingMetadata() + database.syncMetadataDao().getPendingTombstones())
                 .distinctBy { it.entityType to it.entityId }
+                .filterNot { Triple(it.entityType, it.entityId, it.version) in quarantined }
+        }
 
         override suspend fun exchange(batch: List<SyncMetadataEntity>, cursor: Long): SyncDriver.Exchange =
             exchangeRound(batch, cursor)
     }
 
-    private suspend fun exchangeRound(batch: List<SyncMetadataEntity>, cursor: Long): SyncDriver.Exchange {
-        val changes = batch.map { metadata ->
-            val encrypted = if (metadata.isDeleted) {
-                SyncKeyManager.EncryptedPayload(ByteArray(0), ByteArray(0))
-            } else {
-                val plaintext = entityJson(metadata.entityType, metadata.entityId)
-                    ?: error("Sync metadata points to a missing ${metadata.entityType}:${metadata.entityId}")
-                syncKeyManager.encrypt(plaintext.toString().toByteArray(StandardCharsets.UTF_8))
+    /** The change to upload, or null after quarantining a record that cannot be encoded. */
+    private suspend fun encode(metadata: SyncMetadataEntity, withBase: Boolean): SyncApi.SyncChange? {
+        val encrypted = if (metadata.isDeleted) {
+            SyncKeyManager.EncryptedPayload(ByteArray(0), ByteArray(0))
+        } else {
+            val plaintext = try {
+                entityJson(metadata.entityType, metadata.entityId)?.toString()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                quarantineOutgoing(metadata, "UNREADABLE")
+                return null
             }
-            SyncApi.SyncChange(
-                entityType = metadata.entityType,
-                entityId = metadata.entityId,
-                ciphertext = encrypted.ciphertext,
-                nonce = encrypted.nonce,
-                version = metadata.version,
-                isDeleted = metadata.isDeleted,
-                updatedAt = metadata.updatedAt,
-                encryptionKeyVersion = metadata.encryptionKeyVersion
-            )
+            if (plaintext == null) {
+                quarantineOutgoing(metadata, "ORPHAN")
+                return null
+            }
+            val bytes = plaintext.toByteArray(StandardCharsets.UTF_8)
+            if (bytes.size > MAX_PLAINTEXT_BYTES) {
+                quarantineOutgoing(metadata, "TOO_LARGE")
+                return null
+            }
+            syncKeyManager.encrypt(bytes)
         }
+        return SyncApi.SyncChange(
+            entityType = metadata.entityType,
+            entityId = metadata.entityId,
+            ciphertext = encrypted.ciphertext,
+            nonce = encrypted.nonce,
+            version = metadata.version,
+            isDeleted = metadata.isDeleted,
+            updatedAt = metadata.updatedAt,
+            encryptionKeyVersion = metadata.encryptionKeyVersion,
+            baseRevision = if (withBase) metadata.serverRevision else null
+        )
+    }
+
+    private suspend fun quarantineOutgoing(metadata: SyncMetadataEntity, reason: String) {
+        database.syncIssueDao().upsert(
+            SyncIssueEntity(
+                id = SyncIssueEntity.idOf(SyncIssueEntity.QUARANTINE_OUT, metadata.entityType, metadata.entityId),
+                kind = SyncIssueEntity.QUARANTINE_OUT, entityType = metadata.entityType,
+                entityId = metadata.entityId, reason = reason, payload = null, version = metadata.version,
+                ciphertext = null, nonce = null, isDeleted = metadata.isDeleted,
+                serverRevision = metadata.serverRevision,
+                encryptionKeyVersion = metadata.encryptionKeyVersion, createdAt = ApiTime.nowMillis()
+            )
+        )
+    }
+
+    private suspend fun exchangeRound(
+        batch: List<SyncMetadataEntity>,
+        cursor: Long,
+        withBase: Boolean = true
+    ): SyncDriver.Exchange {
+        val changes = batch.mapNotNull { encode(it, withBase) }
 
         val deviceId = sessionStore.deviceId() ?: database.syncStateDao().get()?.deviceId
         ?: error("Device identity is not initialized.")
         val response = try {
-            syncApi.sync(UUID.randomUUID().toString(), deviceId, cursor, changes)
+            send(deviceId, cursor, changes)
         } catch (e: ApiException) {
-            if (e.code == "UNAUTHORIZED" || e.statusCode == 401 || e.statusCode == 403) {
+            if (SessionEnd.endsSession(e)) {
                 sessionStore.clearSession(unexpected = true)
                 return SyncDriver.Exchange.ReauthenticationRequired
             }
-            if (e.statusCode == 429) return SyncDriver.Exchange.Throttled
+            if (e.statusCode == 429) {
+                pauseProgress()
+                return SyncDriver.Exchange.Throttled(e.retryAfterSeconds?.let { it * 1_000L })
+            }
+            // Servers that predate per-record errors reject the whole request.
+            if (e.statusCode == 400 && changes.isNotEmpty()) return isolateRejected(batch, cursor, withBase, e)
             throw e
         }
 
         database.withTransaction {
             val sentVersions = batch.associate { (it.entityType to it.entityId) to it.version }
-            response.changes.forEach { applyServerChange(it, forceServerState = false) }
+            response.changes.forEach { applyOrQuarantine(it, forceServerState = false) }
 
-            // Server wins a conflict, unless the record was edited again while the request was
-            // in flight: that newer edit has not been judged by the server yet.
+            // Server wins a conflict (the local version is kept as an issue), unless the record
+            // was edited again while the request was in flight: that edit is not judged yet.
             response.conflicts.forEach { conflict ->
                 val key = conflict.entityType to conflict.entityId
                 val current = database.syncMetadataDao().get(conflict.entityType, conflict.entityId)
-                applyServerChange(conflict, forceServerState = current?.version == sentVersions[key])
+                applyOrQuarantine(conflict, forceServerState = current?.version == sentVersions[key])
+            }
+
+            response.rejected.forEach { rejected ->
+                batch.firstOrNull { it.entityType == rejected.entityType && it.entityId == rejected.entityId }
+                    ?.let { quarantineOutgoing(it, rejected.code) }
             }
 
             // Operation records can arrive before their parent entity because pull order
@@ -107,14 +214,16 @@ class SyncEngine(
             rebuildDerivedAggregates()
 
             SyncAcks.resolve(
-                sent = batch.map { SyncAcks.Sent(it.entityType, it.entityId, it.version) },
+                sent = changes.map { SyncAcks.Sent(it.entityType, it.entityId, it.version) },
                 accepted = response.accepted,
                 pulled = response.changes.map {
                     SyncAcks.Ack(it.entityType, it.entityId, it.version, it.serverRevision)
                 }
             ).forEach { ack ->
-                // The query matches on version, so an edit made meanwhile stays pending.
                 database.syncMetadataDao().markSynced(ack.entityType, ack.entityId, ack.version, ack.serverRevision)
+                database.syncIssueDao().delete(
+                    SyncIssueEntity.idOf(SyncIssueEntity.QUARANTINE_OUT, ack.entityType, ack.entityId)
+                )
             }
 
             val state = database.syncStateDao().get()
@@ -123,14 +232,135 @@ class SyncEngine(
             database.syncStateDao().advanceCursor(
                 serverRevision = response.nextCursor,
                 syncTime = ApiTime.nowMillis(),
-                syncRequired = response.hasMore || database.syncMetadataDao().countPending() > 0
+                // Quarantined records do not count: retrying cannot help them.
+                syncRequired = response.hasMore || rounds.pending().isNotEmpty()
             )
         }
-        database.syncMetadataDao().deleteSyncedTombstones(response.nextCursor)
+        // Kept for a while: undoing a deletion must continue the record's version history.
+        database.syncMetadataDao()
+            .deleteSyncedTombstones(response.nextCursor, ApiTime.nowMillis() - TOMBSTONE_RETENTION_MS)
+
+        _restoreProgress.update {
+            RestoreProgress.next(it, fromStart, response.changes.size, response.hasMore, response.remaining)
+        }
 
         return SyncDriver.Exchange.Done(
             maxOf(cursor, response.nextCursor), response.hasMore, response.changes.size, response.conflicts.size
         )
+    }
+
+    private fun send(deviceId: String, cursor: Long, changes: List<SyncApi.SyncChange>): SyncApi.SyncResponse = try {
+        syncApi.sync(SyncRequestIds.forBatch(deviceId, changes), deviceId, cursor, changes)
+    } catch (e: ApiException) {
+        // The id was already used for something else (a record changed in a way the id does not
+        // cover): records are idempotent on the server, so send once more under a fresh id.
+        if (e.statusCode != 409 || changes.isEmpty()) throw e
+        syncApi.sync(java.util.UUID.randomUUID().toString(), deviceId, cursor, changes)
+    }
+
+    /**
+     * Finds what a 400 is about: first the optional baseRevision field (unknown to old servers),
+     * then, by halving, the single record. A record is blamed only if the same request without
+     * it is accepted.
+     */
+    private suspend fun isolateRejected(
+        batch: List<SyncMetadataEntity>,
+        cursor: Long,
+        withBase: Boolean,
+        cause: ApiException
+    ): SyncDriver.Exchange {
+        if (withBase) return exchangeRound(batch, cursor, withBase = false)
+        if (batch.size > 1) return exchangeRound(batch.take(batch.size / 2), cursor, withBase = false)
+        val probe = exchangeRound(emptyList(), cursor, withBase = false)
+        if (probe is SyncDriver.Exchange.Done) quarantineOutgoing(batch.single(), cause.code ?: "REJECTED")
+        return probe
+    }
+
+    private suspend fun applyOrQuarantine(change: SyncApi.SyncChange, forceServerState: Boolean) {
+        val id = SyncIssueEntity.idOf(SyncIssueEntity.QUARANTINE_IN, change.entityType, change.entityId)
+        try {
+            applyServerChange(change, forceServerState)
+            database.syncIssueDao().get(id)
+                ?.takeIf { it.serverRevision <= change.serverRevision }
+                ?.let { database.syncIssueDao().delete(id) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The record is kept as received so nothing is lost, and the cursor can move on.
+            database.syncIssueDao().upsert(
+                SyncIssueEntity(
+                    id = id, kind = SyncIssueEntity.QUARANTINE_IN, entityType = change.entityType,
+                    entityId = change.entityId, reason = e.javaClass.simpleName, payload = null,
+                    version = change.version, ciphertext = change.ciphertext, nonce = change.nonce,
+                    isDeleted = change.isDeleted, serverRevision = change.serverRevision,
+                    encryptionKeyVersion = change.encryptionKeyVersion, createdAt = ApiTime.nowMillis()
+                )
+            )
+        }
+    }
+
+    /** A newer app version may understand a record an older one could not. */
+    private suspend fun retryIncoming() {
+        val waiting = database.syncIssueDao().byKind(SyncIssueEntity.QUARANTINE_IN)
+        if (waiting.isEmpty()) return
+        database.withTransaction {
+            waiting.sortedBy { it.serverRevision }.forEach { issue ->
+                val known = database.syncMetadataDao().get(issue.entityType, issue.entityId)
+                if (known != null && known.serverRevision > issue.serverRevision) {
+                    database.syncIssueDao().delete(issue.id)
+                } else {
+                    applyOrQuarantine(
+                        SyncApi.SyncChange(
+                            issue.entityType, issue.entityId, issue.ciphertext ?: ByteArray(0),
+                            issue.nonce ?: ByteArray(0), issue.version, issue.isDeleted, issue.createdAt,
+                            issue.serverRevision, issue.encryptionKeyVersion
+                        ),
+                        forceServerState = false
+                    )
+                }
+            }
+            rebuildDerivedAggregates()
+        }
+    }
+
+    // ------------------------------------------------------------------ user decisions
+
+    /** Makes this device's losing version of a conflict the current one again. */
+    suspend fun keepLocalVersion(issueId: String) = gate.exclusive {
+        database.withTransaction {
+            val issue = database.syncIssueDao().get(issueId)
+            if (issue != null && issue.kind == SyncIssueEntity.CONFLICT) {
+                val now = ApiTime.nowMillis()
+                val payload = issue.payload
+                if (payload == null) deleteLocalEntity(issue.entityType, issue.entityId)
+                else upsertLocalEntity(issue.entityType, JSONObject(payload))
+                recordMutationInTransaction(issue.entityType, issue.entityId, now, payload == null)
+                rebuildDerivedAggregates()
+                database.syncIssueDao().delete(issueId)
+            }
+        }
+    }
+
+    /**
+     * Forgets an issue. For a conflict the synchronized version stays. A record that cannot be
+     * uploaded and has no local data any more is also dropped from the queue.
+     */
+    suspend fun dismissIssue(issueId: String) = gate.exclusive {
+        database.withTransaction {
+            val issue = database.syncIssueDao().get(issueId) ?: return@withTransaction
+            if (issue.kind == SyncIssueEntity.QUARANTINE_OUT && issue.reason == "ORPHAN") {
+                database.syncMetadataDao().deleteMetadata(issue.entityType, issue.entityId)
+            }
+            database.syncIssueDao().delete(issueId)
+        }
+    }
+
+    /** Puts every quarantined upload back into the queue. */
+    suspend fun retryQuarantined() = gate.exclusive {
+        database.withTransaction {
+            database.syncIssueDao().byKind(SyncIssueEntity.QUARANTINE_OUT)
+                .forEach { database.syncIssueDao().delete(it.id) }
+        }
     }
 
     /** Create a one-time baseline operation for legacy aggregate values. */
@@ -228,11 +458,13 @@ class SyncEngine(
         SyncEntityType.SAVING_GOAL_OPERATION -> database.savingGoalOperationDao().getById(id)?.let {
             JSONObject().put("id", it.id).put("goalId", it.goalId).put("deltaAmount", it.deltaAmount)
                 .put("operationType", it.operationType).put("createdAt", it.createdAt).put("updatedAt", it.updatedAt)
+                .putOpt("transactionId", it.transactionId)
         }
         SyncEntityType.DEBT_PAYMENT -> database.debtPaymentDao().getById(id)?.let {
             JSONObject().put("id", it.id).put("debtCreditId", it.debtCreditId).put("deltaAmount", it.deltaAmount)
                 .put("isSettled", it.isSettled).put("operationType", it.operationType)
                 .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt)
+                .putOpt("transactionId", it.transactionId)
         }
         else -> error("Unsupported sync entity type: $entityType")
     }
@@ -243,6 +475,9 @@ class SyncEngine(
         require(change.encryptionKeyVersion == syncKeyManager.currentKeyVersion()) {
             "Unsupported sync encryption key version: ${change.encryptionKeyVersion}"
         }
+        val incoming = if (change.isDeleted) null
+        else JSONObject(String(syncKeyManager.decrypt(change.ciphertext, change.nonce), StandardCharsets.UTF_8))
+        if (metadata != null && metadata.version > metadata.lastSyncedVersion) keepLoser(metadata, incoming)
 
         if (change.isDeleted) {
             deleteLocalEntity(change.entityType, change.entityId)
@@ -263,13 +498,11 @@ class SyncEngine(
         }
 
         // Operation records are immutable. A replay must never apply the delta twice.
+        val json = incoming!!
         when (change.entityType) {
-            SyncEntityType.SAVING_GOAL_OPERATION -> applyGoalOperation(change)
-            SyncEntityType.DEBT_PAYMENT -> applyDebtPayment(change)
-            else -> {
-                val json = JSONObject(String(syncKeyManager.decrypt(change.ciphertext, change.nonce), StandardCharsets.UTF_8))
-                upsertLocalEntity(change.entityType, json)
-            }
+            SyncEntityType.SAVING_GOAL_OPERATION -> applyGoalOperation(json)
+            SyncEntityType.DEBT_PAYMENT -> applyDebtPayment(json)
+            else -> upsertLocalEntity(change.entityType, json)
         }
 
         database.syncMetadataDao().upsert(
@@ -287,12 +520,45 @@ class SyncEngine(
         )
     }
 
-    private suspend fun applyGoalOperation(change: SyncApi.SyncChange) {
-        if (database.savingGoalOperationDao().getById(change.entityId) != null) return
-        val j = JSONObject(String(syncKeyManager.decrypt(change.ciphertext, change.nonce), StandardCharsets.UTF_8))
+    /**
+     * The server version is about to replace an edit it has never seen. Keep that edit, unless
+     * both say the same thing (creation/modification times aside).
+     */
+    private suspend fun keepLoser(metadata: SyncMetadataEntity, incoming: JSONObject?) {
+        if (metadata.entityType == SyncEntityType.SAVING_GOAL_OPERATION ||
+            metadata.entityType == SyncEntityType.DEBT_PAYMENT
+        ) return
+        val local = if (metadata.isDeleted) null else entityJson(metadata.entityType, metadata.entityId)
+        if (local == null && (incoming == null || !metadata.isDeleted)) return
+        if (local != null && incoming != null && sameContent(local, incoming)) return
+        database.syncIssueDao().upsert(
+            SyncIssueEntity(
+                id = SyncIssueEntity.idOf(SyncIssueEntity.CONFLICT, metadata.entityType, metadata.entityId),
+                kind = SyncIssueEntity.CONFLICT, entityType = metadata.entityType, entityId = metadata.entityId,
+                reason = if (incoming == null) "DELETED_ELSEWHERE" else if (local == null) "EDITED_ELSEWHERE" else "BOTH_EDITED",
+                payload = local?.toString(), version = metadata.version, ciphertext = null, nonce = null,
+                isDeleted = metadata.isDeleted, serverRevision = metadata.serverRevision,
+                encryptionKeyVersion = metadata.encryptionKeyVersion, createdAt = ApiTime.nowMillis()
+            )
+        )
+    }
+
+    /** Fields an older app version does not send are not differences. */
+    private fun sameContent(local: JSONObject, incoming: JSONObject): Boolean =
+        local.keys().asSequence()
+            .map { it.toString() }
+            .filter { it != "createdAt" && it != "updatedAt" && incoming.has(it) }
+            .all { local.get(it).toString() == incoming.get(it).toString() }
+
+    private fun JSONObject.optionalId(name: String): String? =
+        if (has(name) && !isNull(name)) getString(name).takeIf { it.isNotBlank() } else null
+
+    private suspend fun applyGoalOperation(j: JSONObject) {
+        if (database.savingGoalOperationDao().getById(j.getString("id")) != null) return
         val op = SavingGoalOperationEntity(
             id = j.getString("id"), goalId = j.getString("goalId"), deltaAmount = j.getLong("deltaAmount"),
-            operationType = j.optString("operationType", "DELTA"), createdAt = j.getLong("createdAt"), updatedAt = j.getLong("updatedAt")
+            operationType = j.optString("operationType", "DELTA"), createdAt = j.getLong("createdAt"), updatedAt = j.getLong("updatedAt"),
+            transactionId = j.optionalId("transactionId")
         )
         database.savingGoalOperationDao().insert(op)
         val goal = database.savingGoalDao().getById(op.goalId) ?: return
@@ -301,13 +567,13 @@ class SyncEngine(
         database.savingGoalDao().setCurrentAmount(op.goalId, next, op.updatedAt)
     }
 
-    private suspend fun applyDebtPayment(change: SyncApi.SyncChange) {
-        if (database.debtPaymentDao().getById(change.entityId) != null) return
-        val j = JSONObject(String(syncKeyManager.decrypt(change.ciphertext, change.nonce), StandardCharsets.UTF_8))
+    private suspend fun applyDebtPayment(j: JSONObject) {
+        if (database.debtPaymentDao().getById(j.getString("id")) != null) return
         val payment = DebtPaymentEntity(
             id = j.getString("id"), debtCreditId = j.getString("debtCreditId"), deltaAmount = j.getLong("deltaAmount"),
             isSettled = j.optBoolean("isSettled", false), operationType = j.optString("operationType", "DELTA"),
-            createdAt = j.getLong("createdAt"), updatedAt = j.getLong("updatedAt")
+            createdAt = j.getLong("createdAt"), updatedAt = j.getLong("updatedAt"),
+            transactionId = j.optionalId("transactionId")
         )
         database.debtPaymentDao().insert(payment)
         val debt = database.debtCreditDao().getById(payment.debtCreditId) ?: return
@@ -326,7 +592,7 @@ class SyncEngine(
         database.debtCreditDao().getAllSnapshot().forEach { debt ->
             val payments = database.debtPaymentDao().getByDebtCreditId(debt.id)
             val paid = payments.sumOf { it.deltaAmount }.coerceIn(0L, debt.totalAmount)
-            val settled = payments.lastOrNull()?.isSettled ?: debt.isSettled
+            val settled = payments.lastOrNull()?.isSettled ?: false
             database.debtCreditDao().setPaidAggregate(debt.id, paid, settled, debt.updatedAt)
         }
     }
@@ -353,15 +619,17 @@ class SyncEngine(
     private suspend fun deleteCategoryWithTransactionReassignment(categoryId: String) {
         val category = database.categoryDao().getById(categoryId) ?: return
 
-        if (category.title == UNCATEGORIZED_TITLE) {
+        val fallbackId = CategoryRules.stableDefaultId(UNCATEGORIZED_TITLE)
+        if (category.id == fallbackId) {
             // The fallback category is system-owned and must never disappear locally.
             return
         }
 
         val now = System.currentTimeMillis()
         val transactions = database.transactionDao().getByCategoryId(categoryId)
-        val uncategorized = database.categoryDao().getCategoryByTitle(UNCATEGORIZED_TITLE)
+        val uncategorized = database.categoryDao().getById(fallbackId)
             ?: ir.hamedan.budgetmanagement.data.local.models.CategoryEntity(
+                id = fallbackId,
                 title = UNCATEGORIZED_TITLE,
                 iconEmoji = "📦",
                 isExpense = category.isExpense,
@@ -438,11 +706,13 @@ class SyncEngine(
         object ReauthenticationRequired : SyncResult
         data class Success(val applied: Int, val conflicts: Int, val cursor: Long) : SyncResult
         /** Stopped early (rate limit or no progress); [pendingCount] changes are still local only. */
-        data class Incomplete(val pendingCount: Int) : SyncResult
+        data class Incomplete(val pendingCount: Int, val retryAfterMs: Long? = null) : SyncResult
     }
 
     companion object {
-        private const val MAX_CHANGES_PER_REQUEST = 100
+        private const val TOMBSTONE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000L
+        private const val MAX_PLAINTEXT_BYTES = 180 * 1024
+        const val MAX_CHANGES_PER_REQUEST = 100
         private const val UNCATEGORIZED_TITLE = "UNCATEGORIZED"
     }
 }

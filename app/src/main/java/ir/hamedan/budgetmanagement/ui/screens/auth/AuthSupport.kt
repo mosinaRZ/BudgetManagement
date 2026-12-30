@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import ir.hamedan.budgetmanagement.utils.localized
 import ir.hamedan.budgetmanagement.data.network.ApiException
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
 
@@ -90,15 +93,15 @@ object PasswordPolicy {
     }
 
     /** Returns a localized reason the password cannot be used, or null when it is acceptable. */
-    fun validate(password: String, isPersian: Boolean): String? = when {
+    fun validate(resources: Resources, password: String, isPersian: Boolean): String? = when {
         password.length < MIN_LENGTH ->
-            if (isPersian) "گذرواژه باید حداقل $MIN_LENGTH کاراکتر باشد." else "Password must be at least $MIN_LENGTH characters."
+            resources.getString(R.string.auth_support_password_must_be_at_least, MIN_LENGTH)
         password.length > MAX_LENGTH ->
-            if (isPersian) "گذرواژه نباید بیشتر از $MAX_LENGTH کاراکتر باشد." else "Password must be at most $MAX_LENGTH characters."
+            resources.getString(R.string.auth_support_password_must_be_at_most, MAX_LENGTH)
         !password.all(::isAllowedChar) ->
-            if (isPersian) "فقط از حروف انگلیسی، اعداد و نمادها (بدون فاصله) استفاده کنید." else "Use English letters, digits and symbols only (no spaces)."
+            resources.getString(R.string.auth_support_use_english_letters_digits_and)
         characterClasses(password) < 2 || password.lowercase() in COMMON ->
-            if (isPersian) "گذرواژه خیلی ساده است؛ حروف، عدد یا نماد را ترکیب کنید." else "Password is too simple; mix letters, digits or symbols."
+            resources.getString(R.string.auth_support_password_is_too_simple_mix)
         else -> null
     }
 }
@@ -147,4 +150,12 @@ fun authErrorMessage(error: Throwable, isPersian: Boolean, context: AuthContext)
     }
     // Never show raw exception text; ErrorMessages maps storage/crypto/IO/parsing failures too.
     return ErrorMessages.of(error, isPersian)
+}
+
+/** The message for a refused code request, saying how long to wait when the server does. */
+fun otpErrorMessage(context: android.content.Context, error: Throwable, isPersian: Boolean): String {
+    val wait = (error as? ApiException)?.takeIf { it.code == "RATE_LIMITED" }?.retryAfterSeconds
+        ?: return authErrorMessage(error, isPersian, AuthContext.OTP_REQUEST)
+    val minutes = ((wait + 59) / 60).toInt()
+    return context.localized().getString(ir.hamedan.budgetmanagement.R.string.rate_limited_wait_minutes, minutes)
 }

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
 import ir.hamedan.budgetmanagement.ui.components.UnsyncedDataDialog
 import ir.hamedan.budgetmanagement.ui.components.UnsyncedPrompt
@@ -104,6 +106,7 @@ fun RegisterScreen(
     // Cancel in the "what about your guest data?" dialog. Defaults to the normal back action.
     onGuestChoiceCancel: () -> Unit = onBack
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val app = context.applicationContext as BudgetApp
     val authRepository = app.container.authRepository
@@ -150,7 +153,7 @@ fun RegisterScreen(
         error = null
     }
     val passwordValid = password.isNotEmpty() &&
-            PasswordPolicy.validate(password, isPersian) == null &&
+            PasswordPolicy.validate(resources, password, isPersian) == null &&
             password == confirmPassword
 
     // Progress counts the four things the user has to get right, in order.
@@ -171,7 +174,7 @@ fun RegisterScreen(
         scope.launch {
             authRepository.requestOtp(destination, "sms", "REGISTER")
                 .onSuccess { phoneChallenge = it.challengeId }
-                .onFailure { error = authErrorMessage(it, isPersian, AuthContext.OTP_REQUEST) }
+                .onFailure { error = otpErrorMessage(context, it, isPersian) }
             loading = false
         }
     }
@@ -232,22 +235,21 @@ fun RegisterScreen(
         val validPhone = normalizedPhone
         val challenge = phoneChallenge
         when {
-            validPhone == null -> error = if (isPersian) "شماره موبایل معتبر نیست" else "Enter a valid phone number"
+            validPhone == null -> error = resources.getString(R.string.login_enter_a_valid_phone_number)
             challenge == null || phoneCode.length != 6 ->
-                error = if (isPersian) "کد پیامکی ۶ رقمی را وارد کنید" else "Enter the 6-digit SMS code"
+                error = resources.getString(R.string.register_enter_the_6_digit_sms)
             else -> {
                 if (!acceptedTerms) {
-                    error = if (isPersian) "برای ساخت حساب باید قوانین و مقررات و حریم خصوصی را بپذیرید"
-                    else "To create an account you must accept the Terms of Service and Privacy Policy"
+                    error = resources.getString(R.string.register_to_create_an_account_you)
                     return
                 }
-                val passwordProblem = PasswordPolicy.validate(password, isPersian)
+                val passwordProblem = PasswordPolicy.validate(resources, password, isPersian)
                 if (passwordProblem != null) {
                     error = passwordProblem
                     return
                 }
                 if (password != confirmPassword) {
-                    error = if (isPersian) "گذرواژه و تکرار آن یکسان نیستند" else "The passwords do not match"
+                    error = resources.getString(R.string.register_the_passwords_do_not_match)
                     return
                 }
                 createAccount(validPhone, challenge, discardUnsynced = false)
@@ -276,9 +278,8 @@ fun RegisterScreen(
         AuthResponsiveContent {
             AuthHeader(
                 icon = Icons.Default.PersonAdd,
-                title = if (isPersian) "ساخت حساب کاربری" else "Create account",
-                subtitle = if (isPersian) "شماره موبایل خود را تأیید کنید و گذرواژه تعیین کنید"
-                else "Verify your phone number and choose a password"
+                title = resources.getString(R.string.register_create_account),
+                subtitle = resources.getString(R.string.register_verify_your_phone_number_and)
             )
 
             RegistrationProgress(completed = completedSteps, total = REGISTRATION_STEPS, isPersian = isPersian)
@@ -286,7 +287,7 @@ fun RegisterScreen(
 
             // ---- Step 1: phone verification
             AuthCard {
-                AuthSectionTitle(if (isPersian) "۱. تأیید شماره موبایل" else "1. Verify your phone")
+                AuthSectionTitle(resources.getString(R.string.register_1_verify_your_phone))
                 OutlinedTextField(
                     value = phone,
                     onValueChange = {
@@ -297,10 +298,10 @@ fun RegisterScreen(
                         error = null
                     },
                     enabled = !loading,
-                    label = { Text(if (isPersian) "شماره موبایل" else "Phone number") },
+                    label = { Text(resources.getString(R.string.login_phone_number)) },
                     placeholder = {
                         Text(
-                            if (isPersian) "مثلا: 09123456789" else "For example: 09123456789",
+                            resources.getString(R.string.register_for_example_09123456789),
                             style = credentialTextStyle(),
                             color = Color.Gray
                         )
@@ -324,9 +325,9 @@ fun RegisterScreen(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = when {
-                            phoneCooldown > 0 -> if (isPersian) "ارسال مجدد تا $phoneCooldown ثانیه دیگر" else "Resend in ${phoneCooldown}s"
-                            phoneChallenge != null -> if (isPersian) "ارسال مجدد کد پیامکی" else "Resend SMS code"
-                            else -> if (isPersian) "ارسال کد پیامکی" else "Send SMS code"
+                            phoneCooldown > 0 -> resources.getString(R.string.password_reset_resend_in_s, phoneCooldown)
+                            phoneChallenge != null -> resources.getString(R.string.register_resend_sms_code)
+                            else -> resources.getString(R.string.register_send_sms_code)
                         },
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
@@ -341,7 +342,7 @@ fun RegisterScreen(
                         OtpCodeField(
                             value = phoneCode,
                             onValueChange = { phoneCode = AuthInputNormalizer.otpCode(it).take(6); error = null },
-                            label = if (isPersian) "کد پیامکی" else "SMS code",
+                            label = resources.getString(R.string.register_sms_code),
                             enabled = !loading,
                             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             modifier = Modifier.fillMaxWidth().smsOtpContentType()
@@ -354,18 +355,18 @@ fun RegisterScreen(
 
             // ---- Step 2: password
             AuthCard {
-                AuthSectionTitle(if (isPersian) "۲. تعیین گذرواژه" else "2. Choose a password")
+                AuthSectionTitle(resources.getString(R.string.register_2_choose_a_password))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it.take(PasswordPolicy.MAX_LENGTH + 1); error = null },
                     enabled = !loading,
-                    label = { Text(if (isPersian) "گذرواژه" else "Password") },
+                    label = { Text(resources.getString(R.string.login_password)) },
                     leadingIcon = { Icon(Icons.Default.Lock, null) },
                     trailingIcon = {
                         IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                             Icon(
                                 imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
+                                contentDescription = resources.getString(R.string.login_toggle_password_visibility)
                             )
                         }
                     },
@@ -382,7 +383,7 @@ fun RegisterScreen(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it.take(PasswordPolicy.MAX_LENGTH + 1); error = null },
                     enabled = !loading,
-                    label = { Text(if (isPersian) "تکرار گذرواژه" else "Confirm password") },
+                    label = { Text(resources.getString(R.string.register_confirm_password)) },
                     leadingIcon = { Icon(Icons.Default.Lock, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -394,8 +395,7 @@ fun RegisterScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = if (isPersian) "حداقل ${PasswordPolicy.MIN_LENGTH} کاراکتر؛ فقط حروف انگلیسی، عدد و نماد (بدون فاصله)."
-                    else "At least ${PasswordPolicy.MIN_LENGTH} characters; English letters, digits and symbols only (no spaces).",
+                    text = resources.getString(R.string.register_at_least_characters_english_letters, PasswordPolicy.MIN_LENGTH),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -429,8 +429,7 @@ fun RegisterScreen(
                     )
                     Column(modifier = Modifier.padding(top = 12.dp, end = 4.dp)) {
                         Text(
-                            text = if (isPersian) "قوانین و مقررات و سیاست حریم خصوصی سیدنا را خوانده‌ام و می‌پذیرم."
-                            else "I have read and accept Cidna's Terms of Service and Privacy Policy.",
+                            text = resources.getString(R.string.register_i_have_read_and_accept),
                             style = MaterialTheme.typography.bodySmall,
                             color = termsColors.onSurface
                         )
@@ -440,7 +439,7 @@ fun RegisterScreen(
                                 colors = ButtonDefaults.textButtonColors(contentColor = termsColors.primary)
                             ) {
                                 Text(
-                                    text = if (isPersian) "قوانین و مقررات" else "Terms of Service",
+                                    text = resources.getString(R.string.register_terms_of_service),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = TextDecoration.Underline
@@ -451,7 +450,7 @@ fun RegisterScreen(
                                 colors = ButtonDefaults.textButtonColors(contentColor = termsColors.primary)
                             ) {
                                 Text(
-                                    text = if (isPersian) "حریم خصوصی" else "Privacy Policy",
+                                    text = resources.getString(R.string.register_privacy_policy),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = TextDecoration.Underline
@@ -464,9 +463,9 @@ fun RegisterScreen(
                 error?.let { AuthErrorBanner(message = it) }
 
                 LoadingButton(
-                    text = if (isPersian) "ساخت حساب" else "Create account",
+                    text = resources.getString(R.string.login_create_account),
                     isLoading = loading,
-                    loadingText = if (isPersian) "در حال ساخت حساب..." else "Creating account...",
+                    loadingText = resources.getString(R.string.register_creating_account),
                     onClick = ::submit
                 )
             }
@@ -475,7 +474,7 @@ fun RegisterScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (isPersian) "بازگشت به ورود" else "Back to sign in",
+                    text = resources.getString(R.string.password_reset_back_to_sign_in),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -491,11 +490,12 @@ fun RegisterScreen(
 /** Thin progress bar with a count, so the user always sees how close the account is to being created. */
 @Composable
 private fun RegistrationProgress(completed: Int, total: Int, isPersian: Boolean) {
+    val resources = LocalResources.current
     val done = completed == total
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (isPersian) "پیشرفت ثبت‌نام" else "Registration progress",
+                text = resources.getString(R.string.register_registration_progress),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                 modifier = Modifier.weight(1f)
@@ -505,7 +505,7 @@ private fun RegistrationProgress(completed: Int, total: Int, isPersian: Boolean)
                 Spacer(Modifier.width(4.dp))
             }
             Text(
-                text = if (isPersian) "$completed از $total" else "$completed of $total",
+                text = resources.getString(R.string.permission_reminder_sheet_of, completed, total),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -534,6 +534,7 @@ private fun RegistrationProgress(completed: Int, total: Int, isPersian: Boolean)
  */
 @Composable
 private fun RecoveryKeyDialog(recoveryKey: String, isPersian: Boolean, onConfirmed: () -> Unit) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     var saved by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
@@ -544,7 +545,7 @@ private fun RecoveryKeyDialog(recoveryKey: String, isPersian: Boolean, onConfirm
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
-                text = if (isPersian) "کلید بازیابی را ذخیره کنید" else "Save your recovery key",
+                text = resources.getString(R.string.register_save_your_recovery_key),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -555,10 +556,7 @@ private fun RecoveryKeyDialog(recoveryKey: String, isPersian: Boolean, onConfirm
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = if (isPersian)
-                        "اگر گذرواژه‌تان را فراموش کنید، فقط با این کلید می‌توانید حساب و اطلاعات رمزنگاری‌شده را بازیابی کنید. این کلید دوباره نمایش داده نمی‌شود؛ آن را در جایی امن و خارج از برنامه نگه دارید."
-                    else
-                        "If you forget your password, this key is the only way to recover your account and encrypted data. It will not be shown again; keep it somewhere safe outside the app.",
+                    text = resources.getString(R.string.register_if_you_forget_your_password),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                 )
@@ -587,14 +585,14 @@ private fun RecoveryKeyDialog(recoveryKey: String, isPersian: Boolean, onConfirm
                     Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = if (copied) (if (isPersian) "کپی شد" else "Copied") else (if (isPersian) "کپی کلید" else "Copy key"),
+                        text = if (copied) (resources.getString(R.string.register_copied)) else (resources.getString(R.string.register_copy_key)),
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = saved, onCheckedChange = { saved = it })
                     Text(
-                        text = if (isPersian) "کلید را در جای امن ذخیره کرده‌ام" else "I have stored the key safely",
+                        text = resources.getString(R.string.register_i_have_stored_the_key),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
@@ -604,7 +602,7 @@ private fun RecoveryKeyDialog(recoveryKey: String, isPersian: Boolean, onConfirm
         },
         confirmButton = {
             Button(onClick = onConfirmed, enabled = saved, shape = RoundedCornerShape(12.dp)) {
-                Text(if (isPersian) "ادامه" else "Continue")
+                Text(resources.getString(R.string.draft_components_continue))
             }
         }
     )

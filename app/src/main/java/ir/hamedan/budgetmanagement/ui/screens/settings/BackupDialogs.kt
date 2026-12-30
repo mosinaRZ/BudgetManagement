@@ -1,5 +1,9 @@
 package ir.hamedan.budgetmanagement.ui.screens.settings
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -155,6 +159,7 @@ private fun DialogButtons(
     onCancel: (() -> Unit)?,
     onConfirm: () -> Unit
 ) {
+    val resources = LocalResources.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -165,11 +170,11 @@ private fun DialogButtons(
                 onClick = onCancel,
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
+                    .heightIn(min = 48.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = if (isPersian) "انصراف" else "Cancel",
+                    text = resources.getString(R.string.biometric_reminder_sheet_cancel),
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1
                 )
@@ -180,7 +185,7 @@ private fun DialogButtons(
             enabled = confirmEnabled,
             modifier = Modifier
                 .weight(1f)
-                .height(48.dp),
+                .heightIn(min = 48.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -211,6 +216,7 @@ private fun strengthOf(password: String): PasswordStrength {
 
 @Composable
 private fun PasswordStrengthBar(password: String, isPersian: Boolean) {
+    val resources = LocalResources.current
     val strength = strengthOf(password)
     val target = when (strength) {
         PasswordStrength.EMPTY -> 0f
@@ -229,9 +235,9 @@ private fun PasswordStrengthBar(password: String, isPersian: Boolean) {
     )
     val label = when (strength) {
         PasswordStrength.EMPTY -> ""
-        PasswordStrength.WEAK -> if (isPersian) "ضعیف" else "Weak"
-        PasswordStrength.FAIR -> if (isPersian) "متوسط" else "Fair"
-        PasswordStrength.STRONG -> if (isPersian) "قوی" else "Strong"
+        PasswordStrength.WEAK -> resources.getString(R.string.financial_indicators_section_weak)
+        PasswordStrength.FAIR -> resources.getString(R.string.backup_dialogs_fair)
+        PasswordStrength.STRONG -> resources.getString(R.string.auth_field_styles_strong)
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -290,7 +296,7 @@ private fun BackupPasswordField(
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     imageVector = if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.login_toggle_password_visibility),
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
@@ -311,6 +317,7 @@ internal fun BackupPasswordDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val resources = LocalResources.current
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
     val min = BackupCrypto.MIN_PASSWORD_LENGTH
@@ -324,19 +331,17 @@ internal fun BackupPasswordDialog(
         icon = if (isExport) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
         accent = accent,
         title = if (isExport) {
-            if (isPersian) "رمز پشتیبان" else "Backup password"
+            resources.getString(R.string.backup_dialogs_backup_password)
         } else {
-            if (isPersian) "رمز فایل پشتیبان" else "Backup file password"
+            resources.getString(R.string.backup_dialogs_backup_file_password)
         },
         onDismiss = onDismiss
     ) {
         Text(
             text = if (isExport) {
-                if (isPersian) "پشتیبان با این رمز رمزنگاری می‌شود. رمز را در جای امنی نگه دارید."
-                else "Your backup will be encrypted with this password. Keep it somewhere safe."
+                resources.getString(R.string.backup_dialogs_your_backup_will_be_encrypted)
             } else {
-                if (isPersian) "رمزی را وارد کنید که هنگام ذخیره‌ی این پشتیبان انتخاب کرده بودید."
-                else "Enter the password you chose when this backup was saved."
+                resources.getString(R.string.backup_dialogs_enter_the_password_you_chose)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -346,9 +351,9 @@ internal fun BackupPasswordDialog(
         BackupPasswordField(
             value = password,
             onValueChange = { password = it },
-            label = if (isPersian) "رمز" else "Password",
+            label = resources.getString(R.string.backup_dialogs_password),
             supportingText = if (isExport) {
-                if (isPersian) "حداقل ${numbers.format(min)} کاراکتر" else "At least $min characters"
+                resources.getString(R.string.backup_dialogs_at_least_characters, min, numbers.format(min))
             } else null
         )
 
@@ -357,22 +362,20 @@ internal fun BackupPasswordDialog(
             BackupPasswordField(
                 value = repeat,
                 onValueChange = { repeat = it },
-                label = if (isPersian) "تکرار رمز" else "Repeat password",
+                label = resources.getString(R.string.backup_dialogs_repeat_password),
                 isError = repeat.isNotEmpty() && !matches,
                 supportingText = if (repeat.isNotEmpty() && !matches) {
-                    if (isPersian) "رمزها یکسان نیستند" else "Passwords do not match"
+                    resources.getString(R.string.backup_dialogs_passwords_do_not_match)
                 } else null
             )
             DialogNote(
-                text = if (isPersian) "بدون این رمز هیچ‌کس، حتی ما، نمی‌تواند پشتیبان را باز کند."
-                else "Without this password nobody, not even us, can open the backup.",
+                text = resources.getString(R.string.backup_dialogs_without_this_password_nobody_not),
                 accent = MaterialTheme.colorScheme.tertiary,
                 icon = Icons.Rounded.WarningAmber
             )
         } else {
             DialogNote(
-                text = if (isPersian) "اطلاعات موجود حذف نمی‌شوند؛ فقط موارد جدید اضافه یا نسخه‌های قدیمی‌تر به‌روز می‌شوند."
-                else "Nothing is deleted: new items are added and older copies are updated.",
+                text = resources.getString(R.string.backup_dialogs_nothing_is_deleted_new_items),
                 accent = accent,
                 icon = Icons.Rounded.CheckCircle
             )
@@ -381,9 +384,9 @@ internal fun BackupPasswordDialog(
         DialogButtons(
             isPersian = isPersian,
             confirmText = if (isExport) {
-                if (isPersian) "ادامه" else "Continue"
+                resources.getString(R.string.draft_components_continue)
             } else {
-                if (isPersian) "بازیابی" else "Restore"
+                resources.getString(R.string.backup_dialogs_restore)
             },
             confirmEnabled = canConfirm,
             onCancel = onDismiss,
@@ -399,17 +402,17 @@ internal fun BackupResultDialog(
     summary: LocalBackupManager.Summary,
     onDismiss: () -> Unit
 ) {
+    val resources = LocalResources.current
     val numbers = remember(isPersian) { NumberFormat.getNumberInstance(if (isPersian) Locale("fa", "IR") else Locale.US) }
     val accent = MaterialTheme.colorScheme.primary
     BackupDialogShell(
         icon = Icons.Rounded.CheckCircle,
         accent = accent,
-        title = if (isPersian) "بازیابی با موفقیت انجام شد" else "Restore completed",
+        title = resources.getString(R.string.backup_dialogs_restore_completed),
         onDismiss = onDismiss
     ) {
         Text(
-            text = if (isPersian) "${numbers.format(summary.records)} مورد در فایل پشتیبان بررسی شد."
-            else "${numbers.format(summary.records)} items in the backup were processed.",
+            text = resources.getString(R.string.backup_dialogs_items_in_the_backup_were, numbers.format(summary.records)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -424,12 +427,12 @@ internal fun BackupResultDialog(
                 .border(1.dp, accent.copy(alpha = 0.12f), shape)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            ResultRow(if (isPersian) "اضافه‌شده" else "Added", numbers.format(summary.added))
-            ResultRow(if (isPersian) "به‌روزرسانی‌شده" else "Updated", numbers.format(summary.updated))
-            ResultRow(if (isPersian) "بدون تغییر (موجود یا قدیمی‌تر)" else "Unchanged (already present or older)", numbers.format(summary.unchanged))
+            ResultRow(resources.getString(R.string.backup_dialogs_added), numbers.format(summary.added))
+            ResultRow(resources.getString(R.string.backup_dialogs_updated), numbers.format(summary.updated))
+            ResultRow(resources.getString(R.string.backup_dialogs_unchanged_already_present_or_older), numbers.format(summary.unchanged))
             if (summary.mergedCategories > 0) {
                 ResultRow(
-                    if (isPersian) "دسته‌بندی ادغام‌شده (بدون تکرار)" else "Categories merged (no duplicates)",
+                    resources.getString(R.string.backup_dialogs_categories_merged_no_duplicates),
                     numbers.format(summary.mergedCategories)
                 )
             }
@@ -437,7 +440,7 @@ internal fun BackupResultDialog(
 
         DialogButtons(
             isPersian = isPersian,
-            confirmText = if (isPersian) "متوجه شدم" else "Got it",
+            confirmText = resources.getString(R.string.database_reset_notice_dialog_got_it),
             confirmEnabled = true,
             onCancel = null,
             onConfirm = onDismiss
@@ -473,13 +476,14 @@ private fun ResultRow(label: String, value: String) {
 /** Non-dismissable progress card while the (deliberately slow) key derivation + I/O runs. */
 @Composable
 internal fun BackupProgressDialog(isPersian: Boolean, isExport: Boolean) {
+    val resources = LocalResources.current
     BackupDialogShell(
         icon = Icons.Rounded.Lock,
         accent = MaterialTheme.colorScheme.primary,
         title = if (isExport) {
-            if (isPersian) "در حال ذخیره‌ی پشتیبان…" else "Saving backup…"
+            resources.getString(R.string.backup_dialogs_saving_backup)
         } else {
-            if (isPersian) "در حال بازیابی پشتیبان…" else "Restoring backup…"
+            resources.getString(R.string.backup_dialogs_restoring_backup)
         },
         onDismiss = {},
         dismissible = false
@@ -492,7 +496,7 @@ internal fun BackupProgressDialog(isPersian: Boolean, isExport: Boolean) {
             trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.18f)
         )
         Text(
-            text = if (isPersian) "لطفاً تا پایان کار صبر کنید." else "Please wait until it finishes.",
+            text = resources.getString(R.string.backup_dialogs_please_wait_until_it_finishes),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

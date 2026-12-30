@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/mosinaRZ/finance-sync-backend/internal/domain/apperror"
 )
@@ -29,6 +31,11 @@ func JSON(w http.ResponseWriter, status int, data any) {
 func Error(w http.ResponseWriter, err error) {
 	var appErr *apperror.AppError
 	if errors.As(err, &appErr) && appErr != nil {
+		if appErr.RetryAfter > 0 {
+			// Whole seconds, rounded up: retrying earlier would be refused again.
+			seconds := int64((appErr.RetryAfter + time.Second - 1) / time.Second)
+			w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
+		}
 		JSON(w, statusForCode(appErr.Code), ErrorResponse{Error: ErrorDetail{
 			Code:    string(appErr.Code),
 			Message: appErr.Message,

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.settings
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -73,6 +75,7 @@ fun LocalBackupButtons(
     isPersian: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val manager = remember(context) { (context.applicationContext as BudgetApp).container.localBackupManager }
     val scope = rememberCoroutineScope()
@@ -92,8 +95,7 @@ fun LocalBackupButtons(
             try {
                 val saved = manager.exportToAppFolder(chars)
                 snackbarHostState.showInfo(
-                    message = if (isPersian) "پشتیبان (${saved.summary.records} مورد) در پوشه‌ی ${LocalBackupManager.DISPLAY_PATH} ذخیره شد. رمز آن را جایی امن نگه دارید؛ بدون رمز قابل بازیابی نیست."
-                    else "Backup (${saved.summary.records} items) saved to ${LocalBackupManager.DISPLAY_PATH}. Keep its password safe; the backup cannot be opened without it.",
+                    message = resources.getString(R.string.local_backup_section_backup_items_saved_to_keep, saved.summary.records, LocalBackupManager.DISPLAY_PATH),
                     duration = SnackbarDuration.Long
                 )
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -101,8 +103,7 @@ fun LocalBackupButtons(
             } catch (e: Exception) {
                 android.util.Log.e("LocalBackup", "Export failed", e)
                 snackbarHostState.showError(
-                    if (isPersian) "ذخیره پشتیبان ناموفق بود. دوباره تلاش کنید."
-                    else "Saving the backup failed. Please try again."
+                    resources.getString(R.string.local_backup_section_saving_the_backup_failed_please)
                 )
             } finally {
                 chars.fill('\u0000')
@@ -123,8 +124,7 @@ fun LocalBackupButtons(
         } else {
             scope.launch {
                 snackbarHostState.showError(
-                    if (isPersian) "برای ذخیره پشتیبان در پوشه‌ی برنامه، اجازه‌ی دسترسی به حافظه لازم است."
-                    else "Storage permission is needed to save the backup in the app's folder."
+                    resources.getString(R.string.local_backup_section_storage_permission_is_needed_to)
                 )
             }
         }
@@ -139,22 +139,21 @@ fun LocalBackupButtons(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         BackupInfoNote(
-            text = if (isPersian) "پشتیبان با رمز شما رمزنگاری می‌شود و بدون وابستگی به کلید گوشی باز می‌شود. فایل‌ها در پوشه‌ی اختصاصی برنامه ذخیره می‌شوند: ${LocalBackupManager.DISPLAY_PATH}"
-            else "The backup is encrypted with your password and does not depend on this phone's security key. Files are saved in the app's own folder: ${LocalBackupManager.DISPLAY_PATH}"
+            text = resources.getString(R.string.local_backup_section_the_backup_is_encrypted_with, LocalBackupManager.DISPLAY_PATH)
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SettingsActionButton(
-                title = if (isPersian) "ذخیره پشتیبان" else "Save backup",
+                title = resources.getString(R.string.local_backup_section_save_backup),
                 icon = Icons.Default.Save,
                 enabled = !busy,
                 loading = busy,
                 modifier = Modifier.weight(1f)
             ) { askExportPassword = true }
             SettingsActionButton(
-                title = if (isPersian) "بازیابی پشتیبان" else "Restore backup",
+                title = resources.getString(R.string.local_backup_section_restore_backup),
                 icon = Icons.Default.Download,
                 enabled = !busy,
                 modifier = Modifier.weight(1f)
@@ -201,16 +200,16 @@ fun LocalBackupButtons(
                         throw e
                     } catch (e: BackupPasswordException) {
                         snackbarHostState.showError(
-                            if (isPersian) "رمز اشتباه است یا فایل آسیب دیده است." else "Wrong password, or the file is damaged."
+                            resources.getString(R.string.local_backup_section_wrong_password_or_the_file)
                         )
                     } catch (e: BackupFormatException) {
                         snackbarHostState.showError(
-                            if (isPersian) "این فایل، پشتیبان معتبر این برنامه نیست." else "This is not a valid backup file for this app."
+                            resources.getString(R.string.local_backup_section_this_is_not_a_valid)
                         )
                     } catch (e: Exception) {
                         android.util.Log.e("LocalBackup", "Import failed", e)
                         snackbarHostState.showError(
-                            if (isPersian) "بازیابی پشتیبان ناموفق بود. چیزی تغییر نکرد." else "Restoring the backup failed. Nothing was changed."
+                            resources.getString(R.string.local_backup_section_restoring_the_backup_failed_nothing)
                         )
                     } finally {
                         chars.fill('\u0000')

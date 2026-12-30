@@ -33,6 +33,15 @@ class SyncScheduler(context: Context) {
         )
     }
 
+    /** Continues a sync the server asked to wait for. */
+    fun enqueueAfter(delayMs: Long) {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .build()
+        workManager.enqueueUniqueWork(UNIQUE_RESUME, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun schedulePeriodic() {
         val request = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
             .setConstraints(constraints)
@@ -46,6 +55,7 @@ class SyncScheduler(context: Context) {
 
     companion object {
         private const val UNIQUE_ONE_TIME = "account_sync_now"
+        private const val UNIQUE_RESUME = "account_sync_resume"
         private const val UNIQUE_PERIODIC = "account_sync_periodic"
     }
 }

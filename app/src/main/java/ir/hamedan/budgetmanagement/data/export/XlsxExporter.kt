@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.data.export
 
+import android.content.res.Resources
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
 import android.content.Context
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
@@ -53,11 +55,11 @@ object XlsxExporter {
     private fun toDisplayAmount(amount: Double, currencyCode: String): Double =
         if (currencyCode.equals("IRR", ignoreCase = true)) amount * 10 else amount
 
-    private fun currencyLabel(currencyCode: String, isPersian: Boolean): String =
+    private fun currencyLabel(resources: Resources, currencyCode: String, isPersian: Boolean): String =
         if (currencyCode.equals("IRR", ignoreCase = true)) {
-            if (isPersian) "ریال" else "Rial"
+            resources.getString(R.string.xlsx_exporter_rial)
         } else {
-            if (isPersian) "تومان" else "Toman"
+            resources.getString(R.string.xlsx_exporter_toman)
         }
 
     fun generate(
@@ -72,8 +74,8 @@ object XlsxExporter {
 
         FileOutputStream(outFile).use { fos ->
             val workbook = Workbook(fos, "Cidna", "1.0")
-            val ws = workbook.newWorksheet(if (isPersian) "صورتحساب" else "Statement")
-            buildSheet(ws, transactions, stats, isPersian, categoryNames)
+            val ws = workbook.newWorksheet(context.localizedResources().getString(R.string.xlsx_exporter_statement))
+            buildSheet(context.localizedResources(), ws, transactions, stats, isPersian, categoryNames)
             workbook.finish()
         }
 
@@ -85,6 +87,7 @@ object XlsxExporter {
     // ───────────────────────── Sheet content ─────────────────────────
 
     private fun buildSheet(
+        resources: Resources,
         ws: Worksheet,
         transactions: List<TransactionEntity>,
         stats: ExportStats,
@@ -93,7 +96,7 @@ object XlsxExporter {
     ) {
         fun t(fa: String, en: String) = if (isPersian) fa else en
         val currency = stats.currency
-        val unit = currencyLabel(currency, isPersian)
+        val unit = currencyLabel(resources, currency, isPersian)
 
         COLUMN_WIDTHS.forEachIndexed { i, w -> ws.width(i, w) }
         ws.hideGridLines()

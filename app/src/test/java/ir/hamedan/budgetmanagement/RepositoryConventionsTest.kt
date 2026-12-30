@@ -37,7 +37,18 @@ class RepositoryConventionsTest {
 
     @Test fun `release artifacts require signing`() {
         val script = File(root, "app/build.gradle.kts").readText()
-        assertTrue("assembleRelease" in script && "releaseSigningProblems()" in script)
+        assertTrue("releaseSigningProblems()" in script)
+        val pattern = Regex("artifactTask = Regex\\(\"([^\"]+)\"\\)").find(script)!!.groupValues[1].toRegex()
+        listOf("assembleRelease", "assembleStoreRelease", "packageAdminRelease", "bundleStoreRelease", "installStoreRelease")
+            .forEach { assertTrue(it, pattern.matches(it)) }
+        listOf("testStoreReleaseUnitTest", "lintStoreRelease").forEach { assertFalse(it, pattern.matches(it)) }
+    }
+
+    @Test fun `the admin console is not compiled into the public app`() {
+        val shared = listOf("app/src/main", "app/src/store").flatMap { File(root, it).walkTopDown().toList() }
+        val bad = shared.filter { it.isFile && it.extension == "kt" }
+            .filter { f -> f.readText().let { "/api/v1/admin" in it || "ui.screens.admin" in it } }
+        assertEquals(emptyList<String>(), names(bad))
     }
 
     @Test fun `ProGuard rules target the SQLCipher library in use`() {

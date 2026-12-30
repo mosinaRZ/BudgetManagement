@@ -33,7 +33,7 @@ object AppNotificationManager {
     // tune them separately in system settings, and so they always interrupt.
     private const val SECURITY_CHANNEL_ID = "budget_security_v2"
 
-    // صدای کانال بعد از ساخته‌شدن غیرقابل‌تغییره؛ برای اعمال صدای اختصاصی (res/raw/notif.wav)
+    // صدای کانال بعد از ساخته‌شدن غیرقابل‌تغییره؛ برای اعمال صدای اختصاصی (res/raw/notif.ogg)
     // شناسه‌ی کانال‌ها عوض شد و کانال‌های قدیمی حذف می‌شن.
     private val LEGACY_CHANNEL_IDS = listOf("budget_channel_v2", "budget_security_v1")
 
@@ -42,7 +42,7 @@ object AppNotificationManager {
     const val ROUTE_DEVICES = "devices"
     const val ROUTE_DEBT = "debt"
 
-    /** Uri of the custom notification sound bundled in res/raw/notif.wav. */
+    /** Uri of the custom notification sound bundled in res/raw/notif.ogg. */
     private fun soundUri(context: Context): Uri =
         Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/notif")
 

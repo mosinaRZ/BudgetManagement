@@ -1,14 +1,13 @@
 package ir.hamedan.budgetmanagement.ui.screens.categories
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.utils.viewModelErrorHandler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.preferences.NotificationType
-import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +20,7 @@ import kotlinx.coroutines.launch
 
 class CategoriesViewModel(
     private val categoryRepository: CategoryRepository,
-    private val context: Context
+    private val environment: AppEnvironment
 ) : ViewModel() {
     val categories: StateFlow<List<CategoryEntity>?> = categoryRepository.getAllCategories()
         .stateIn(
@@ -34,7 +33,7 @@ class CategoriesViewModel(
     val errorMessage = _errorMessage
 
     /** Last line of defence: an unexpected failure becomes a localized message, never a crash. */
-    private val errorHandler = viewModelErrorHandler(context, "CategoriesVM") { _errorMessage.tryEmit(it) }
+    private val errorHandler = viewModelErrorHandler({ environment.isPersian }, "CategoriesVM") { _errorMessage.tryEmit(it) }
 
 
     private val _transactionCountsMap = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -79,7 +78,7 @@ class CategoriesViewModel(
         viewModelScope.launch(Dispatchers.IO + errorHandler) {
             val normalizedTitle = title.trim()
             if (categories.value.orEmpty().any { it.title.trim().equals(normalizedTitle, ignoreCase = true) }) {
-                _errorMessage.emit(if (LocaleHelper.getLanguage(context) == "fa") "این نام دسته‌بندی قبلاً استفاده شده است. نام دیگری انتخاب کنید." else "This category name is already in use. Choose another name.")
+                _errorMessage.emit(environment.text(R.string.categories_name_in_use))
                 onResult(false)
                 return@launch
             }
@@ -95,8 +94,7 @@ class CategoriesViewModel(
             val typeTextFa = if (isExpense) "هزینه" else "درآمد"
             val typeTextEn = if (isExpense) "expense" else "income"
 
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.CATEGORY_ADD,
                 type = "SUCCESS",
                 titleFa = "دسته بندی جدید اضافه شد",
@@ -118,15 +116,14 @@ class CategoriesViewModel(
         viewModelScope.launch(Dispatchers.IO + errorHandler) {
             val normalizedTitle = newTitle.trim()
             if (categories.value.orEmpty().any { it.id != category.id && it.title.trim().equals(normalizedTitle, ignoreCase = true) }) {
-                _errorMessage.emit(if (LocaleHelper.getLanguage(context) == "fa") "این نام دسته‌بندی قبلاً استفاده شده است. نام دیگری انتخاب کنید." else "This category name is already in use. Choose another name.")
+                _errorMessage.emit(environment.text(R.string.categories_name_in_use))
                 onResult(false)
                 return@launch
             }
             categoryRepository.updateCategory(category, normalizedTitle, newEmoji)
             onResult(true)
 
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.CATEGORY_UPDATE,
                 type = "WARNING",
                 titleFa = "دسته بندی ویرایش شد",
@@ -159,8 +156,7 @@ class CategoriesViewModel(
         viewModelScope.launch(Dispatchers.IO + errorHandler) {
             categoryRepository.deleteCategoryWithReassignment(category)
 
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.CATEGORY_DELETE,
                 type = "ERROR",
                 titleFa = "دسته بندی حذف شد",

@@ -1,5 +1,9 @@
 package ir.hamedan.budgetmanagement.ui.screens.devices
 
+import androidx.compose.foundation.layout.heightIn
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.AppSpacing
@@ -94,6 +98,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun DevicesScreen(onBack: () -> Unit) {
+    val resources = LocalResources.current
     val vm: DevicesViewModel = appViewModel()
     val devices by vm.devices.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
@@ -133,10 +138,7 @@ fun DevicesScreen(onBack: () -> Unit) {
         ) {
             item {
                 Text(
-                    text = if (isPersian)
-                        "دستگاه‌هایی که با حساب شما وارد شده‌اند. اگر دستگاهی را نمی‌شناسید، آن را حذف کنید و رمز عبور خود را تغییر دهید."
-                    else
-                        "Devices signed in to your account. If you don't recognise one, remove it and change your password.",
+                    text = resources.getString(R.string.devices_devices_signed_in_to_your),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
                 )
@@ -175,7 +177,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
-                            text = if (isPersian) "دستگاهی پیدا نشد" else "No devices found",
+                            text = resources.getString(R.string.devices_no_devices_found),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -207,15 +209,15 @@ fun DevicesScreen(onBack: () -> Unit) {
 
         // Header: همان تاپ‌بارِ مشترک زیرصفحه‌ها (بازگشت + عنوان + اکشن)
         AppBackTopBar(
-            title = if (isPersian) "دستگاه‌های حساب" else "Account Devices",
-            subtitle = if (isPersian) "${devices.size} دستگاه متصل" else "${devices.size} connected",
+            title = resources.getString(R.string.devices_account_devices),
+            subtitle = resources.getString(R.string.devices_connected, devices.size),
             onBack = onBack,
-            backContentDescription = if (isPersian) "بازگشت" else "Back",
+            backContentDescription = resources.getString(R.string.add_back),
             modifier = Modifier.align(Alignment.TopCenter),
             trailing = {
                 AppBarIconSlot(
                     onClick = vm::refresh,
-                    contentDescription = if (isPersian) "بازخوانی" else "Refresh",
+                    contentDescription = resources.getString(R.string.devices_refresh),
                     enabled = !isLoading
                 ) {
                     if (isLoading) {
@@ -227,7 +229,7 @@ fun DevicesScreen(onBack: () -> Unit) {
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = if (isPersian) "بازخوانی" else "Refresh",
+                            contentDescription = resources.getString(R.string.devices_refresh),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -260,17 +262,14 @@ fun DevicesScreen(onBack: () -> Unit) {
             },
             title = {
                 Text(
-                    text = if (isPersian) "حذف این دستگاه؟" else "Remove this device?",
+                    text = resources.getString(R.string.devices_remove_this_device),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = if (isPersian)
-                        "«${device.displayName(true)}» از حساب شما خارج می‌شود و برای ورود دوباره به رمز عبور نیاز دارد."
-                    else
-                        "\"${device.displayName(false)}\" will be signed out of your account and will need your password to sign in again.",
+                    text = resources.getString(R.string.devices_will_be_signed_out_of, device.displayName(resources, false), device.displayName(resources, true)),
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -282,10 +281,10 @@ fun DevicesScreen(onBack: () -> Unit) {
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError
                     )
-                ) { Text(if (isPersian) "حذف دستگاه" else "Remove") }
+                ) { Text(resources.getString(R.string.devices_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRevoke = null }) { Text(if (isPersian) "انصراف" else "Cancel") }
+                TextButton(onClick = { pendingRevoke = null }) { Text(resources.getString(R.string.biometric_reminder_sheet_cancel)) }
             }
         )
     }
@@ -302,6 +301,7 @@ private fun DeviceCard(
     isPersian: Boolean,
     onRemove: () -> Unit
 ) {
+    val resources = LocalResources.current
     val shape = RoundedCornerShape(24.dp)
     val borderColor = if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
     else MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
@@ -332,7 +332,7 @@ private fun DeviceCard(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = device.displayName(isPersian),
+                    text = device.displayName(resources, isPersian),
                     style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -344,13 +344,13 @@ private fun DeviceCard(
                         if (isCurrent) {
                             DeviceBadge(
                                 icon = Icons.Default.VerifiedUser,
-                                text = if (isPersian) "این دستگاه" else "This device"
+                                text = resources.getString(R.string.devices_this_device)
                             )
                         }
                         if (isPrimary) {
                             DeviceBadge(
                                 icon = Icons.Default.Star,
-                                text = if (isPersian) "دستگاه اصلی" else "Primary device"
+                                text = resources.getString(R.string.devices_primary_device)
                             )
                         }
                     }
@@ -363,29 +363,29 @@ private fun DeviceCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val model = device.model.takeIf { it.isNotBlank() && !it.equals(device.name, ignoreCase = true) }
             model?.let {
-                DetailRow(Icons.Default.Smartphone, if (isPersian) "مدل" else "Model", it, ltr = true)
+                DetailRow(Icons.Default.Smartphone, resources.getString(R.string.devices_model), it, ltr = true)
             }
             if (device.platform.isNotBlank() || device.osVersion.isNotBlank()) {
                 val os = listOf(platformLabel(device.platform), device.osVersion)
                     .filter { it.isNotBlank() && !(it == platformLabel(device.platform) && device.osVersion.startsWith(it, ignoreCase = true)) }
                     .joinToString(" · ")
-                DetailRow(Icons.Default.Memory, if (isPersian) "سیستم‌عامل" else "System", os.ifBlank { platformLabel(device.platform) }, ltr = true)
+                DetailRow(Icons.Default.Memory, resources.getString(R.string.devices_system), os.ifBlank { platformLabel(device.platform) }, ltr = true)
             }
             if (device.appVersion.isNotBlank()) {
-                DetailRow(Icons.Default.Apps, if (isPersian) "نسخه برنامه" else "App version", device.appVersion, ltr = true)
+                DetailRow(Icons.Default.Apps, resources.getString(R.string.devices_app_version), device.appVersion, ltr = true)
             }
             if (device.lastIp.isNotBlank()) {
-                DetailRow(Icons.Default.Public, if (isPersian) "آدرس IP (مخفی‌شده)" else "IP address (masked)", device.lastIp, ltr = true)
+                DetailRow(Icons.Default.Public, resources.getString(R.string.devices_ip_address_masked), device.lastIp, ltr = true)
             }
             DetailRow(
                 icon = Icons.Default.Schedule,
-                label = if (isPersian) "آخرین فعالیت" else "Last activity",
-                value = if (isCurrent) (if (isPersian) "هم‌اکنون فعال" else "Active now") else relativeTime(device.lastSeenAt, isPersian)
+                label = resources.getString(R.string.devices_last_activity),
+                value = if (isCurrent) (resources.getString(R.string.devices_active_now)) else relativeTime(resources, device.lastSeenAt, isPersian)
             )
             if (!isCurrent && device.lastSeenAt > 0) {
                 DetailRow(
                     icon = Icons.Default.Schedule,
-                    label = if (isPersian) "تاریخ دقیق" else "Exact time",
+                    label = resources.getString(R.string.devices_exact_time),
                     value = dateTime(device.lastSeenAt, isPersian),
                     ltr = !isPersian
                 )
@@ -393,7 +393,7 @@ private fun DeviceCard(
             if (device.createdAt > 0) {
                 DetailRow(
                     icon = Icons.Default.Event,
-                    label = if (isPersian) "اولین ورود" else "First sign-in",
+                    label = resources.getString(R.string.devices_first_sign_in),
                     value = dateTime(device.createdAt, isPersian),
                     ltr = !isPersian
                 )
@@ -403,8 +403,7 @@ private fun DeviceCard(
         if (!isCurrent && isPrimary) {
             // Only the primary device itself may remove it, so no remove button on other devices.
             Text(
-                text = if (isPersian) "این دستگاه فقط از خودش قابل حذف است."
-                else "This device can only be removed from itself.",
+                text = resources.getString(R.string.devices_this_device_can_only_be),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth(),
@@ -413,8 +412,7 @@ private fun DeviceCard(
         } else if (!isCurrent && !canRemove) {
             // View-only: this device is not the primary one.
             Text(
-                text = if (isPersian) "فقط دستگاه اصلی می‌تواند این دستگاه را حذف کند."
-                else "Only the primary device can remove this device.",
+                text = resources.getString(R.string.devices_only_the_primary_device_can),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                 modifier = Modifier.fillMaxWidth(),
@@ -424,7 +422,7 @@ private fun DeviceCard(
             OutlinedButton(
                 onClick = onRemove,
                 enabled = removeEnabled,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = if (removeEnabled) 0.5f else 0.2f)),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -434,7 +432,7 @@ private fun DeviceCard(
                 } else {
                     Icon(Icons.Default.DeleteOutline, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isPersian) "حذف دستگاه" else "Remove device", fontWeight = FontWeight.SemiBold)
+                    Text(resources.getString(R.string.devices_remove_device), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -488,8 +486,8 @@ private fun DetailRow(icon: ImageVector, label: String, value: String, ltr: Bool
     }
 }
 
-private fun DeviceApi.Device.displayName(isPersian: Boolean): String =
-    name.ifBlank { model }.ifBlank { if (isPersian) "دستگاه ناشناس" else "Unknown device" }
+private fun DeviceApi.Device.displayName(resources: Resources, isPersian: Boolean): String =
+    name.ifBlank { model }.ifBlank { resources.getString(R.string.devices_unknown_device) }
 
 private fun platformIcon(platform: String): ImageVector = when (platform.lowercase()) {
     "ios" -> Icons.Default.PhoneIphone
@@ -505,16 +503,16 @@ private fun platformLabel(platform: String): String = when (platform.lowercase()
     else -> ""
 }
 
-private fun relativeTime(millis: Long, isPersian: Boolean, now: Long = System.currentTimeMillis()): String {
-    if (millis <= 0) return if (isPersian) "نامشخص" else "Unknown"
+private fun relativeTime(resources: Resources, millis: Long, isPersian: Boolean, now: Long = System.currentTimeMillis()): String {
+    if (millis <= 0) return resources.getString(R.string.devices_unknown)
     val minutes = ((now - millis).coerceAtLeast(0)) / 60_000
     val hours = minutes / 60
     val days = hours / 24
     return when {
-        minutes < 1 -> if (isPersian) "چند لحظه پیش" else "Just now"
-        minutes < 60 -> if (isPersian) "$minutes دقیقه پیش" else "$minutes min ago"
-        hours < 24 -> if (isPersian) "$hours ساعت پیش" else "$hours h ago"
-        days < 30 -> if (isPersian) "$days روز پیش" else "$days d ago"
+        minutes < 1 -> resources.getString(R.string.devices_just_now)
+        minutes < 60 -> resources.getString(R.string.draft_components_min_ago, minutes)
+        hours < 24 -> resources.getString(R.string.draft_components_h_ago, hours)
+        days < 30 -> resources.getString(R.string.draft_components_d_ago, days)
         else -> DateUtils.formatTimestamp(millis, isPersian)
     }
 }

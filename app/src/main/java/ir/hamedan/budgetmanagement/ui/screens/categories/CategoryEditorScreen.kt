@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.categories
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.draft.DraftType
 import ir.hamedan.budgetmanagement.ui.components.DraftExitSheet
 import ir.hamedan.budgetmanagement.ui.components.DraftResumeSheet
@@ -370,6 +372,7 @@ fun CategoryEditorScreen(
 
 @Composable
 private fun EditorTopBar(step: Int, accent: Color, isPersian: Boolean, onBack: () -> Unit) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -381,13 +384,13 @@ private fun EditorTopBar(step: Int, accent: Color, isPersian: Boolean, onBack: (
             if (step == STEP_NAME) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = tr(isPersian, "بستن", "Close"),
+                    contentDescription = resources.getString(R.string.add_transaction_close),
                     tint = scheme.onSurface
                 )
             } else {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = tr(isPersian, "مرحله‌ی قبل", "Previous step"),
+                    contentDescription = resources.getString(R.string.add_transaction_previous_step),
                     tint = scheme.onSurface
                 )
             }
@@ -421,8 +424,9 @@ private fun EditorTopBar(step: Int, accent: Color, isPersian: Boolean, onBack: (
 /** برچسب کوچکِ بالای هر مرحله: «دسته‌بندی جدید · هزینه» / «ویرایش دسته‌بندی · درآمد». */
 @Composable
 private fun TypeBadge(isExpense: Boolean, isEditMode: Boolean, accent: Color, isPersian: Boolean) {
-    val kind = if (isExpense) tr(isPersian, "هزینه", "Expense") else tr(isPersian, "درآمد", "Income")
-    val prefix = if (isEditMode) tr(isPersian, "ویرایش دسته‌بندی", "Edit category") else tr(isPersian, "دسته‌بندی جدید", "New category")
+    val resources = LocalResources.current
+    val kind = if (isExpense) resources.getString(R.string.add_transaction_expense) else resources.getString(R.string.add_transaction_income)
+    val prefix = if (isEditMode) resources.getString(R.string.category_editor_edit_category) else resources.getString(R.string.category_editor_new_category)
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -464,6 +468,7 @@ private fun NameStep(
     onPickSuggestion: (CategorySuggestion) -> Unit,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val titleFocus = remember { FocusRequester() }
@@ -476,16 +481,8 @@ private fun NameStep(
     }
 
     val errorText = when {
-        duplicate -> tr(
-            isPersian,
-            "این نام قبلاً استفاده شده؛ یه اسم دیگه انتخاب کن",
-            "This name is already in use; pick another one"
-        )
-        showEmptyError -> tr(
-            isPersian,
-            "اسم دسته‌بندی رو فراموش کردی؛ یه اسم کوتاه بنویس",
-            "You forgot the name; add a short one"
-        )
+        duplicate -> resources.getString(R.string.category_editor_this_name_is_already_in)
+        showEmptyError -> resources.getString(R.string.category_editor_you_forgot_the_name_add)
         else -> null
     }
 
@@ -502,7 +499,7 @@ private fun NameStep(
             TypeBadge(isExpense, isEditMode, accent, isPersian)
             Spacer(Modifier.height(14.dp))
             Text(
-                text = tr(isPersian, "اسمش چیه؟", "What's it called?"),
+                text = resources.getString(R.string.category_editor_what_s_it_called),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface
@@ -512,7 +509,7 @@ private fun NameStep(
             OutlinedTextField(
                 value = form.title,
                 onValueChange = ::updateTitle,
-                label = { Text(tr(isPersian, "عنوان دسته‌بندی", "Category title")) },
+                label = { Text(resources.getString(R.string.category_editor_category_title)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus),
@@ -550,7 +547,7 @@ private fun NameStep(
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = tr(isPersian, "پیشنهادها؛ یکی رو بزن تا سریع‌تر پیش بری", "Suggestions: tap one to move faster"),
+                    text = resources.getString(R.string.category_editor_suggestions_tap_one_to_move),
                     style = MaterialTheme.typography.labelLarge,
                     color = scheme.onSurfaceVariant
                 )
@@ -576,7 +573,7 @@ private fun NameStep(
 
         Spacer(Modifier.height(8.dp))
         PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
+            text = resources.getString(R.string.add_transaction_continue),
             enabled = true,
             accent = accent,
             onAccent = onAccent,
@@ -648,6 +645,7 @@ private fun IconStep(
     isPersian: Boolean,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     var showIconError by remember { mutableStateOf(false) }
@@ -657,20 +655,16 @@ private fun IconStep(
     val icons = remember(initialEmoji) { CategoryIconCatalog.withExtra(initialEmoji) }
     val labels = remember(isPersian) {
         IconSphereLabels(
-            description = tr(
-                isPersian,
-                "کره‌ی آیکون‌ها؛ برای چرخاندن بکشید و برای انتخاب لمس کنید",
-                "Icon sphere: drag to rotate, tap to choose"
-            ),
-            next = tr(isPersian, "آیکون بعدی", "Next icon"),
-            previous = tr(isPersian, "آیکون قبلی", "Previous icon")
+            description = resources.getString(R.string.category_editor_icon_sphere_drag_to_rotate),
+            next = resources.getString(R.string.category_editor_next_icon),
+            previous = resources.getString(R.string.category_editor_previous_icon)
         )
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
             Text(
-                text = tr(isPersian, "یه آیکون انتخاب کن", "Pick an icon"),
+                text = resources.getString(R.string.category_editor_pick_an_icon),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface
@@ -693,9 +687,9 @@ private fun IconStep(
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = if (showIconError) {
-                        tr(isPersian, "یک آیکون انتخاب کن", "Pick an icon")
+                        resources.getString(R.string.category_editor_pick_an_icon_2)
                     } else {
-                        tr(isPersian, "هر طرف که خواستی بچرخون؛ لمس کن تا انتخاب بشه", "Spin it any way you like; tap to choose")
+                        resources.getString(R.string.category_editor_spin_it_any_way_you)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (showIconError) scheme.error else scheme.onSurfaceVariant
@@ -722,7 +716,7 @@ private fun IconStep(
         Column(modifier = Modifier.padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(8.dp))
             PrimaryActionButton(
-                text = tr(isPersian, "ادامه", "Continue"),
+                text = resources.getString(R.string.add_transaction_continue),
                 enabled = true,
                 accent = accent,
                 onAccent = onAccent,
@@ -743,6 +737,7 @@ private fun IconStep(
 /** پیش‌نمایش زنده‌ی آیکون و نام کنار هم؛ تا آیکونی انتخاب نشده، جای‌نما نشان می‌دهد. */
 @Composable
 private fun SelectedIconPill(emoji: String, title: String, accent: Color, isPersian: Boolean) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -765,7 +760,7 @@ private fun SelectedIconPill(emoji: String, title: String, accent: Color, isPers
         Spacer(Modifier.width(10.dp))
         Text(
             text = if (emoji.isBlank()) {
-                tr(isPersian, "هنوز آیکونی انتخاب نشده", "No icon chosen yet")
+                resources.getString(R.string.category_editor_no_icon_chosen_yet)
             } else {
                 title
             },
@@ -794,8 +789,9 @@ private fun ReviewStep(
     onEditIcon: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
-    val kind = if (isExpense) tr(isPersian, "هزینه", "Expense") else tr(isPersian, "درآمد", "Income")
+    val kind = if (isExpense) resources.getString(R.string.add_transaction_expense) else resources.getString(R.string.add_transaction_income)
 
     Column(
         modifier = Modifier
@@ -808,7 +804,7 @@ private fun ReviewStep(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = tr(isPersian, "همه‌چی درسته؟", "Look good?"),
+                text = resources.getString(R.string.add_transaction_look_good),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface
@@ -854,9 +850,9 @@ private fun ReviewStep(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (isEditMode) {
-                        tr(isPersian, "دسته‌بندی $kind", "$kind category")
+                        resources.getString(R.string.category_editor_category, kind)
                     } else {
-                        tr(isPersian, "دسته‌بندی جدید $kind", "New $kind category")
+                        resources.getString(R.string.category_editor_new_category_2, kind)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
@@ -866,18 +862,18 @@ private fun ReviewStep(
             Spacer(Modifier.height(12.dp))
 
             ReviewRow(
-                label = tr(isPersian, "نام", "Name"),
+                label = resources.getString(R.string.category_editor_name),
                 value = form.title.trim(),
                 onClick = onEditName
             )
             ReviewRow(
-                label = tr(isPersian, "آیکون", "Icon"),
-                value = tr(isPersian, "تغییر آیکون", "Change icon"),
+                label = resources.getString(R.string.category_editor_icon),
+                value = resources.getString(R.string.category_editor_change_icon),
                 leading = form.emoji,
                 onClick = onEditIcon
             )
             ReviewRow(
-                label = tr(isPersian, "نوع", "Type"),
+                label = resources.getString(R.string.category_editor_type),
                 value = kind,
                 onClick = null
             )
@@ -887,9 +883,9 @@ private fun ReviewStep(
 
         SwipeToConfirmButton(
             text = if (isEditMode) {
-                tr(isPersian, "برای ذخیره بکشید", "Swipe to save")
+                resources.getString(R.string.budget_limit_editor_swipe_to_save)
             } else {
-                tr(isPersian, "برای ثبت بکشید", "Swipe to add")
+                resources.getString(R.string.category_editor_swipe_to_add)
             },
             isPersian = isPersian,
             resetTrigger = canSave,

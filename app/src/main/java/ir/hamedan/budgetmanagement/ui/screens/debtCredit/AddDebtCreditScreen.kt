@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.debtCredit
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.draft.DraftType
 import ir.hamedan.budgetmanagement.ui.components.DraftExitSheet
 import ir.hamedan.budgetmanagement.ui.components.DraftResumeSheet
@@ -107,6 +109,7 @@ fun AddDebtCreditScreen(
     onFinished: () -> Unit = {},
     viewModel: DebtCreditViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = remember { LocaleHelper.getLanguage(context) == "fa" }
     val haptics = LocalHapticFeedback.current
@@ -126,7 +129,7 @@ fun AddDebtCreditScreen(
     val draft = rememberDraftSession(
         type = DraftType.LOAN_RECORD,
         snapshot = { DraftCodecs.loan(form, currencyUnit) },
-        restore = { DraftCodecs.applyLoan(form, it, currencyUnit) }
+        restore = { DraftCodecs.applyLoan(resources, form, it, currencyUnit) }
     )
     var successSheet by remember { mutableStateOf<SuccessSheetContent?>(null) }
     var isSaving by remember { mutableStateOf(false) }
@@ -160,7 +163,7 @@ fun AddDebtCreditScreen(
     }
     val similarRecords = remember(form.name, records) { viewModel.findNameMatches(form.name) }
 
-    val planValid = form.planError(isPersian) == null
+    val planValid = form.planError(resources, isPersian) == null
     val canSave = !isSaving && form.hasAmount && form.name.isNotBlank() && planValid
 
     fun goTo(step: Int) {
@@ -189,7 +192,7 @@ fun AddDebtCreditScreen(
             form.hasAmount -> goTo(STEP_PARTY)
             else -> scope.launch {
                 snackbarHostState.showSnackbar(
-                    tr(isPersian, "مبلغ رو متوجه نشدم؛ با کیبورد وارد کن.", "I couldn't catch the amount; type it in.")
+                    resources.getString(R.string.add_transaction_i_couldn_t_catch_the)
                 )
             }
         }
@@ -382,6 +385,7 @@ private fun AmountStep(
     onVoiceResult: (String) -> Unit,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     // در ریال، میانبرها ده برابر می‌شوند تا همان ارزش را داشته باشند.
     val unitFactor = if (currencyUnit == MoneyContract.DISPLAY_RIAL) 10L else 1L
@@ -402,9 +406,9 @@ private fun AmountStep(
 
         Text(
             text = if (form.isDebt) {
-                tr(isPersian, "چقدر بدهکاری؟", "How much do you owe?")
+                resources.getString(R.string.add_debt_credit_how_much_do_you_owe)
             } else {
-                tr(isPersian, "چقدر طلبکاری؟", "How much are you owed?")
+                resources.getString(R.string.add_debt_credit_how_much_are_you_owed)
             },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -463,7 +467,7 @@ private fun AmountStep(
         Spacer(Modifier.height(12.dp))
 
         PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
+            text = resources.getString(R.string.add_transaction_continue),
             enabled = form.hasAmount,
             accent = accent,
             onAccent = onAccent,
@@ -488,6 +492,7 @@ private fun PartyStep(
     onEditAmount: () -> Unit,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val nameFocus = remember { FocusRequester() }
@@ -521,9 +526,9 @@ private fun PartyStep(
 
             Text(
                 text = if (form.isDebt) {
-                    tr(isPersian, "به چه کسی بدهکاری؟", "Who do you owe?")
+                    resources.getString(R.string.add_debt_credit_who_do_you_owe)
                 } else {
-                    tr(isPersian, "از چه کسی طلب داری؟", "Who owes you?")
+                    resources.getString(R.string.add_debt_credit_who_owes_you)
                 },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
@@ -546,7 +551,7 @@ private fun PartyStep(
             if (suggestions.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = tr(isPersian, "نام‌های قبلی", "Previous names"),
+                    text = resources.getString(R.string.add_debt_credit_previous_names),
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant
                 )
@@ -566,7 +571,7 @@ private fun PartyStep(
         Spacer(Modifier.height(8.dp))
 
         PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
+            text = resources.getString(R.string.add_transaction_continue),
             enabled = true,
             accent = accent,
             onAccent = onAccent,
@@ -598,11 +603,12 @@ private fun PlanStep(
     onEditAmount: () -> Unit,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     // خطای قسط فقط بعد از زدن «ادامه» با قسط نامعتبر نشان داده می‌شود.
     var showPlanError by remember { mutableStateOf(false) }
-    val planError = form.planError(isPersian)
+    val planError = form.planError(resources, isPersian)
 
     Column(
         modifier = Modifier
@@ -625,7 +631,7 @@ private fun PlanStep(
             Spacer(Modifier.height(20.dp))
 
             Text(
-                text = tr(isPersian, "چطور تسویه می‌شه؟", "How will it be settled?"),
+                text = resources.getString(R.string.add_debt_credit_how_will_it_be_settled),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface
@@ -646,7 +652,7 @@ private fun PlanStep(
         Spacer(Modifier.height(8.dp))
 
         PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
+            text = resources.getString(R.string.add_transaction_continue),
             enabled = true,
             accent = accent,
             onAccent = onAccent,
@@ -681,18 +687,15 @@ private fun ReviewStep(
     onEditPlan: () -> Unit,
     onConfirm: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     var noteOpen by rememberSaveable { mutableStateOf(form.note.isNotBlank()) }
     val words = amountInWords(form.amountValue, currencyUnit, isPersian)
 
     val planValue = if (form.isMonthly) {
-        tr(
-            isPersian,
-            "اقساطی · ماهی ${formatSuccessAmount(form.monthlyValue, currencyUnit, true)}",
-            "Installments · ${formatSuccessAmount(form.monthlyValue, currencyUnit, false)}/month"
-        )
+        resources.getString(R.string.add_debt_credit_installments_month, formatSuccessAmount(form.monthlyValue, currencyUnit, false), formatSuccessAmount(form.monthlyValue, currencyUnit, true))
     } else {
-        tr(isPersian, "یک‌جا", "One-time")
+        resources.getString(R.string.add_debt_credit_one_time)
     }
     val encodedDay = DueDay.encode(form.dueDay.coerceIn(1, 31), isPersian)
     val lastInstallment = if (form.isMonthly) {
@@ -703,7 +706,7 @@ private fun ReviewStep(
     val scheduleLabel: String
     val scheduleValue: String
     if (form.isMonthly) {
-        scheduleLabel = tr(isPersian, "قسط‌ها", "Schedule")
+        scheduleLabel = resources.getString(R.string.add_debt_credit_schedule)
         val count = installmentCount(form.amountValue, form.monthlyValue)
         val dayText = localDigits(form.dueDay.toLong(), isPersian)
         scheduleValue = tr(
@@ -714,11 +717,11 @@ private fun ReviewStep(
                     " ($count)"
         )
     } else {
-        scheduleLabel = tr(isPersian, "مهلت تسویه", "Due date")
+        scheduleLabel = resources.getString(R.string.add_debt_credit_due_date)
         scheduleValue = if (form.dueMillis > 0L) {
             formatDueDate(form.dueMillis, isPersian)
         } else {
-            tr(isPersian, "بدون مهلت", "No due date")
+            resources.getString(R.string.add_debt_credit_no_due_date)
         }
     }
 
@@ -733,7 +736,7 @@ private fun ReviewStep(
                 .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = tr(isPersian, "همه‌چی درسته؟", "Look good?"),
+                text = resources.getString(R.string.add_transaction_look_good),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface
@@ -753,7 +756,7 @@ private fun ReviewStep(
                     .padding(vertical = 24.dp, horizontal = 16.dp)
             ) {
                 Text(
-                    text = if (form.isDebt) tr(isPersian, "بدهی", "Debt") else tr(isPersian, "طلب", "Credit"),
+                    text = if (form.isDebt) resources.getString(R.string.add_debt_credit_debt) else resources.getString(R.string.add_debt_credit_credit),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = accent
@@ -780,13 +783,13 @@ private fun ReviewStep(
             Spacer(Modifier.height(12.dp))
 
             ReviewRow(
-                label = tr(isPersian, "طرف حساب", "Person"),
+                label = resources.getString(R.string.add_debt_credit_person),
                 value = form.name.trim(),
                 leading = "👤",
                 onClick = onEditParty
             )
             ReviewRow(
-                label = tr(isPersian, "تسویه", "Settlement"),
+                label = resources.getString(R.string.add_debt_credit_settlement),
                 value = planValue,
                 onClick = onEditPlan
             )
@@ -801,7 +804,7 @@ private fun ReviewStep(
 
             if (!noteOpen) {
                 Text(
-                    text = tr(isPersian, "＋ افزودن یادداشت", "＋ Add a note"),
+                    text = resources.getString(R.string.add_transaction_add_a_note),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = accent,
@@ -847,7 +850,7 @@ private fun ReviewStep(
         Spacer(Modifier.height(12.dp))
 
         SwipeToConfirmButton(
-            text = tr(isPersian, "برای ثبت بکشید", "Swipe to save"),
+            text = resources.getString(R.string.add_transaction_swipe_to_save),
             isPersian = isPersian,
             resetTrigger = canSave,
             onConfirm = onConfirm,
@@ -869,6 +872,7 @@ private fun BalanceToggleCard(
     isPersian: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     Row(
@@ -883,7 +887,7 @@ private fun BalanceToggleCard(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = tr(isPersian, "در موجودی حساب هم ثبت شود", "Also record it in my balance"),
+                text = resources.getString(R.string.add_debt_credit_also_record_it_in_my),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.onSurface
@@ -891,21 +895,9 @@ private fun BalanceToggleCard(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = when {
-                    !checked -> tr(
-                        isPersian,
-                        "فقط به‌عنوان بدهی/طلب ثبت می‌شود و موجودی تغییر نمی‌کند",
-                        "Only recorded as a debt/credit; your balance won't change"
-                    )
-                    isDebt -> tr(
-                        isPersian,
-                        "مبلغ به موجودی حساب اضافه می‌شود",
-                        "The amount will be added to your balance"
-                    )
-                    else -> tr(
-                        isPersian,
-                        "مبلغ از موجودی حساب کسر می‌شود",
-                        "The amount will be deducted from your balance"
-                    )
+                    !checked -> resources.getString(R.string.add_debt_credit_only_recorded_as_a_debt)
+                    isDebt -> resources.getString(R.string.add_debt_credit_the_amount_will_be_added)
+                    else -> resources.getString(R.string.add_debt_credit_the_amount_will_be_deducted)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant
@@ -931,6 +923,7 @@ private fun SimilarRecordsCard(
     currencyUnit: String,
     isPersian: Boolean
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     val warn = scheme.tertiary
@@ -943,31 +936,23 @@ private fun SimilarRecordsCard(
             .padding(14.dp)
     ) {
         Text(
-            text = tr(isPersian, "مورد مشابه پیدا شد", "A similar record exists"),
+            text = resources.getString(R.string.add_debt_credit_a_similar_record_exists),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = warn
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = tr(
-                isPersian,
-                "قبلاً یک یا چند بدهی/طلب با نام «$name» ثبت شده. با ثبت، این مورد به‌عنوان یک مورد جدید اضافه می‌شود.",
-                "One or more records named “$name” already exist. Saving adds this as a new record."
-            ),
+            text = resources.getString(R.string.add_debt_credit_one_or_more_records_named, name),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant
         )
         matches.take(3).forEach { existing ->
             val remaining = (existing.totalAmount - existing.paidAmount).coerceAtLeast(0L)
-            val kind = if (existing.type == "DEBT") tr(isPersian, "بدهی", "Debt") else tr(isPersian, "طلب", "Credit")
+            val kind = if (existing.type == "DEBT") resources.getString(R.string.add_debt_credit_debt) else resources.getString(R.string.add_debt_credit_credit)
             Spacer(Modifier.height(6.dp))
             Text(
-                text = tr(
-                    isPersian,
-                    "$kind · کل ${formatSuccessAmountFromToman(existing.totalAmount, currencyUnit, true)} · مانده ${formatSuccessAmountFromToman(remaining, currencyUnit, true)}",
-                    "$kind · total ${formatSuccessAmountFromToman(existing.totalAmount, currencyUnit, false)} · remaining ${formatSuccessAmountFromToman(remaining, currencyUnit, false)}"
-                ),
+                text = resources.getString(R.string.add_debt_credit_total_remaining, kind, formatSuccessAmountFromToman(existing.totalAmount, currencyUnit, false), formatSuccessAmountFromToman(remaining, currencyUnit, false), formatSuccessAmountFromToman(existing.totalAmount, currencyUnit, true), formatSuccessAmountFromToman(remaining, currencyUnit, true)),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Medium,
                 color = scheme.onSurface

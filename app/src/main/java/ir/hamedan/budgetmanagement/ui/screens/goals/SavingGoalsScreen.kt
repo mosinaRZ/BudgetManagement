@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.goals
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.AppSpacing
@@ -137,6 +139,7 @@ fun SavingGoalsScreen(
     onEditGoalClick: (goalId: String) -> Unit = {},
     viewModel: SavingGoalsViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val isPersian = remember { LocaleHelper.getLanguage(context) == "fa" }
@@ -210,14 +213,14 @@ fun SavingGoalsScreen(
                                 .padding(20.dp)
                         ) {
                             Text(
-                                text = if (isPersian) "مجموع ذخیره شده" else "Total Savings",
+                                text = resources.getString(R.string.saving_goals_total_savings),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(8.dp))
 
                             val displayedSaved = if (currencyUnit == "IRR") totalSaved * 10 else totalSaved
-                            val currencyText = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "Toman")
+                            val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
 
                             CountUpText(
                                 target = displayedSaved.toLong(),
@@ -250,7 +253,7 @@ fun SavingGoalsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = if (isPersian) "هدف کلی:" else "Total Target:",
+                                    text = resources.getString(R.string.saving_goals_total_target),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -288,16 +291,14 @@ fun SavingGoalsScreen(
                                 Icon(painterResource(R.drawable.ic_goal), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = if (isPersian) "هنوز هیچ قلکی نساختی!" else "No Savings Goals Yet!",
+                                    text = resources.getString(R.string.saving_goals_no_savings_goals_yet),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = if (isPersian) "برای پس‌انداز هدفمند (خرید ماشین، سفر، لپ‌تاپ و...) همین الان اولین قلکت رو بساز."
-                                    else
-                                        "Start saving for your dreams (car, travel, tech) by creating your first goal.",
+                                    text = resources.getString(R.string.saving_goals_start_saving_for_your_dreams),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -311,7 +312,7 @@ fun SavingGoalsScreen(
                                     Icon(Icons.Default.Add, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (isPersian) "ساخت اولین قلک" else "Create First Goal",
+                                        text = resources.getString(R.string.saving_goals_create_first_goal),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -337,9 +338,9 @@ fun SavingGoalsScreen(
 
         // ------------------ Floating Header ------------------
         AppBackTopBar(
-            title = if (isPersian) "مدیریت قلک‌ها" else "Savings Goals",
+            title = resources.getString(R.string.saving_goals_savings_goals),
             onBack = onBackClick,
-            backContentDescription = if (isPersian) "بازگشت" else "Back",
+            backContentDescription = resources.getString(R.string.add_back),
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -376,7 +377,7 @@ fun SavingGoalsScreen(
         // دیالوگ واریز
         goalForDeposit?.let { goal ->
             AmountActionDialog(
-                title = if (isPersian) "واریز به «${goal.title}»" else "Deposit to '${goal.title}'",
+                title = resources.getString(R.string.saving_goals_deposit_to, goal.title),
                 isPersian = isPersian,
                 currencyUnit = currencyUnit,
                 isDeposit = true,
@@ -394,7 +395,7 @@ fun SavingGoalsScreen(
         // دیالوگ برداشت
         goalForWithdraw?.let { goal ->
             AmountActionDialog(
-                title = if (isPersian) "برداشت از «${goal.title}»" else "Withdraw from '${goal.title}'",
+                title = resources.getString(R.string.saving_goals_withdraw_from, goal.title),
                 isPersian = isPersian,
                 currencyUnit = currencyUnit,
                 isDeposit = false,
@@ -425,11 +426,7 @@ fun SavingGoalsScreen(
             val dialogShape = RoundedCornerShape(28.dp)
             val hasBalance = goal.currentAmount > 0L
             val displayBalance = if (currencyUnit == "IRR") goal.currentAmount * 10L else goal.currentAmount
-            val currencyText = if (isPersian) {
-                if (currencyUnit == "IRR") "ریال" else "تومان"
-            } else {
-                if (currencyUnit == "IRR") "Rial" else "Toman"
-            }
+            val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
 
             val cancelWeight by animateFloatAsState(
                 targetValue = if (isPressed) 0.001f else 1f,
@@ -446,8 +443,8 @@ fun SavingGoalsScreen(
                 goalToDelete = null
                 coroutineScope.launch {
                     val result = snackbarHostState.showSnackbar(
-                        message = if (isPersian) "قلک «${targetGoal.title}» حذف شد" else "Goal '${targetGoal.title}' deleted",
-                        actionLabel = if (isPersian) "بازگردانی" else "Undo",
+                        message = resources.getString(R.string.saving_goals_goal_deleted, targetGoal.title),
+                        actionLabel = resources.getString(R.string.budget_limit_undo),
                         duration = SnackbarDuration.Indefinite
                     )
                     if (result == SnackbarResult.ActionPerformed) {
@@ -493,7 +490,7 @@ fun SavingGoalsScreen(
                         }
 
                         Text(
-                            text = if (isPersian) "حذف قلک" else "Delete Goal",
+                            text = resources.getString(R.string.saving_goals_delete_goal),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -501,10 +498,7 @@ fun SavingGoalsScreen(
 
                         if (hasBalance) {
                             Text(
-                                text = if (isPersian)
-                                    "قلک «${goal.title}» موجودی دارد. قبل از حذف مشخص کنید این مبلغ به تراز کل برگردد یا خیر."
-                                else
-                                    "'${goal.title}' has a balance. Choose whether it should be returned to the total balance before deletion.",
+                                text = resources.getString(R.string.saving_goals_has_a_balance_choose_whether, goal.title),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -521,7 +515,7 @@ fun SavingGoalsScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = if (isPersian) "موجودی قلک" else "Goal balance",
+                                        text = resources.getString(R.string.saving_goals_goal_balance),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -542,8 +536,8 @@ fun SavingGoalsScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 HoldToConfirmButton(
-                                    label = if (isPersian) "افزودن به تراز و حذف" else "Add to balance & delete",
-                                    holdingLabel = if (isPersian) "در حال حذف..." else "Deleting...",
+                                    label = resources.getString(R.string.saving_goals_add_to_balance_delete),
+                                    holdingLabel = resources.getString(R.string.budget_limit_deleting),
                                     icon = Icons.Default.Delete,
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -553,8 +547,8 @@ fun SavingGoalsScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 HoldToConfirmButton(
-                                    label = if (isPersian) "حذف بدون افزودن به تراز" else "Delete without adding to balance",
-                                    holdingLabel = if (isPersian) "در حال حذف..." else "Deleting...",
+                                    label = resources.getString(R.string.saving_goals_delete_without_adding_to_balance),
+                                    holdingLabel = resources.getString(R.string.budget_limit_deleting),
                                     icon = Icons.Default.Delete,
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError,
@@ -566,27 +560,24 @@ fun SavingGoalsScreen(
                                 OutlinedButton(
                                     onClick = { goalToDelete = null },
                                     enabled = !isPressed,
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text(if (isPersian) "انصراف" else "Cancel", maxLines = 1)
+                                    Text(resources.getString(R.string.biometric_reminder_sheet_cancel), maxLines = 1)
                                 }
                             }
 
                             Text(
-                                text = if (isPersian) "برای تأیید، دکمه‌ی حذف را نگه دارید" else "Press and hold a delete button to confirm",
+                                text = resources.getString(R.string.saving_goals_press_and_hold_a_delete),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                                 textAlign = TextAlign.Center
                             )
                         } else {
                             Text(
-                                text = if (isPersian)
-                                    "آیا از حذف قلک «${goal.title}» اطمینان دارید؟"
-                                else
-                                    "Are you sure you want to delete '${goal.title}'?",
+                                text = resources.getString(R.string.saving_goals_are_you_sure_you_want, goal.title),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -601,7 +592,7 @@ fun SavingGoalsScreen(
                                         onClick = { goalToDelete = null },
                                         modifier = Modifier
                                             .weight(cancelWeight)
-                                            .height(48.dp)
+                                            .heightIn(min = 48.dp)
                                             .padding(end = (12 * cancelWeight).dp),
                                         shape = RoundedCornerShape(16.dp),
                                         enabled = !isPressed
@@ -612,14 +603,14 @@ fun SavingGoalsScreen(
                                         ) {
                                             Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(if (isPersian) "انصراف" else "Cancel", maxLines = 1)
+                                            Text(resources.getString(R.string.biometric_reminder_sheet_cancel), maxLines = 1)
                                         }
                                     }
                                 }
 
                                 HoldToConfirmButton(
-                                    label = if (isPersian) "حذف" else "Hold to Delete",
-                                    holdingLabel = if (isPersian) "در حال حذف..." else "Deleting...",
+                                    label = resources.getString(R.string.saving_goals_hold_to_delete),
+                                    holdingLabel = resources.getString(R.string.budget_limit_deleting),
                                     icon = Icons.Default.Delete,
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError,
@@ -729,13 +720,14 @@ fun SavingGoalItemCard(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val cardShape = RoundedCornerShape(20.dp)
 
     val progress = if (goal.targetAmount > 0L) (goal.currentAmount.toDouble() / goal.targetAmount.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
     val animatedProgress by animateFloatAsState(targetValue = progress, label = "GoalProgress")
     val percentText = (progress * 100).toInt()
 
-    val currencyText = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "Toman")
+    val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
     val currentDisp = if (currencyUnit == "IRR") goal.currentAmount * 10 else goal.currentAmount
     val targetDisp = if (currencyUnit == "IRR") goal.targetAmount * 10 else goal.targetAmount
 
@@ -767,7 +759,7 @@ fun SavingGoalItemCard(
                 }
 
                 Row {
-                    IconButton(onClick = onEditClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onEditClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = "Edit",
@@ -775,7 +767,7 @@ fun SavingGoalItemCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete",
@@ -823,8 +815,7 @@ fun SavingGoalItemCard(
                     target = monthlyDisp.toLong(),
                     key = "goals.card.${goal.id}.monthly.$currencyUnit",
                     format = { v ->
-                        if (isPersian) "مبلغ ماهانه: ${numberFormatter.format(v)} $currencyText"
-                        else "Monthly: ${numberFormatter.format(v)} $currencyText"
+                        resources.getString(R.string.saving_goals_monthly, numberFormatter.format(v), currencyText)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -834,10 +825,7 @@ fun SavingGoalItemCard(
                         .get(java.util.Calendar.DAY_OF_MONTH)
                 }
                 Text(
-                    text = if (isPersian)
-                        "روز واریز ماهانه: ${numberFormatter.format(scheduledDay)} هر ماه (در ماه‌های کوتاه، روز آخر ماه)"
-                    else
-                        "Monthly deposit day: ${scheduledDay} of each month (last day in shorter months)",
+                    text = resources.getString(R.string.saving_goals_monthly_deposit_day_of_each, scheduledDay, numberFormatter.format(scheduledDay)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -855,7 +843,7 @@ fun SavingGoalItemCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isPersian) "واریز" else "Deposit", style = MaterialTheme.typography.bodySmall)
+                    Text(resources.getString(R.string.saving_goals_deposit), style = MaterialTheme.typography.bodySmall)
                 }
 
                 OutlinedButton(
@@ -865,7 +853,7 @@ fun SavingGoalItemCard(
                 ) {
                     Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isPersian) "برداشت" else "Withdraw", style = MaterialTheme.typography.bodySmall)
+                    Text(resources.getString(R.string.saving_goals_withdraw), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -882,6 +870,7 @@ fun AmountActionDialog(
     onDismiss: () -> Unit,
     onConfirm: (amount: Long) -> Unit
 ) {
+    val resources = LocalResources.current
     val maxDigits = 12
     val initialRaw = remember(initialAmount, currencyUnit) {
         if (initialAmount <= 0) ""
@@ -939,8 +928,7 @@ fun AmountActionDialog(
                     textAlign = TextAlign.Center
                 )
 
-                val labelCurrency = if (isPersian) (if (currencyUnit == "IRR") "مبلغ (ریال)" else "مبلغ (تومان)")
-                else (if (currencyUnit == "IRR") "Amount (Rial)" else "Amount (Toman)")
+                val labelCurrency = if (currencyUnit == "IRR") (resources.getString(R.string.saving_goals_amount_rial)) else (resources.getString(R.string.saving_goals_amount_toman))
 
                 OutlinedTextField(
                     value = rawAmount,
@@ -966,13 +954,13 @@ fun AmountActionDialog(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isPersian) "انصراف" else "Cancel")
+                            Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
                         }
                     }
 
@@ -985,7 +973,7 @@ fun AmountActionDialog(
                         enabled = (rawAmount.toLongOrNull() ?: 0L) > 0L,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isDeposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                         ),
@@ -994,7 +982,7 @@ fun AmountActionDialog(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isPersian) "تایید" else "Confirm", fontWeight = FontWeight.Bold)
+                            Text(resources.getString(R.string.saving_goals_confirm), fontWeight = FontWeight.Bold)
                         }
                     }
                 }

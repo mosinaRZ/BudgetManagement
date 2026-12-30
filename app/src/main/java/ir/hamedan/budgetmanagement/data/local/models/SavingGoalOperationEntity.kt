@@ -14,7 +14,7 @@ import java.util.UUID
  */
 @Entity(
     tableName = "saving_goal_operations",
-    indices = [Index(value = ["goalId"]), Index(value = ["createdAt"])]
+    indices = [Index(value = ["goalId"]), Index(value = ["createdAt"]), Index(value = ["transactionId"])]
 )
 data class SavingGoalOperationEntity(
     @PrimaryKey
@@ -25,5 +25,7 @@ data class SavingGoalOperationEntity(
     /** BASELINE is used to bootstrap legacy aggregate values exactly once. */
     val operationType: String = "DELTA",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = createdAt
+    val updatedAt: Long = createdAt,
+    /** The transaction that moved the money, when money moved. Absent on records from 1.2.1. */
+    val transactionId: String? = null
 )

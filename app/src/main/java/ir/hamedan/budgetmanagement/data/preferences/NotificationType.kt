@@ -1,281 +1,218 @@
 package ir.hamedan.budgetmanagement.data.preferences
+import androidx.annotation.StringRes
+import ir.hamedan.budgetmanagement.R
 
 enum class NotificationCategory(
-    val titleFa: String,
-    val titleEn: String
+    @StringRes val titleRes: Int
 ) {
-    TRANSACTIONS("تراکنش‌ها", "Transactions"),
-    CATEGORIES("دسته‌بندی‌ها", "Categories"),
-    BUDGET("محدودیت بودجه", "Budget Limits"),
-    GOALS("اهداف پس‌انداز", "Saving Goals"),
-    DEBT_CREDIT("بدهی و طلب", "Debt & Credit"),
-    REMINDERS("یادآوری‌ها", "Reminders"),
-    SECURITY("امنیت حساب", "Account Security"),
-    SYSTEM("سیستم", "System")
+    TRANSACTIONS(R.string.notification_type_transactions),
+    CATEGORIES(R.string.notification_type_categories),
+    BUDGET(R.string.notification_type_budget_limits),
+    GOALS(R.string.notification_type_saving_goals),
+    DEBT_CREDIT(R.string.notification_type_debt_credit),
+    REMINDERS(R.string.notification_type_reminders),
+    SECURITY(R.string.notification_type_account_security),
+    SYSTEM(R.string.notification_type_system)
 }
 
 enum class NotificationType(
     val category: NotificationCategory,
-    val titleFa: String,
-    val titleEn: String,
-    val descriptionFa: String,
-    val descriptionEn: String,
+    @StringRes val titleRes: Int,
+    @StringRes val descriptionRes: Int,
     val defaultEnabled: Boolean
 ) {
     TRANSACTION_ADD(
         NotificationCategory.TRANSACTIONS,
-        "ثبت تراکنش جدید",
-        "New Transaction Added",
-        "وقتی تراکنش جدیدی ثبت می‌کنید.",
-        "When you add a new transaction.",
+        R.string.notification_type_new_transaction_added,
+        R.string.notification_type_when_you_add_a_new,
         defaultEnabled = false
     ),
     TRANSACTION_EDIT(
         NotificationCategory.TRANSACTIONS,
-        "ویرایش تراکنش",
-        "Transaction Updated",
-        "وقتی تراکنشی را ویرایش می‌کنید.",
-        "When you edit a transaction.",
+        R.string.notification_type_transaction_updated,
+        R.string.notification_type_when_you_edit_a_transaction,
         defaultEnabled = false
     ),
     TRANSACTION_DELETE(
         NotificationCategory.TRANSACTIONS,
-        "حذف تراکنش",
-        "Transaction Deleted",
-        "وقتی تراکنشی را حذف می‌کنید.",
-        "When you delete a transaction.",
+        R.string.notification_type_transaction_deleted,
+        R.string.notification_type_when_you_delete_a_transaction,
         defaultEnabled = false
     ),
     TRANSACTION_CATEGORY_CHANGE(
         NotificationCategory.TRANSACTIONS,
-        "تغییر دسته‌بندی تراکنش‌ها",
-        "Transactions Category Changed",
-        "وقتی حذف دسته‌بندی، تراکنش‌ها را جابه‌جا می‌کند.",
-        "When deleting a category moves its transactions.",
+        R.string.notification_type_transactions_category_changed,
+        R.string.notification_type_when_deleting_a_category_moves,
         defaultEnabled = false
     ),
 
     CATEGORY_ADD(
         NotificationCategory.CATEGORIES,
-        "افزودن دسته‌بندی",
-        "Category Added",
-        "وقتی دسته‌بندی جدیدی ایجاد می‌کنید.",
-        "When you create a new category.",
+        R.string.notification_type_category_added,
+        R.string.notification_type_when_you_create_a_new,
         defaultEnabled = false
     ),
     CATEGORY_UPDATE(
         NotificationCategory.CATEGORIES,
-        "ویرایش دسته‌بندی",
-        "Category Updated",
-        "وقتی دسته‌بندی را ویرایش می‌کنید.",
-        "When you edit a category.",
+        R.string.notification_type_category_updated,
+        R.string.notification_type_when_you_edit_a_category,
         defaultEnabled = false
     ),
     CATEGORY_DELETE(
         NotificationCategory.CATEGORIES,
-        "حذف دسته‌بندی",
-        "Category Deleted",
-        "وقتی دسته‌بندی را حذف می‌کنید.",
-        "When you delete a category.",
+        R.string.notification_type_category_deleted,
+        R.string.notification_type_when_you_delete_a_category,
         defaultEnabled = false
     ),
 
     BUDGET_THRESHOLD(
         NotificationCategory.BUDGET,
-        "هشدار سقف بودجه",
-        "Budget Limit Alert",
-        "وقتی مصرف یک دسته به ۵۰٪، ۸۰٪ یا ۱۰۰٪ سقف می‌رسد.",
-        "When a category reaches 50%, 80%, or 100% of its budget.",
+        R.string.notification_type_budget_limit_alert,
+        R.string.notification_type_when_a_category_reaches_50,
         defaultEnabled = true
     ),
     BUDGET_ADD(
         NotificationCategory.BUDGET,
-        "ثبت محدودیت بودجه",
-        "Budget Limit Added",
-        "وقتی محدودیت بودجه جدیدی تعریف می‌کنید.",
-        "When you set a new budget limit.",
+        R.string.notification_type_budget_limit_added,
+        R.string.notification_type_when_you_set_a_new,
         defaultEnabled = false
     ),
     BUDGET_STATUS_CHANGE(
         NotificationCategory.BUDGET,
-        "تغییر وضعیت محدودیت",
-        "Budget Limit Status Changed",
-        "وقتی محدودیت بودجه را فعال یا غیرفعال می‌کنید.",
-        "When you enable or disable a budget limit.",
+        R.string.notification_type_budget_limit_status_changed,
+        R.string.notification_type_when_you_enable_or_disable,
         defaultEnabled = false
     ),
     BUDGET_DELETE(
         NotificationCategory.BUDGET,
-        "حذف محدودیت بودجه",
-        "Budget Limit Deleted",
-        "وقتی محدودیت بودجه را حذف می‌کنید.",
-        "When you delete a budget limit.",
+        R.string.notification_type_budget_limit_deleted,
+        R.string.notification_type_when_you_delete_a_budget,
         defaultEnabled = false
     ),
 
     GOAL_PROGRESS(
         NotificationCategory.GOALS,
-        "پیشرفت هدف پس‌انداز",
-        "Saving Goal Progress",
-        "وقتی به ۵۰٪، ۸۰٪ یا ۱۰۰٪ هدف پس‌انداز می‌رسید.",
-        "When you reach 50%, 80%, or 100% of a saving goal.",
+        R.string.notification_type_saving_goal_progress,
+        R.string.notification_type_when_you_reach_50_80,
         defaultEnabled = true
     ),
     GOAL_ADD(
         NotificationCategory.GOALS,
-        "ثبت هدف پس‌انداز",
-        "Saving Goal Added",
-        "وقتی هدف پس‌انداز جدیدی ایجاد می‌کنید.",
-        "When you create a new saving goal.",
+        R.string.notification_type_saving_goal_added,
+        R.string.notification_type_when_you_create_a_new_2,
         defaultEnabled = false
     ),
     GOAL_UPDATE(
         NotificationCategory.GOALS,
-        "ویرایش هدف پس‌انداز",
-        "Saving Goal Updated",
-        "وقتی هدف پس‌انداز را ویرایش می‌کنید.",
-        "When you edit a saving goal.",
+        R.string.notification_type_saving_goal_updated,
+        R.string.notification_type_when_you_edit_a_saving,
         defaultEnabled = false
     ),
     GOAL_DELETE(
         NotificationCategory.GOALS,
-        "حذف هدف پس‌انداز",
-        "Saving Goal Deleted",
-        "وقتی هدف پس‌انداز را حذف می‌کنید.",
-        "When you delete a saving goal.",
+        R.string.notification_type_saving_goal_deleted,
+        R.string.notification_type_when_you_delete_a_saving,
         defaultEnabled = false
     ),
     GOAL_DEPOSIT(
         NotificationCategory.GOALS,
-        "واریز به هدف",
-        "Deposit to Goal",
-        "وقتی به هدف پس‌انداز واریز می‌کنید.",
-        "When you deposit to a saving goal.",
+        R.string.notification_type_deposit_to_goal,
+        R.string.notification_type_when_you_deposit_to_a,
         defaultEnabled = false
     ),
     GOAL_WITHDRAW(
         NotificationCategory.GOALS,
-        "برداشت از هدف",
-        "Withdraw from Goal",
-        "وقتی از هدف پس‌انداز برداشت می‌کنید.",
-        "When you withdraw from a saving goal.",
+        R.string.notification_type_withdraw_from_goal,
+        R.string.notification_type_when_you_withdraw_from_a,
         defaultEnabled = false
     ),
     GOAL_AUTO_DEPOSIT(
         NotificationCategory.GOALS,
-        "واریز خودکار ماهانه",
-        "Auto Monthly Deposit",
-        "وقتی واریز خودکار ماهانه به قلک انجام یا ناموفق می‌شود.",
-        "When monthly auto-deposit to a goal succeeds or fails.",
+        R.string.notification_type_auto_monthly_deposit,
+        R.string.notification_type_when_monthly_auto_deposit_to,
         defaultEnabled = true
     ),
 
     DEBT_ADD(
         NotificationCategory.DEBT_CREDIT,
-        "ثبت بدهی/طلب",
-        "Debt/Credit Record Added",
-        "وقتی بدهی یا طلب جدیدی ثبت می‌کنید.",
-        "When you add a new debt or credit record.",
+        R.string.notification_type_debt_credit_record_added,
+        R.string.notification_type_when_you_add_a_new_2,
         defaultEnabled = false
     ),
     DEBT_PAYMENT(
         NotificationCategory.DEBT_CREDIT,
-        "پرداخت/دریافت بدهی/طلب",
-        "Debt/Credit Payment",
-        "وقتی بدهی پرداخت یا طلب دریافت می‌شود.",
-        "When you pay a debt or receive a credit.",
+        R.string.notification_type_debt_credit_payment,
+        R.string.notification_type_when_you_pay_a_debt,
         defaultEnabled = false
     ),
     DEBT_ADJUSTMENT(
         NotificationCategory.DEBT_CREDIT,
-        "اصلاح واریزی",
-        "Payment Adjustment",
-        "وقتی مبلغ واریزی بدهی/طلب اصلاح می‌شود.",
-        "When a debt/credit payment amount is adjusted.",
+        R.string.notification_type_payment_adjustment,
+        R.string.notification_type_when_a_debt_credit_payment,
         defaultEnabled = false
     ),
     DEBT_DELETE(
         NotificationCategory.DEBT_CREDIT,
-        "حذف بدهی/طلب",
-        "Debt/Credit Deleted",
-        "وقتی رکورد بدهی/طلب حذف می‌شود.",
-        "When a debt/credit record is deleted.",
+        R.string.notification_type_debt_credit_deleted,
+        R.string.notification_type_when_a_debt_credit_record,
         defaultEnabled = false
     ),
     DEBT_SETTLE(
         NotificationCategory.DEBT_CREDIT,
-        "تغییر وضعیت تسویه",
-        "Settlement Status Changed",
-        "وقتی وضعیت تسویه بدهی/طلب تغییر می‌کند.",
-        "When settlement status of a debt/credit changes.",
+        R.string.notification_type_settlement_status_changed,
+        R.string.notification_type_when_settlement_status_of_a,
         defaultEnabled = false
     ),
     DEBT_DUE_REMINDER(
         NotificationCategory.DEBT_CREDIT,
-        "یادآوری سررسید",
-        "Due Date Reminder",
-        "۱، ۳ یا ۷ روز قبل از سررسید بدهی/طلب.",
-        "1, 3, or 7 days before a debt/credit due date.",
+        R.string.notification_type_due_date_reminder,
+        R.string.notification_type_1_3_or_7_days,
         defaultEnabled = true
     ),
     DEBT_DUE_DATE_CHANGE(
         NotificationCategory.DEBT_CREDIT,
-        "تغییر تاریخ سررسید",
-        "Due Date Changed",
-        "وقتی تاریخ سررسید بدهی/طلب تغییر می‌کند.",
-        "When a debt/credit due date is changed.",
+        R.string.notification_type_due_date_changed,
+        R.string.notification_type_when_a_debt_credit_due,
         defaultEnabled = false
     ),
     DEBT_DUE_SETTLE(
         NotificationCategory.DEBT_CREDIT,
-        "تسویه از یادآوری",
-        "Settle from Reminder",
-        "وقتی از دیالوگ یادآوری، بدهی/طلب را تسویه می‌کنید.",
-        "When you settle from the due-date reminder dialog.",
+        R.string.notification_type_settle_from_reminder,
+        R.string.notification_type_when_you_settle_from_the,
         defaultEnabled = false
     ),
 
     INACTIVITY_REMINDER(
         NotificationCategory.REMINDERS,
-        "یادآوری عدم فعالیت",
-        "Inactivity Reminder",
-        "وقتی مدتی از برنامه استفاده نکرده‌اید.",
-        "When you haven't used the app for a while.",
+        R.string.notification_type_inactivity_reminder,
+        R.string.notification_type_when_you_haven_t_used,
         defaultEnabled = true
     ),
 
     PROFILE_OCCASION(
         NotificationCategory.SYSTEM,
-        "مناسبت‌های پروفایل",
-        "Profile Occasions",
-        "تبریک تولد و مناسبت‌های مرتبط با پروفایل.",
-        "Birthday and profile-related occasion messages.",
+        R.string.notification_type_profile_occasions,
+        R.string.notification_type_birthday_and_profile_related_occasion,
         defaultEnabled = true
     ),
 
     DEVICE_SIGN_IN(
         NotificationCategory.SECURITY,
-        "ورود از دستگاه جدید",
-        "New Device Sign-in",
-        "وقتی دستگاه جدیدی وارد حساب شما می‌شود.",
-        "When a new device signs in to your account.",
+        R.string.notification_type_new_device_sign_in,
+        R.string.notification_type_when_a_new_device_signs,
         defaultEnabled = true
     ),
     DEVICE_REMOVED(
         NotificationCategory.SECURITY,
-        "حذف دستگاه از حساب",
-        "Device Removed",
-        "وقتی دستگاهی از حساب شما حذف می‌شود، یا همین دستگاه حذف شود.",
-        "When a device is removed from your account, including this one.",
+        R.string.notification_type_device_removed,
+        R.string.notification_type_when_a_device_is_removed,
         defaultEnabled = true
     ),
 
     SETTINGS_CHANGED(
         NotificationCategory.SYSTEM,
-        "تغییر تنظیمات",
-        "Settings Changed",
-        "وقتی تنظیمات برنامه (واحد پول، امنیت و...) تغییر می‌کند.",
-        "When app settings (currency, security, etc.) are changed.",
+        R.string.notification_type_settings_changed,
+        R.string.notification_type_when_app_settings_currency_security,
         defaultEnabled = true
     );
 

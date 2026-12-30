@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.res.Configuration
 import android.text.Layout
@@ -148,6 +151,7 @@ private fun BalanceWidgetContent(
     amountsHidden: Boolean,
     palette: WidgetPalette
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val size = LocalSize.current
     val isTall = size.height.value >= TALL_WIDGET_MIN_HEIGHT_DP
@@ -166,9 +170,9 @@ private fun BalanceWidgetContent(
     }
     val heroUnit = unitLabel(currencyUnit, isPersian, short = false)
     val chipUnit = unitLabel(currencyUnit, isPersian, short = true)
-    val label = if (isPersian) "تراز کلی حساب" else "Total Account Balance"
+    val label = context.localizedResources().getString(R.string.balance_widget_total_account_balance)
 
-    val heroTexts = amountTexts(balance, currencyUnit, isPersian, formatter, amountsHidden, signed = true)
+    val heroTexts = amountTexts(resources, balance, currencyUnit, isPersian, formatter, amountsHidden, signed = true)
     val heroColor = if (balance >= 0) palette.primary else palette.error
 
     val hero = remember(heroTexts, heroUnit, heroColor, innerWidth, heroMaxSp, isPersian) {
@@ -232,11 +236,7 @@ private fun BalanceWidgetContent(
                             if (amountsHidden) R.drawable.ic_widget_visibility_off
                             else R.drawable.ic_widget_visibility
                         ),
-                        contentDescription = if (isPersian) {
-                            if (amountsHidden) "نمایش مبالغ" else "مخفی کردن مبالغ"
-                        } else {
-                            if (amountsHidden) "Show amounts" else "Hide amounts"
-                        },
+                        contentDescription = if (amountsHidden) (context.localizedResources().getString(R.string.balance_widget_show_amounts)) else (context.localizedResources().getString(R.string.balance_widget_hide_amounts)),
                         modifier = GlanceModifier.size(18.dp),
                         colorFilter = ColorFilter.tint(ColorProvider(palette.icon))
                     )
@@ -249,7 +249,7 @@ private fun BalanceWidgetContent(
             Image(
                 provider = ImageProvider(hero.bitmap),
                 contentDescription = if (amountsHidden) {
-                    if (isPersian) "$label: مخفی" else "$label: hidden"
+                    context.localizedResources().getString(R.string.balance_widget_hidden, label)
                 } else {
                     "$label: ${heroTexts.full} $heroUnit"
                 },
@@ -263,7 +263,7 @@ private fun BalanceWidgetContent(
                 Row(modifier = GlanceModifier.fillMaxWidth().height(CHIP_HEIGHT_DP.dp)) {
                     val chipWidth = (innerWidth - CHIP_GAP_DP) / 2f
                     SummaryChip(
-                        title = if (isPersian) "درآمد" else "Income",
+                        title = context.localizedResources().getString(R.string.balance_widget_income),
                         value = income,
                         color = palette.primary,
                         unit = chipUnit,
@@ -276,7 +276,7 @@ private fun BalanceWidgetContent(
                     )
                     Spacer(modifier = GlanceModifier.width(CHIP_GAP_DP.dp))
                     SummaryChip(
-                        title = if (isPersian) "هزینه" else "Expense",
+                        title = context.localizedResources().getString(R.string.balance_widget_expense),
                         value = expense,
                         color = palette.error,
                         unit = chipUnit,
@@ -306,8 +306,9 @@ private fun RowScope.SummaryChip(
     formatter: NumberFormat,
     palette: WidgetPalette
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
-    val texts = amountTexts(value, currencyUnit, isPersian, formatter, hidden, signed = false)
+    val texts = amountTexts(resources, value, currencyUnit, isPersian, formatter, hidden, signed = false)
     val rendered = remember(texts, unit, color, textWidthDp, isPersian) {
         WidgetTextRenderer.renderAmount(
             context = context,
@@ -407,6 +408,7 @@ private data class AmountTexts(val full: String, val compact: String)
  *  - حالت حریم خصوصی (ستاره)
  */
 private fun amountTexts(
+    resources: Resources,
     storageValue: Long,
     currencyUnit: String,
     isPersian: Boolean,
@@ -422,7 +424,7 @@ private fun amountTexts(
         val stars = "●".repeat(full.length.coerceIn(4, 9)).toList().joinToString("\u2009")
         return AmountTexts(stars, stars)
     }
-    return AmountTexts(full, "$sign${compactAmount(display, isPersian)}")
+    return AmountTexts(full, "$sign${compactAmount(resources, display, isPersian)}")
 }
 
 private fun unitLabel(currencyUnit: String, isPersian: Boolean, short: Boolean): String = when {
@@ -432,15 +434,15 @@ private fun unitLabel(currencyUnit: String, isPersian: Boolean, short: Boolean):
 }
 
 /** همان compactAmount در HomeScreen: ۱۲۵٬۰۰۰٬۰۰۰٬۰۰۰ ← «۱۲۵ میلیارد» / "125 B" */
-private fun compactAmount(value: Long, isPersian: Boolean): String {
+private fun compactAmount(resources: Resources, value: Long, isPersian: Boolean): String {
     val absValue = abs(value).toDouble()
     val formatter = NumberFormat.getNumberInstance(if (isPersian) Locale("fa", "IR") else Locale.US)
         .apply { maximumFractionDigits = 2 }
     val (divisor, suffix) = when {
-        absValue >= 1e12 -> 1e12 to (if (isPersian) "تریلیون" else "Tn")
-        absValue >= 1e9 -> 1e9 to (if (isPersian) "میلیارد" else "B")
-        absValue >= 1e6 -> 1e6 to (if (isPersian) "میلیون" else "M")
-        absValue >= 1e3 -> 1e3 to (if (isPersian) "هزار" else "K")
+        absValue >= 1e12 -> 1e12 to (resources.getString(R.string.balance_widget_tn))
+        absValue >= 1e9 -> 1e9 to (resources.getString(R.string.balance_widget_b))
+        absValue >= 1e6 -> 1e6 to (resources.getString(R.string.balance_widget_m))
+        absValue >= 1e3 -> 1e3 to (resources.getString(R.string.balance_widget_k))
         else -> return formatter.format(absValue)
     }
     return "${formatter.format(absValue / divisor)} $suffix"

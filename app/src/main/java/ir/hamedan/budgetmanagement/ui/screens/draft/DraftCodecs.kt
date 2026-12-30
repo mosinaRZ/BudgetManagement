@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.draft
 
+import android.content.res.Resources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.draft.Draft
 import ir.hamedan.budgetmanagement.data.draft.DraftMoney
 import ir.hamedan.budgetmanagement.data.draft.DraftType
@@ -99,7 +101,7 @@ internal object DraftCodecs {
         }
     }
 
-    fun applyLoan(form: DebtCreditFormState, d: JsonObject, currencyUnit: String) {
+    fun applyLoan(resources: Resources, form: DebtCreditFormState, d: JsonObject, currencyUnit: String) {
         val savedUnit = d.str("unit", currencyUnit)
         form.isDebt = d.bool("isDebt", true)
         form.amount = DraftMoney.convert(d.str("amount"), savedUnit, currencyUnit)
@@ -114,7 +116,7 @@ internal object DraftCodecs {
         var step = d.int("step").coerceIn(0, LOAN_LAST_STEP)
         if (step >= 1 && !form.hasAmount) step = 0
         if (step >= 2 && form.name.isBlank()) step = 1
-        if (step >= 3 && form.planError(false) != null) step = 2
+        if (step >= 3 && form.planError(resources, false) != null) step = 2
         form.step = step
     }
 
@@ -228,7 +230,7 @@ private fun amountText(raw: String, savedUnit: String, currentUnit: String, isPe
 
 private fun joinDetail(vararg parts: String): String = parts.filter { it.isNotBlank() }.joinToString(" · ")
 
-internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String): DraftSummary {
+internal fun describeDraft(resources: Resources, draft: Draft, isPersian: Boolean, currentUnit: String): DraftSummary {
     val d = draft.payload
     val savedUnit = d.str("unit", currentUnit)
     return when (draft.type) {
@@ -237,11 +239,7 @@ internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String
             val categoryKey = d.str("categoryKey")
             DraftSummary(
                 emoji = if (expense) "🧾" else "💰",
-                title = if (isPersian) {
-                    if (expense) "هزینه‌ی ناتمام" else "درآمد ناتمام"
-                } else {
-                    if (expense) "Unfinished expense" else "Unfinished income"
-                },
+                title = if (expense) (resources.getString(R.string.draft_codecs_unfinished_expense)) else (resources.getString(R.string.draft_codecs_unfinished_income)),
                 detail = joinDetail(
                     amountText(d.str("amount"), savedUnit, currentUnit, isPersian),
                     d.str("title").trim(),
@@ -254,11 +252,7 @@ internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String
             val debt = d.bool("isDebt", true)
             DraftSummary(
                 emoji = "🤝",
-                title = if (isPersian) {
-                    if (debt) "بدهی ناتمام" else "طلب ناتمام"
-                } else {
-                    if (debt) "Unfinished debt" else "Unfinished credit"
-                },
+                title = if (debt) (resources.getString(R.string.draft_codecs_unfinished_debt)) else (resources.getString(R.string.draft_codecs_unfinished_credit)),
                 detail = joinDetail(
                     d.str("name").trim(),
                     amountText(d.str("amount"), savedUnit, currentUnit, isPersian)
@@ -270,11 +264,7 @@ internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String
             val expense = draft.type == DraftType.CATEGORY_EXPENSE
             DraftSummary(
                 emoji = d.str("emoji").ifBlank { "🗂️" },
-                title = if (isPersian) {
-                    if (expense) "دسته‌ی هزینه‌ی ناتمام" else "دسته‌ی درآمد ناتمام"
-                } else {
-                    if (expense) "Unfinished expense category" else "Unfinished income category"
-                },
+                title = if (expense) (resources.getString(R.string.draft_codecs_unfinished_expense_category)) else (resources.getString(R.string.draft_codecs_unfinished_income_category)),
                 detail = d.str("title").trim()
             )
         }
@@ -288,7 +278,7 @@ internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String
             }
             DraftSummary(
                 emoji = "🎯",
-                title = if (isPersian) "سقف بودجه‌ی ناتمام" else "Unfinished budget limit",
+                title = resources.getString(R.string.draft_codecs_unfinished_budget_limit),
                 detail = joinDetail(
                     amountText(d.str("amount"), savedUnit, currentUnit, isPersian),
                     period
@@ -298,7 +288,7 @@ internal fun describeDraft(draft: Draft, isPersian: Boolean, currentUnit: String
 
         DraftType.SAVING_GOAL -> DraftSummary(
             emoji = d.str("icon").ifBlank { "🐷" },
-            title = if (isPersian) "قلک ناتمام" else "Unfinished savings goal",
+            title = resources.getString(R.string.draft_codecs_unfinished_savings_goal),
             detail = joinDetail(
                 d.str("title").trim(),
                 amountText(d.str("target"), savedUnit, currentUnit, isPersian)

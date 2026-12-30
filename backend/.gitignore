@@ -21,3 +21,7 @@ coverage.out
 *.swp
 .DS_Store
 Thumbs.db
+
+# backup output and off-site credentials
+deployments/backups/
+deployments/rclone/

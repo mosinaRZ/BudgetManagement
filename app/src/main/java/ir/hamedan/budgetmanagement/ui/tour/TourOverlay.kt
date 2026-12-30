@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.tour
 
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -330,6 +333,7 @@ private fun TourCard(
     onNext: () -> Unit,
     onSkip: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(28.dp)
     val buttonShape = RoundedCornerShape(16.dp)
@@ -371,13 +375,13 @@ private fun TourCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = step.section(isPersian),
+                    text = step.section(resources),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.primary
                 )
                 Text(
-                    text = step.title(isPersian),
+                    text = step.title(resources),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface
@@ -391,7 +395,7 @@ private fun TourCard(
         }
 
         Text(
-            text = step.body(isPersian),
+            text = step.body(resources),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant
         )
@@ -421,7 +425,7 @@ private fun TourCard(
         ) {
             if (!isLast) {
                 Text(
-                    text = if (isPersian) "رد کردن" else "Skip",
+                    text = resources.getString(R.string.onboarding_dialog_skip),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = scheme.onSurfaceVariant,
@@ -444,7 +448,7 @@ private fun TourCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = if (isPersian) "قبلی" else "Back",
+                        contentDescription = resources.getString(R.string.onboarding_dialog_back),
                         tint = scheme.onSurface,
                         modifier = Modifier.size(22.dp)
                     )
@@ -508,12 +512,12 @@ private fun slotIcon(slot: DockSlot): ImageVector = when (slot) {
     DockSlot.ADD -> Icons.Rounded.Add
 }
 
-private fun slotLabel(slot: DockSlot, isPersian: Boolean): String = when (slot) {
-    DockSlot.HOME -> if (isPersian) "خانه" else "Home"
-    DockSlot.TRANSACTIONS -> if (isPersian) "تراکنش‌ها" else "Transactions"
-    DockSlot.ANALYTICS -> if (isPersian) "آمار" else "Analytics"
-    DockSlot.SETTINGS -> if (isPersian) "تنظیمات" else "Settings"
-    DockSlot.ADD -> if (isPersian) "افزودن" else "Add"
+private fun slotLabel(resources: Resources, slot: DockSlot, isPersian: Boolean): String = when (slot) {
+    DockSlot.HOME -> resources.getString(R.string.tour_overlay_home)
+    DockSlot.TRANSACTIONS -> resources.getString(R.string.tour_overlay_transactions)
+    DockSlot.ANALYTICS -> resources.getString(R.string.tour_overlay_analytics)
+    DockSlot.SETTINGS -> resources.getString(R.string.settings_settings)
+    DockSlot.ADD -> resources.getString(R.string.main_activity_add)
 }
 
 private fun stepIcon(step: TourStep): ImageVector =
@@ -526,6 +530,7 @@ private fun stepIcon(step: TourStep): ImageVector =
  */
 @Composable
 private fun TourLocator(step: TourStep, isPersian: Boolean) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val overview = step.target == null
     val active = if (overview) null else slotOf(step.screen)
@@ -577,7 +582,7 @@ private fun TourLocator(step: TourStep, isPersian: Boolean) {
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = slotLabel(slot, isPersian),
+                        text = slotLabel(resources, slot, isPersian),
                         fontSize = 10.sp,
                         maxLines = 1,
                         fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
@@ -595,7 +600,7 @@ private fun TourLocator(step: TourStep, isPersian: Boolean) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = step.location(isPersian),
+                text = step.location(resources),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.primary

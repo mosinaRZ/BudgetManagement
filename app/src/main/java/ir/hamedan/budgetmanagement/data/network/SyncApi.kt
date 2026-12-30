@@ -23,8 +23,7 @@ class SyncApi(private val client: AuthenticatedApiClient) {
 
         val array = JSONArray()
         changes.forEach { change ->
-            array.put(
-                JSONObject()
+            val item = JSONObject()
                     .put("entityType", change.entityType)
                     .put("entityId", change.entityId)
                     .put("ciphertext", Base64.encodeToString(change.ciphertext, Base64.NO_WRAP))
@@ -33,13 +32,17 @@ class SyncApi(private val client: AuthenticatedApiClient) {
                     .put("isDeleted", change.isDeleted)
                     .put("updatedAt", ApiTime.toApi(change.updatedAt))
                     .put("encryptionKeyVersion", change.encryptionKeyVersion)
-            )
+            change.baseRevision?.let { item.put("baseRevision", it) }
+            array.put(item)
         }
         body.put("changes", array)
 
         val response = client.request("POST", "/api/v1/sync", body)
         if (response.statusCode !in 200..299) {
-            throw ApiException(response.statusCode, response.errorCode(), response.errorMessage("همگام‌سازی ناموفق بود."))
+            throw ApiException(
+                response.statusCode, response.errorCode(), response.errorMessage("همگام‌سازی ناموفق بود."),
+                retryAfterSeconds = response.retryAfterSeconds
+            )
         }
 
         val json = response.json()
@@ -48,8 +51,18 @@ class SyncApi(private val client: AuthenticatedApiClient) {
             conflicts = parseChanges(json.optJSONArray("conflicts")),
             nextCursor = json.optString("nextCursor").toLongOrNull() ?: cursor,
             hasMore = json.optBoolean("hasMore", false),
-            accepted = parseAccepted(json.optJSONArray("accepted"))
+            accepted = parseAccepted(json.optJSONArray("accepted")),
+            rejected = parseRejected(json.optJSONArray("rejected")),
+            remaining = if (json.has("remaining")) json.optLong("remaining") else null
         )
+    }
+
+    private fun parseRejected(array: JSONArray?): List<Rejected> {
+        if (array == null) return emptyList()
+        return List(array.length()) { i ->
+            val item = array.getJSONObject(i)
+            Rejected(item.getString("entityType"), item.getString("entityId"), item.getString("code"))
+        }
     }
 
     /** `null` means the server predates explicit acknowledgements. */
@@ -97,14 +110,21 @@ class SyncApi(private val client: AuthenticatedApiClient) {
         val isDeleted: Boolean,
         val updatedAt: Long,
         val serverRevision: Long = 0L,
-        val encryptionKeyVersion: Int = SyncContract.DEFAULT_KEY_VERSION
+        val encryptionKeyVersion: Int = SyncContract.DEFAULT_KEY_VERSION,
+        /** Server revision this edit was made on top of; lets the server detect concurrent edits. */
+        val baseRevision: Long? = null
     )
+
+    data class Rejected(val entityType: String, val entityId: String, val code: String)
 
     data class SyncResponse(
         val changes: List<SyncChange>,
         val conflicts: List<SyncChange>,
         val nextCursor: Long,
         val hasMore: Boolean,
-        val accepted: List<SyncAcks.Ack>? = null
+        val accepted: List<SyncAcks.Ack>? = null,
+        val rejected: List<Rejected> = emptyList(),
+        /** Records still to download after this page; null from older servers and on the last page. */
+        val remaining: Long? = null
     )
 }

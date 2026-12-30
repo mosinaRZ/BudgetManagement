@@ -9,7 +9,6 @@ import (
 
 	"github.com/mosinaRZ/finance-sync-backend/internal/domain/entity"
 	"github.com/mosinaRZ/finance-sync-backend/internal/domain/repository"
-	"golang.org/x/time/rate"
 
 	"github.com/mosinaRZ/finance-sync-backend/internal/interface/http/handler"
 	"github.com/mosinaRZ/finance-sync-backend/internal/interface/http/middleware"
@@ -55,14 +54,17 @@ func NewRouter(deps RouterDependencies) *chi.Mux {
 		store = middleware.NewMemoryRateLimitStore()
 	}
 	// All limiters share one store, so each needs its own key scope. Without it the first limiter
-	// to see a client creates the bucket and every other limiter silently reuses its parameters
-	// (the OTP limit used to be swallowed by the general public limit this way).
-	publicRateLimiter := middleware.NewRateLimiterWithStoreAndProxies("public", store, rate.Every(3*time.Second), 20, deps.TrustedProxyCIDRs)
-	protectedRateLimiter := middleware.NewRateLimiterWithStoreAndProxies("protected", store, rate.Every(6*time.Second), 10, deps.TrustedProxyCIDRs)
-	otpRateLimiter := middleware.NewRateLimiterWithStoreAndProxies("otp", store, rate.Every(30*time.Second), 3, deps.TrustedProxyCIDRs)
+	// to see a client creates the bucket and every other limiter silently reuses its parameters.
+	limits := limiterFactory{store: store, proxies: deps.TrustedProxyCIDRs}
+	publicRateLimiter := limits.limiter("public", budget{500 * time.Millisecond, 120})
+	protectedRateLimiter := limits.limiter("protected", budget{2 * time.Second, 30})
+	// Restoring an account pulls 100 records per request: 20,000 records are 200 requests, which
+	// this budget serves in under a minute. Each device has its own bucket under an account cap.
+	syncDeviceLimiter := limits.limiter("sync-device", budget{500 * time.Millisecond, 100})
+	syncAccountLimiter := limits.limiter("sync-account", budget{250 * time.Millisecond, 200})
 	// The admin console loads several panels at once and refreshes them, so it gets its own, more
 	// generous per-user budget instead of the tight one that protects ordinary client traffic.
-	adminRateLimiter := middleware.NewRateLimiterWithStoreAndProxies("admin", store, rate.Every(250*time.Millisecond), 40, deps.TrustedProxyCIDRs)
+	adminRateLimiter := limits.limiter("admin", budget{250 * time.Millisecond, 40})
 	presence := middleware.Presence(deps.DeviceRepository, 45*time.Second)
 	versionGate := middleware.MinAppVersion(deps.MinAppVersion)
 
@@ -83,44 +85,58 @@ func NewRouter(deps RouterDependencies) *chi.Mux {
 			r.Get("/licenses", deps.LegalHandler.Licenses)
 			r.Get("/account-deletion", deps.LegalHandler.AccountDeletion)
 		}
-
-		if deps.AuthHandler != nil {
-			r.Group(func(r chi.Router) {
-				r.Use(versionGate)
-				r.With(otpRateLimiter.LimitByIP).Post("/auth/otp/request", deps.AuthHandler.RequestOTP)
-				r.Post("/auth/register", deps.AuthHandler.Register)
-				r.Post("/auth/login/params", deps.AuthHandler.LoginParams)
-				r.Post("/auth/login", deps.AuthHandler.Login)
-				r.Post("/auth/refresh", deps.AuthHandler.Refresh)
-				r.Post("/auth/recovery/prepare", deps.AuthHandler.PrepareRecovery)
-				r.Post("/auth/password/reset", deps.AuthHandler.ResetPassword)
-				r.Post("/auth/logout", deps.AuthHandler.Logout)
-			})
-		}
 	})
+
+	if h := deps.AuthHandler; h != nil {
+		r.Group(func(r chi.Router) {
+			r.Use(versionGate)
+			// Every group has its own buckets, separate from the public routes above.
+			otp := limits.auth("otp", otpPolicy, middleware.SubjectDestination)
+			register := limits.auth("register", attemptPolicy, middleware.SubjectPhoneNumber)
+			login := limits.auth("login", attemptPolicy, middleware.SubjectIdentifier)
+			params := limits.auth("params", paramsPolicy, middleware.SubjectIdentifier)
+			refresh := limits.auth("refresh", sessionPolicy, middleware.SubjectRefreshToken)
+			logout := limits.auth("logout", sessionPolicy, middleware.SubjectRefreshToken)
+			prepare := limits.auth("recovery", attemptPolicy, middleware.SubjectChallenge)
+			reset := limits.auth("reset", attemptPolicy, middleware.SubjectRecovery)
+
+			r.With(otp...).Post("/auth/otp/request", h.RequestOTP)
+			r.With(register...).Post("/auth/register", h.Register)
+			r.With(params...).Post("/auth/login/params", h.LoginParams)
+			r.With(login...).Post("/auth/login", h.Login)
+			r.With(refresh...).Post("/auth/refresh", h.Refresh)
+			r.With(prepare...).Post("/auth/recovery/prepare", h.PrepareRecovery)
+			r.With(reset...).Post("/auth/password/reset", h.ResetPassword)
+			r.With(logout...).Post("/auth/logout", h.Logout)
+		})
+	}
 
 	r.Group(func(r chi.Router) {
 		r.Use(versionGate)
 		r.Use(middleware.AuthWithDevices(deps.JWTSecret, deps.UserRepository, deps.DeviceRepository))
-		r.Use(protectedRateLimiter.LimitByUser)
-		r.Use(presence)
 
-		if deps.AuthHandler != nil {
-			r.Post("/api/v1/auth/password/change", deps.AuthHandler.ChangePassword)
-			r.Get("/api/v1/account/profile", deps.AuthHandler.GetProfile)
-			r.Put("/api/v1/account/profile", deps.AuthHandler.UpdateProfile)
-			// POST (not DELETE) because the password must travel in the body and some HTTP
-			// clients, including Android's HttpURLConnection, do not send bodies with DELETE.
-			r.Post("/api/v1/account/delete", deps.AuthHandler.DeleteAccount)
-		}
 		if deps.SyncHandler != nil {
-			r.Post("/api/v1/sync", deps.SyncHandler.HandleSync)
+			r.With(syncDeviceLimiter.LimitByUserDevice, syncAccountLimiter.LimitByUser, presence).
+				Post("/api/v1/sync", deps.SyncHandler.HandleSync)
 		}
-		if deps.DeviceHandler != nil {
-			r.Get("/api/v1/devices", deps.DeviceHandler.List)
-			r.Get("/api/v1/devices/events", deps.DeviceHandler.Events)
-			r.Delete("/api/v1/devices/{deviceID}", deps.DeviceHandler.Revoke)
-		}
+		r.Group(func(r chi.Router) {
+			r.Use(protectedRateLimiter.LimitByUser)
+			r.Use(presence)
+
+			if deps.AuthHandler != nil {
+				r.Post("/api/v1/auth/password/change", deps.AuthHandler.ChangePassword)
+				r.Get("/api/v1/account/profile", deps.AuthHandler.GetProfile)
+				r.Put("/api/v1/account/profile", deps.AuthHandler.UpdateProfile)
+				// POST (not DELETE) because the password must travel in the body and some HTTP
+				// clients, including Android's HttpURLConnection, do not send bodies with DELETE.
+				r.Post("/api/v1/account/delete", deps.AuthHandler.DeleteAccount)
+			}
+			if deps.DeviceHandler != nil {
+				r.Get("/api/v1/devices", deps.DeviceHandler.List)
+				r.Get("/api/v1/devices/events", deps.DeviceHandler.Events)
+				r.Delete("/api/v1/devices/{deviceID}", deps.DeviceHandler.Revoke)
+			}
+		})
 	})
 
 	if deps.AdminHandler != nil || deps.AdminPanelHandler != nil {
@@ -131,9 +147,8 @@ func NewRouter(deps RouterDependencies) *chi.Mux {
 			r.Use(presence)
 			r.Route("/api/v1/admin", func(r chi.Router) {
 				r.Use(middleware.RequireRoles(entity.RoleAdmin))
-				if deps.AdminGate != nil {
-					r.Use(middleware.RequireActiveAdmin(deps.AdminGate))
-				}
+				// Fails closed: without a gate every admin request is refused.
+				r.Use(middleware.RequireActiveAdmin(deps.AdminGate))
 				if deps.AdminHandler != nil {
 					r.Put("/users/{userID}/role", deps.AdminHandler.UpdateUserRole)
 				}

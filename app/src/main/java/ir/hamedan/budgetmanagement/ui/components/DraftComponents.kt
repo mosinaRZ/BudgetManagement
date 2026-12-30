@@ -1,5 +1,9 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -282,16 +286,16 @@ fun rememberDraftSession(
 private fun draftAccentText(): Color =
     if (MaterialTheme.colorScheme.background.luminance() > 0.5f) Color(0xFF1F6B53) else MaterialTheme.colorScheme.primary
 
-private fun relativeTime(then: Long, isPersian: Boolean): String {
+private fun relativeTime(resources: Resources, then: Long, isPersian: Boolean): String {
     val minutes = ((System.currentTimeMillis() - then).coerceAtLeast(0L)) / 60_000L
     val hours = minutes / 60L
     val days = hours / 24L
     val nf = NumberFormat.getIntegerInstance(if (isPersian) Locale("fa", "IR") else Locale.US)
     return when {
-        minutes < 1L -> if (isPersian) "همین الان" else "Just now"
-        minutes < 60L -> if (isPersian) "${nf.format(minutes)} دقیقه پیش" else "${nf.format(minutes)} min ago"
-        hours < 24L -> if (isPersian) "${nf.format(hours)} ساعت پیش" else "${nf.format(hours)} h ago"
-        else -> if (isPersian) "${nf.format(days)} روز پیش" else "${nf.format(days)} d ago"
+        minutes < 1L -> resources.getString(R.string.draft_components_just_now)
+        minutes < 60L -> resources.getString(R.string.draft_components_min_ago, nf.format(minutes))
+        hours < 24L -> resources.getString(R.string.draft_components_h_ago, nf.format(hours))
+        else -> resources.getString(R.string.draft_components_d_ago, nf.format(days))
     }
 }
 
@@ -313,6 +317,7 @@ private fun DraftBadge(emoji: String, size: Int, modifier: Modifier = Modifier) 
 
 @Composable
 private fun DraftInfoCard(summary: DraftSummary, updatedAt: Long, isPersian: Boolean) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -343,7 +348,7 @@ private fun DraftInfoCard(summary: DraftSummary, updatedAt: Long, isPersian: Boo
                 )
             }
             Text(
-                text = relativeTime(updatedAt, isPersian),
+                text = relativeTime(resources, updatedAt, isPersian),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.onSurfaceVariant
             )
@@ -363,9 +368,10 @@ fun DraftResumeSheet(
     currencyUnit: String,
     onExit: () -> Unit
 ) {
+    val resources = LocalResources.current
     val draft = session.pendingDraft ?: return
     val colors = MaterialTheme.colorScheme
-    val summary = remember(draft, isPersian, currencyUnit) { describeDraft(draft, isPersian, currencyUnit) }
+    val summary = remember(draft, isPersian, currencyUnit) { describeDraft(resources, draft, isPersian, currencyUnit) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -385,7 +391,7 @@ fun DraftResumeSheet(
             DraftBadge(emoji = "📝", size = 68)
             Spacer(Modifier.height(16.dp))
             Text(
-                text = if (isPersian) "یه پیش‌نویس ناتمام داری" else "You have an unfinished draft",
+                text = resources.getString(R.string.draft_components_you_have_an_unfinished_draft),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -393,8 +399,7 @@ fun DraftResumeSheet(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (isPersian) "از همون‌جایی که ماندی ادامه بده و ثبتش کن، یا حذفش کن و از اول شروع کن."
-                else "Pick up where you left off and finish it, or delete it and start over.",
+                text = resources.getString(R.string.draft_components_pick_up_where_you_left),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant,
@@ -405,21 +410,21 @@ fun DraftResumeSheet(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { session.resume() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = if (isPersian) "ادامه‌ی پیش‌نویس" else "Continue draft",
+                    text = resources.getString(R.string.draft_components_continue_draft),
                     fontWeight = FontWeight.SemiBold
                 )
             }
             Spacer(Modifier.height(4.dp))
             TextButton(
                 onClick = { session.startFresh() },
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Text(
-                    text = if (isPersian) "حذف و شروع از اول" else "Delete and start over",
+                    text = resources.getString(R.string.draft_components_delete_and_start_over),
                     color = colors.error,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -432,6 +437,7 @@ fun DraftResumeSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
+    val resources = LocalResources.current
     if (!session.exitPromptVisible) return
     val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -453,7 +459,7 @@ fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
             DraftBadge(emoji = "💾", size = 68)
             Spacer(Modifier.height(16.dp))
             Text(
-                text = if (isPersian) "به‌عنوان پیش‌نویس ذخیره شود؟" else "Save as a draft?",
+                text = resources.getString(R.string.draft_components_save_as_a_draft),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -461,8 +467,7 @@ fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (isPersian) "چیزی که وارد کردی هنوز ثبت نشده. اگه ذخیره‌اش کنی، هر وقت خواستی می‌تونی ادامه بدی."
-                else "What you entered isn't recorded yet. Keep it as a draft and continue whenever you like.",
+                text = resources.getString(R.string.draft_components_what_you_entered_isn_t),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant,
@@ -471,11 +476,11 @@ fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = { session.saveAndClose() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Text(
-                    text = if (isPersian) "ذخیره و خروج" else "Save and exit",
+                    text = resources.getString(R.string.draft_components_save_and_exit),
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -487,10 +492,10 @@ fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
             ) {
                 TextButton(
                     onClick = { session.discardAndClose() },
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Text(
-                        text = if (isPersian) "حذف و خروج" else "Discard and exit",
+                        text = resources.getString(R.string.draft_components_discard_and_exit),
                         color = colors.error,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
@@ -498,10 +503,10 @@ fun DraftExitSheet(session: DraftSession, isPersian: Boolean) {
                 }
                 TextButton(
                     onClick = { session.keepEditing() },
-                    modifier = Modifier.weight(1f).height(48.dp)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
                     Text(
-                        text = if (isPersian) "ادامه‌ی ویرایش" else "Keep editing",
+                        text = resources.getString(R.string.draft_components_keep_editing),
                         color = draftAccentText(),
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
@@ -525,6 +530,7 @@ fun DraftsSection(
     onDelete: (DraftType) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     if (drafts.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     val accentText = draftAccentText()
@@ -534,7 +540,7 @@ fun DraftsSection(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = if (isPersian) "پیش‌نویس‌های ناتمام" else "Unfinished drafts",
+                text = resources.getString(R.string.draft_components_unfinished_drafts),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurface
@@ -554,7 +560,7 @@ fun DraftsSection(
 
         ordered.forEach { draft ->
             key(draft.type) {
-                val summary = remember(draft, isPersian, currencyUnit) { describeDraft(draft, isPersian, currencyUnit) }
+                val summary = remember(draft, isPersian, currencyUnit) { describeDraft(resources, draft, isPersian, currencyUnit) }
                 val shape = RoundedCornerShape(24.dp)
                 Row(
                     modifier = Modifier
@@ -592,13 +598,13 @@ fun DraftsSection(
                             )
                         }
                         Text(
-                            text = relativeTime(draft.updatedAt, isPersian),
+                            text = relativeTime(resources, draft.updatedAt, isPersian),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.onSurfaceVariant
                         )
                     }
                     Text(
-                        text = if (isPersian) "ادامه" else "Continue",
+                        text = resources.getString(R.string.draft_components_continue),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = accentText,
@@ -609,7 +615,7 @@ fun DraftsSection(
                     IconButton(onClick = { confirmDelete = draft.type }) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = if (isPersian) "حذف پیش‌نویس" else "Delete draft",
+                            contentDescription = resources.getString(R.string.draft_components_delete_draft),
                             tint = colors.onSurfaceVariant
                         )
                     }
@@ -623,13 +629,12 @@ fun DraftsSection(
         if (target == null) {
             confirmDelete = null
         } else {
-            val targetSummary = remember(target, isPersian, currencyUnit) { describeDraft(target, isPersian, currencyUnit) }
+            val targetSummary = remember(target, isPersian, currencyUnit) { describeDraft(resources, target, isPersian, currencyUnit) }
             AppConfirmDialog(
-                title = if (isPersian) "این پیش‌نویس حذف شود؟" else "Delete this draft?",
-                message = if (isPersian) "اطلاعاتی که وارد کرده بودی برای همیشه پاک می‌شود و قابل بازگشت نیست."
-                else "Everything you entered will be permanently removed and can't be restored.",
-                confirmText = if (isPersian) "حذف" else "Delete",
-                cancelText = if (isPersian) "انصراف" else "Cancel",
+                title = resources.getString(R.string.draft_components_delete_this_draft),
+                message = resources.getString(R.string.draft_components_everything_you_entered_will_be),
+                confirmText = resources.getString(R.string.draft_components_delete),
+                cancelText = resources.getString(R.string.biometric_reminder_sheet_cancel),
                 destructive = true,
                 icon = Icons.Rounded.DeleteOutline,
                 confirmIcon = Icons.Rounded.DeleteOutline,

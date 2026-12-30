@@ -1,20 +1,21 @@
 package ir.hamedan.budgetmanagement.worker
 
+import ir.hamedan.budgetmanagement.R
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
+import ir.hamedan.budgetmanagement.domain.ledger.GoalSchedule
+import ir.hamedan.budgetmanagement.domain.ledger.LedgerText
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
+import ir.hamedan.budgetmanagement.utils.money
 import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ir.hamedan.budgetmanagement.BudgetApp
-import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
-import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.data.preferences.NotificationType
-import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
-import ir.hamedan.budgetmanagement.utils.CategoryRules
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
-import java.util.Calendar
 
 class MonthlyGoalDepositWorker(
     context: Context,
@@ -23,126 +24,63 @@ class MonthlyGoalDepositWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as BudgetApp
-        val goalRepository = app.container.savingGoalRepository
-        val transactionRepository = app.container.transactionRepository
-        val categoryRepository = app.container.categoryRepository
-        val syncLocalDataSource = app.container.syncLocalDataSource
-        val isPersian = LocaleHelper.getLanguage(applicationContext) == "fa"
+        val ledger = app.container.moneyLedger
+        val context = applicationContext
+        val isPersian = LocaleHelper.getLanguage(context) == "fa"
+        var failed = false
 
-        val goals = goalRepository.getAllGoals().first()
-        var currentBalance = transactionRepository.getCurrentBalance()
-        val now = System.currentTimeMillis()
-
-        val today = Calendar.getInstance().apply { timeInMillis = now }
-        val year = today.get(Calendar.YEAR)
-        val month = today.get(Calendar.MONTH)
-        val dayOfMonth = today.get(Calendar.DAY_OF_MONTH)
-
-        // The SAVING_GOAL category is resolved lazily, only when a deposit is actually
-        // about to happen. Right after a logout/account switch the local database is
-        // wiped (categories AND goals), and the worker may run before the default
-        // categories are seeded or synced. With no goals there is nothing to deposit,
-        // so the worker must not touch categories at all in that window.
-        var savingGoalCategory: CategoryEntity? = null
-
-        for (goal in goals) {
+        for (goal in app.container.savingGoalRepository.getAllGoals().first()) {
             if (goal.monthlyAmount <= 0L) continue
-
-            // The monthly due date is the day of month on which the goal was created.
-            // Clamp dates such as the 31st to the final day of shorter months.
-            val created = Calendar.getInstance().apply { timeInMillis = goal.createdAt }
-            val preferredDay = created.get(Calendar.DAY_OF_MONTH)
-            val dueDay = preferredDay.coerceAtMost(today.getActualMaximum(Calendar.DAY_OF_MONTH))
-            if (dayOfMonth < dueDay) continue
-
-            val alreadyProcessedThisMonth = goal.lastAutoDepositTimestamp > 0L &&
-                    Calendar.getInstance().apply { timeInMillis = goal.lastAutoDepositTimestamp }.let {
-                        it.get(Calendar.YEAR) == year && it.get(Calendar.MONTH) == month
-                    }
-            if (alreadyProcessedThisMonth) continue
-
-            val monthTag = "%04d-%02d".format(year, month + 1)
-            if (currentBalance < goal.monthlyAmount) {
-                notifyQuietly {
-                    NotificationHelper.sendAndAwait(
-                        context = applicationContext,
-                        notificationType = NotificationType.GOAL_AUTO_DEPOSIT,
-                        type = "WARNING",
-                        titleFa = "واریز ماهانه قلک انجام نشد",
-                        titleEn = "Monthly Goal Deposit Skipped",
-                        descFa = "برای واریز ${goal.monthlyAmount} به قلک «${goal.title}» در روز $dueDay ماه، موجودی کافی نیست. پس از تأمین موجودی، واریز در اجرای بعدی دوباره بررسی می‌شود.",
-                        descEn = "The balance is too low to deposit ${goal.monthlyAmount} to \"${goal.title}\" on day $dueDay. The deposit will be retried automatically when the worker runs again.",
-                        tag = "GOAL_AUTO_FAIL_${goal.id}_$monthTag"
+            val amount = context.money(goal.monthlyAmount)
+            val result = try {
+                ledger.autoDeposit(
+                    goal.id,
+                    LedgerText(
+                        context.localizedResources().getString(R.string.monthly_goal_deposit_worker_auto_monthly_deposit_to, goal.title),
+                        context.localizedResources().getString(R.string.monthly_goal_deposit_worker_automatic_monthly_deposit)
                     )
-                }
-                continue
-            }
-
-            try {
-                // The deposit, its matching expense transaction and the "already processed this month"
-                // marker are ONE atomic unit. If any step fails, all of them are rolled back, so a retry
-                // can never deposit twice (previously the deposit survived a failed transaction insert
-                // and the retry deposited again because the marker was not yet written).
-                syncLocalDataSource.transaction {
-                    // Resolve the category inside the same unit: a failure here cannot leave a deposit
-                    // without its matching transaction.
-                    val category = savingGoalCategory
-                        ?: resolveSavingGoalCategory(categoryRepository).also { savingGoalCategory = it }
-
-                    goalRepository.depositToGoal(goal.id, goal.monthlyAmount)
-                    transactionRepository.insertTransaction(
-                        TransactionEntity(
-                            title = if (isPersian) "واریز خودکار ماهانه به قلک: ${goal.title}"
-                            else "Auto Monthly Deposit to: ${goal.title}",
-                            amount = goal.monthlyAmount,
-                            categoryId = category.id,
-                            type = "EXPENSE",
-                            note = if (isPersian) "واریز خودکار ماهانه" else "Automatic monthly deposit"
-                        )
-                    )
-                    goalRepository.updateLastAutoDepositTimestamp(goal.id, now)
-                }
-                currentBalance -= goal.monthlyAmount
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (error: Exception) {
                 Log.e(TAG, "Monthly deposit failed for goal ${goal.id}", error)
-                // The category may have been created inside the rolled-back transaction: forget it.
-                savingGoalCategory = null
-                notifyQuietly {
+                failed = true
+                continue
+            }
+            val due = result.dueDate ?: continue
+            val period = GoalSchedule.period(due)
+            when (result.status) {
+                MoneyLedger.AutoDeposit.INSUFFICIENT_BALANCE -> notifyQuietly {
                     NotificationHelper.sendAndAwait(
-                        context = applicationContext,
+                        context = context,
                         notificationType = NotificationType.GOAL_AUTO_DEPOSIT,
                         type = "WARNING",
-                        titleFa = "خطا در واریز ماهانه قلک",
-                        titleEn = "Monthly Goal Deposit Error",
-                        descFa = "واریز ماهانه قلک «${goal.title}» کامل نشد. لطفاً تراکنش‌ها و موجودی را بررسی کنید؛ برنامه دوباره تلاش خواهد کرد.",
-                        descEn = "The monthly deposit to \"${goal.title}\" did not complete. Please review the balance and transactions; the app will retry.",
-                        tag = "GOAL_AUTO_ERROR_${goal.id}_$monthTag"
+                        titleFa = "واریز ماهانه قلک انجام نشد",
+                        titleEn = "Monthly Goal Deposit Skipped",
+                        descFa = "برای واریز $amount به قلک «${goal.title}» موجودی کافی نیست. پس از تأمین موجودی دوباره بررسی می‌شود.",
+                        descEn = "The balance is too low to deposit $amount to \"${goal.title}\". It will be retried.",
+                        tag = "GOAL_AUTO_FAIL_${goal.id}_$period"
                     )
                 }
-                return Result.retry()
-            }
-
-            // The deposit is committed. A failure to notify must never turn into a retry of the run.
-            notifyQuietly {
-                NotificationHelper.sendAndAwait(
-                    context = applicationContext,
-                    notificationType = NotificationType.GOAL_AUTO_DEPOSIT,
-                    type = "SUCCESS",
-                    titleFa = "واریز خودکار ماهانه انجام شد",
-                    titleEn = "Monthly Goal Deposit Completed",
-                    descFa = "مبلغ ${goal.monthlyAmount} در روز $dueDay ماه به قلک «${goal.title}» واریز شد.",
-                    descEn = "${goal.monthlyAmount} was deposited to \"${goal.title}\" on day $dueDay of the month.",
-                    tag = "GOAL_AUTO_SUCCESS_${goal.id}_$monthTag"
-                )
+                MoneyLedger.AutoDeposit.DONE -> notifyQuietly {
+                    NotificationHelper.sendAndAwait(
+                        context = context,
+                        notificationType = NotificationType.GOAL_AUTO_DEPOSIT,
+                        type = "SUCCESS",
+                        titleFa = "واریز خودکار ماهانه انجام شد",
+                        titleEn = "Monthly Goal Deposit Completed",
+                        descFa = "مبلغ $amount به قلک «${goal.title}» واریز شد.",
+                        descEn = "$amount was deposited to \"${goal.title}\".",
+                        tag = "GOAL_AUTO_SUCCESS_${goal.id}_$period"
+                    )
+                }
+                else -> Unit
             }
         }
 
-        return Result.success()
+        return if (failed) Result.retry() else Result.success()
     }
 
-    /** Notifications are informational: never let one fail the run (or turn into a retry). */
     private suspend fun notifyQuietly(block: suspend () -> Unit) {
         try {
             block()
@@ -164,24 +102,6 @@ class MonthlyGoalDepositWorker(
      *   id, so it converges with seeding and with other devices instead of creating a
      *   second category with a random UUID (the cause of the duplicated "قلک" category).
      */
-    private suspend fun resolveSavingGoalCategory(
-        categoryRepository: CategoryRepository
-    ): CategoryEntity {
-        val existing = categoryRepository.getAllCategories().first()
-            .filter { it.title.trim().equals(CategoryRules.SAVING_GOAL_TITLE, ignoreCase = true) }
-        if (existing.isNotEmpty()) return CategoryRules.pickCanonical(existing)
-
-        val category = CategoryEntity(
-            id = CategoryRules.stableDefaultId(CategoryRules.SAVING_GOAL_TITLE),
-            title = CategoryRules.SAVING_GOAL_TITLE,
-            iconEmoji = "🐷",
-            isExpense = true,
-            isSystem = true
-        )
-        categoryRepository.insertCategory(category)
-        return category
-    }
-
     private companion object {
         const val TAG = "MonthlyGoalDepositWorker"
     }

@@ -15,7 +15,8 @@ import (
 )
 
 type RateLimitStore interface {
-	Allow(ctx context.Context, key string, limit rate.Limit, burst int) (bool, error)
+	// Allow takes one token. When refused it also reports when the next token is available.
+	Allow(ctx context.Context, key string, limit rate.Limit, burst int) (bool, time.Duration, error)
 }
 
 const (
@@ -33,22 +34,31 @@ type memoryRateLimitStore struct {
 	mu        sync.Mutex
 	clients   map[string]*clientLimiter
 	lastSweep time.Time
+	now       func() time.Time
 }
 type clientLimiter struct {
 	limiter  *rate.Limiter
 	lastSeen time.Time
+	// ttl is at least the time a drained bucket needs to refill, so that eviction can never
+	// hand a client a fresh burst early.
+	ttl time.Duration
 }
 
 func NewMemoryRateLimitStore() RateLimitStore {
-	return &memoryRateLimitStore{clients: make(map[string]*clientLimiter), lastSweep: time.Now()}
+	return NewMemoryRateLimitStoreWithClock(time.Now)
 }
-func (s *memoryRateLimitStore) Allow(_ context.Context, key string, r rate.Limit, burst int) (bool, error) {
+
+// NewMemoryRateLimitStoreWithClock is NewMemoryRateLimitStore with an injectable clock.
+func NewMemoryRateLimitStoreWithClock(now func() time.Time) RateLimitStore {
+	return &memoryRateLimitStore{clients: make(map[string]*clientLimiter), lastSweep: now(), now: now}
+}
+func (s *memoryRateLimitStore) Allow(_ context.Context, key string, r rate.Limit, burst int) (bool, time.Duration, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	now := time.Now()
+	now := s.now()
 	if now.Sub(s.lastSweep) >= limiterSweepInterval {
 		for k, c := range s.clients {
-			if now.Sub(c.lastSeen) > limiterIdleTTL {
+			if now.Sub(c.lastSeen) > c.ttl {
 				delete(s.clients, k)
 			}
 		}
@@ -56,11 +66,26 @@ func (s *memoryRateLimitStore) Allow(_ context.Context, key string, r rate.Limit
 	}
 	c := s.clients[key]
 	if c == nil {
-		c = &clientLimiter{limiter: rate.NewLimiter(r, burst)}
+		ttl := limiterIdleTTL
+		if r > 0 {
+			if refill := time.Duration(float64(burst) / float64(r) * float64(time.Second)); refill > ttl {
+				ttl = refill
+			}
+		}
+		c = &clientLimiter{limiter: rate.NewLimiter(r, burst), ttl: ttl}
 		s.clients[key] = c
 	}
 	c.lastSeen = now
-	return c.limiter.Allow(), nil
+	reservation := c.limiter.ReserveN(now, 1)
+	if !reservation.OK() {
+		return false, time.Minute, nil
+	}
+	if delay := reservation.DelayFrom(now); delay > 0 {
+		// A refused request must not consume the token it would have had to wait for.
+		reservation.CancelAt(now)
+		return false, delay, nil
+	}
+	return true, 0, nil
 }
 
 // RateLimiter applies a token-bucket limit per client (IP or user).
@@ -112,21 +137,26 @@ func (rl *RateLimiter) key(kind, subject string) string {
 	return rl.scope + ":" + kind + ":" + subject
 }
 
+// limit admits the request if the bucket of (kind, subject) still has a token.
+func (rl *RateLimiter) limit(next http.Handler, w http.ResponseWriter, r *http.Request, kind, subject, message string) {
+	allowed, wait, err := rl.store.Allow(r.Context(), rl.key(kind, subject), rl.r, rl.burst)
+	if err != nil {
+		response.Error(w, apperror.ErrInternal("rate limiter unavailable"))
+		return
+	}
+	if !allowed {
+		response.Error(w, apperror.ErrRateLimitedAfter(message, wait))
+		return
+	}
+	next.ServeHTTP(w, r)
+}
+
 func (rl *RateLimiter) LimitByIP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := ClientIP(r, rl.trustedProxies)
-		allowed, err := rl.store.Allow(r.Context(), rl.key("ip", ip), rl.r, rl.burst)
-		if err != nil {
-			response.Error(w, apperror.ErrInternal("rate limiter unavailable"))
-			return
-		}
-		if !allowed {
-			response.Error(w, apperror.ErrRateLimited("Too many requests from this IP"))
-			return
-		}
-		next.ServeHTTP(w, r)
+		rl.limit(next, w, r, "ip", ClientIP(r, rl.trustedProxies), "Too many requests from this IP")
 	})
 }
+
 func (rl *RateLimiter) LimitByUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		userID, ok := contextkeys.UserID(r.Context())
@@ -134,16 +164,21 @@ func (rl *RateLimiter) LimitByUser(next http.Handler) http.Handler {
 			response.Error(w, apperror.ErrUnauthorized("User context not found for rate limiting"))
 			return
 		}
-		allowed, err := rl.store.Allow(r.Context(), rl.key("user", userID), rl.r, rl.burst)
-		if err != nil {
-			response.Error(w, apperror.ErrInternal("rate limiter unavailable"))
+		rl.limit(next, w, r, "user", userID, "Too many requests")
+	})
+}
+
+// LimitByUserDevice gives every device of an account its own bucket, so one device restoring its
+// data does not starve the others. Tokens without a device id share the account's bucket.
+func (rl *RateLimiter) LimitByUserDevice(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		userID, ok := contextkeys.UserID(r.Context())
+		if !ok || userID == "" {
+			response.Error(w, apperror.ErrUnauthorized("User context not found for rate limiting"))
 			return
 		}
-		if !allowed {
-			response.Error(w, apperror.ErrRateLimited("Too many sync requests"))
-			return
-		}
-		next.ServeHTTP(w, r)
+		deviceID, _ := contextkeys.DeviceID(r.Context())
+		rl.limit(next, w, r, "device", userID+"|"+deviceID, "Too many sync requests")
 	})
 }
 
@@ -165,9 +200,18 @@ func ClientIP(r *http.Request, trusted []*net.IPNet) string {
 		}
 	}
 	if trustedPeer {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			if first := strings.TrimSpace(strings.Split(xff, ",")[0]); net.ParseIP(first) != nil {
-				return first
+		// Proxies append to the list, so only its right end is trustworthy: take the last
+		// address that is not one of our own proxies. Anything further left is client input.
+		if xff := strings.Join(r.Header.Values("X-Forwarded-For"), ","); xff != "" {
+			hops := strings.Split(xff, ",")
+			for i := len(hops) - 1; i >= 0; i-- {
+				hop := net.ParseIP(strings.TrimSpace(hops[i]))
+				if hop == nil {
+					break
+				}
+				if !containsIP(trusted, hop) {
+					return hop.String()
+				}
 			}
 		}
 		if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); net.ParseIP(real) != nil {
@@ -178,4 +222,13 @@ func ClientIP(r *http.Request, trusted []*net.IPNet) string {
 		return peer.String()
 	}
 	return host
+}
+
+func containsIP(networks []*net.IPNet, ip net.IP) bool {
+	for _, n := range networks {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }

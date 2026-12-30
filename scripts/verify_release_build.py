@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke test of a minified release build, run after `./gradlew assembleRelease`.
+"""Smoke test of a minified release build, run after `./gradlew assembleStoreRelease`.
 
 Checks R8's mapping.txt and the APK: every class that is found BY NAME at run time (JNI, Room,
 WorkManager, Glance, the manifest, navigation) must still exist under its original name, and the
@@ -57,10 +57,10 @@ def apk_problems(entries):
 
 def main():
     outputs = ROOT / "app/build/outputs"
-    mapping = outputs / "mapping/release/mapping.txt"
-    apks = sorted((outputs / "apk/release").glob("*.apk"))
+    mapping = outputs / "mapping/storeRelease/mapping.txt"
+    apks = sorted((outputs / "apk/store/release").glob("*.apk"))
     if not mapping.is_file() or not apks:
-        sys.exit("No release build found: run ./gradlew assembleRelease first.")
+        sys.exit("No release build found: run ./gradlew assembleStoreRelease first.")
     found = workers()
     if not found:
         sys.exit("No workers found in the sources; this script is out of date.")

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.transactions
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -145,6 +147,7 @@ private fun EditorContent(
     viewModel: TransactionViewModel,
     onClose: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -266,13 +269,13 @@ private fun EditorContent(
             when {
                 !amountOk -> {
                     editingAmount = true
-                    toast(tr(isPersian, "مبلغ رو وارد کن", "Enter an amount"))
+                    toast(resources.getString(R.string.budget_limit_editor_enter_an_amount))
                 }
                 !titleOk -> {
                     showTitleError = true
                     titleFocus.requestFocus()
                 }
-                else -> toast(tr(isPersian, "یک دسته‌بندی انتخاب کن", "Pick a category"))
+                else -> toast(resources.getString(R.string.add_transaction_pick_a_category))
             }
             return
         }
@@ -300,7 +303,7 @@ private fun EditorContent(
                 resetKey++
                 scope.launch {
                     snackbarHostState.showError(
-                        tr(isPersian, "ذخیره‌ی تغییرات انجام نشد", "Couldn't save the changes")
+                        resources.getString(R.string.edit_transaction_couldn_t_save_the_changes)
                     )
                 }
             }
@@ -326,8 +329,8 @@ private fun EditorContent(
                 .imePadding()
         ) {
             EditTopBar(
-                title = tr(isPersian, "ویرایش تراکنش", "Edit transaction"),
-                closeLabel = tr(isPersian, "بستن", "Close"),
+                title = resources.getString(R.string.edit_transaction_edit_transaction),
+                closeLabel = resources.getString(R.string.add_transaction_close),
                 onClose = { if (editingAmount) editingAmount = false else onClose() }
             )
 
@@ -352,7 +355,7 @@ private fun EditorContent(
                 if (!editingAmount) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = tr(isPersian, "برای تغییر مبلغ لمس کن", "Tap to change the amount"),
+                        text = resources.getString(R.string.edit_debt_credit_tap_to_change_the_amount),
                         style = MaterialTheme.typography.labelMedium,
                         color = accent
                     )
@@ -385,7 +388,7 @@ private fun EditorContent(
                         )
                         Spacer(Modifier.height(12.dp))
                         PrimaryActionButton(
-                            text = tr(isPersian, "تأیید مبلغ", "Confirm amount"),
+                            text = resources.getString(R.string.budget_limit_editor_confirm_amount),
                             enabled = form.amount.toLongOrNull()?.let { it > 0L } == true &&
                                     form.amount.length <= MAX_AMOUNT_DIGITS,
                             accent = accent,
@@ -421,7 +424,7 @@ private fun EditorContent(
                         }
                     ) {
                         SwipeToConfirmButton(
-                            text = tr(isPersian, "برای ذخیره بکشید", "Swipe to save"),
+                            text = resources.getString(R.string.budget_limit_editor_swipe_to_save),
                             isPersian = isPersian,
                             resetTrigger = resetKey,
                             onConfirm = ::save,
@@ -430,7 +433,7 @@ private fun EditorContent(
                             accentColor = accent,
                             onBlockedAttempt = {
                                 if (!isSaving) {
-                                    toast(tr(isPersian, "هنوز تغییری ایجاد نکردی", "Nothing has changed yet"))
+                                    toast(resources.getString(R.string.budget_limit_editor_nothing_has_changed_yet))
                                 }
                             }
                         )
@@ -523,6 +526,7 @@ private fun DetailsPanel(
     onCategoryPicked: (ir.hamedan.budgetmanagement.data.local.models.CategoryEntity) -> Unit,
     action: @Composable () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
 
@@ -547,7 +551,7 @@ private fun DetailsPanel(
             OutlinedTextField(
                 value = form.title,
                 onValueChange = onTitleChanged,
-                label = { Text(tr(isPersian, "عنوان", "Title")) },
+                label = { Text(resources.getString(R.string.add_transaction_title)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(titleFocus),
@@ -557,11 +561,7 @@ private fun DetailsPanel(
                 supportingText = if (showTitleError) {
                     {
                         Text(
-                            tr(
-                                isPersian,
-                                "عنوان رو فراموش کردی؛ یه اسم کوتاه بنویس",
-                                "You forgot the title; add a short name"
-                            )
+                            resources.getString(R.string.add_transaction_you_forgot_the_title_add)
                         )
                     }
                 } else {
@@ -583,7 +583,7 @@ private fun DetailsPanel(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = tr(isPersian, "دسته‌بندی", "Category"),
+                text = resources.getString(R.string.add_transaction_category),
                 style = MaterialTheme.typography.labelLarge,
                 color = scheme.onSurfaceVariant
             )
@@ -611,11 +611,7 @@ private fun DetailsPanel(
                             color = scheme.onSurface
                         )
                         Text(
-                            text = tr(
-                                isPersian,
-                                "🔒 این تراکنش مربوط به قلک است؛ دسته قابل تغییر نیست",
-                                "🔒 This is a savings-goal transaction; its category is locked"
-                            ),
+                            text = resources.getString(R.string.edit_transaction_this_is_a_savings_goal),
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant
                         )
@@ -658,7 +654,7 @@ private fun DetailsPanel(
 
             if (!noteOpen) {
                 Text(
-                    text = tr(isPersian, "＋ افزودن یادداشت", "＋ Add a note"),
+                    text = resources.getString(R.string.add_transaction_add_a_note),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = accent,
@@ -671,7 +667,7 @@ private fun DetailsPanel(
                 OutlinedTextField(
                     value = form.note,
                     onValueChange = { if (it.length <= 120) form.note = it },
-                    label = { Text(tr(isPersian, "یادداشت (اختیاری)", "Note (optional)")) },
+                    label = { Text(resources.getString(R.string.add_transaction_note_optional)) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp),

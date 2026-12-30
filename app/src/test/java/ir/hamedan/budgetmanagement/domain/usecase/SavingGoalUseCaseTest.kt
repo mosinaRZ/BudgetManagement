@@ -20,9 +20,4 @@ class SavingGoalUseCaseTest {
     fun create_rejectsZeroTarget() = runTest {
         SavingGoalUseCase(repository).create("سفر", 0L, 0L, "✈️")
     }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun withdraw_rejectsZero() = runTest {
-        SavingGoalUseCase(repository).withdraw("goal", 0L)
-    }
 }

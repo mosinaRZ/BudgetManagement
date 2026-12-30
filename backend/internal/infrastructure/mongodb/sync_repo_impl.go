@@ -26,10 +26,8 @@ const (
 	// syncUsageCollectionName holds one {_id: userId, records, bytes} document per account: the
 	// running totals the storage quota is enforced against, maintained inside the sync transaction.
 	syncUsageCollectionName = "sync_usage"
-	// maxRetainedSyncOperationsPerUser bounds the replay log. Every sync request stores a copy of
-	// the page it returned (up to ~4 MiB) so that a retried request id gets the same answer; without
-	// a per-account bound, repeated pulls would turn a small account into unbounded disk usage.
-	maxRetainedSyncOperationsPerUser = 16
+	// maxRetainedSyncOperationsPerUser bounds the replay log of one account.
+	maxRetainedSyncOperationsPerUser = 32
 	// Revisions are allocated per user. This prevents unrelated users from
 	// contending on one global counter and keeps cursors scoped to a user.
 	maxPullBatchSize    = 100
@@ -68,20 +66,7 @@ func (r *syncRepositoryImpl) Sync(ctx context.Context, req repository.SyncReques
 
 	var result repository.SyncResult
 	_, err = session.WithTransaction(ctx, func(sc mongo.SessionContext) (interface{}, error) {
-		var op syncOperationModel
-		err := r.db.Collection(syncOperationsCollectionName).FindOne(sc, bson.M{"userId": req.UserID, "requestId": req.RequestID}).Decode(&op)
-		if err == nil {
-			if op.Fingerprint != syncRequestFingerprint(req) {
-				return nil, apperror.ErrConflict("sync request id was already used with different content")
-			}
-			result = operationToResult(&op)
-			return nil, nil
-		}
-		if !errors.Is(err, mongo.ErrNoDocuments) {
-			return nil, apperror.ErrInternal("failed to read sync operation", err)
-		}
-
-		accepted, conflicts, err := r.applyRecords(sc, req)
+		accepted, conflicts, err := r.applyOnce(sc, req)
 		if err != nil {
 			return nil, err
 		}
@@ -90,16 +75,12 @@ func (r *syncRepositoryImpl) Sync(ctx context.Context, req repository.SyncReques
 			return nil, err
 		}
 		result = repository.SyncResult{Accepted: accepted, ServerChanges: pulled, Conflicts: conflicts, NextCursor: next, HasMore: more}
-
-		op = syncOperationModel{UserID: req.UserID, RequestID: req.RequestID, Fingerprint: syncRequestFingerprint(req), NextCursor: int64(next), HasMore: more, CreatedAt: time.Now().UTC()}
-		op.Accepted = toAckModels(accepted)
-		op.ServerChanges = toModels(pulled)
-		op.Conflicts = toModels(conflicts)
-		if _, err = r.db.Collection(syncOperationsCollectionName).InsertOne(sc, op); err != nil {
-			return nil, apperror.ErrInternal("failed to record sync operation", err)
-		}
-		if err := r.trimOperations(sc, req.UserID); err != nil {
-			return nil, err
+		if more {
+			// Lets the app show how much of a large restore is left.
+			result.Remaining, err = r.collection.CountDocuments(sc, bson.M{"userId": req.UserID, "serverRevision": bson.M{"$gt": int64(next)}})
+			if err != nil {
+				return nil, apperror.ErrInternal("failed to count remaining changes", err)
+			}
 		}
 		return nil, nil
 	}, options.Transaction().SetReadPreference(readpref.Primary()))
@@ -113,6 +94,61 @@ func (r *syncRepositoryImpl) Sync(ctx context.Context, req repository.SyncReques
 	return result, nil
 }
 
+// applyOnce writes the request's changes unless an earlier attempt with the same request id
+// already did; then it returns that attempt's verdict. A pure pull changes nothing and leaves no
+// trace.
+func (r *syncRepositoryImpl) applyOnce(sc mongo.SessionContext, req repository.SyncRequest) ([]repository.SyncAck, []*entity.SyncRecord, error) {
+	if len(req.Records) == 0 {
+		return nil, nil, nil
+	}
+	ops := r.db.Collection(syncOperationsCollectionName)
+	fingerprint := syncRequestFingerprint(req)
+	var op syncOperationModel
+	err := ops.FindOne(sc, bson.M{"userId": req.UserID, "requestId": req.RequestID}).Decode(&op)
+	if err == nil {
+		if op.Fingerprint != fingerprint {
+			return nil, nil, apperror.ErrConflict("sync request id was already used with different content")
+		}
+		return r.replay(sc, req.UserID, &op)
+	}
+	if !errors.Is(err, mongo.ErrNoDocuments) {
+		return nil, nil, apperror.ErrInternal("failed to read sync operation", err)
+	}
+	accepted, conflicts, err := r.applyRecords(sc, req)
+	if err != nil {
+		return nil, nil, err
+	}
+	op = syncOperationModel{UserID: req.UserID, RequestID: req.RequestID, Fingerprint: fingerprint, Accepted: toAckModels(accepted), CreatedAt: time.Now().UTC()}
+	for _, c := range conflicts {
+		op.Conflicts = append(op.Conflicts, syncRecordRef{EntityType: string(c.EntityType), EntityID: c.EntityID})
+	}
+	if _, err = ops.InsertOne(sc, op); err != nil {
+		return nil, nil, apperror.ErrInternal("failed to record sync operation", err)
+	}
+	return accepted, conflicts, r.trimOperations(sc, req.UserID)
+}
+
+func (r *syncRepositoryImpl) replay(sc mongo.SessionContext, userID string, op *syncOperationModel) ([]repository.SyncAck, []*entity.SyncRecord, error) {
+	accepted := make([]repository.SyncAck, 0, len(op.Accepted))
+	for _, a := range op.Accepted {
+		accepted = append(accepted, repository.SyncAck{EntityType: entity.EntityType(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: uint64(a.ServerRevision)})
+	}
+	conflicts := make([]*entity.SyncRecord, 0, len(op.Conflicts))
+	for _, ref := range op.Conflicts {
+		current, err := r.findExisting(sc, userID, entity.EntityType(ref.EntityType), ref.EntityID)
+		if err != nil {
+			return nil, nil, err
+		}
+		if current != nil {
+			conflicts = append(conflicts, current.ToEntity())
+		}
+	}
+	return accepted, conflicts, nil
+}
+
+// syncRequestFingerprint identifies the logical content of a request. Ciphertext and nonce are
+// left out on purpose: a retry encrypts the same record again with a fresh nonce. The cursor is
+// left out because the page is read again anyway.
 func syncRequestFingerprint(req repository.SyncRequest) string {
 	h := sha256.New()
 	writeString := func(v string) {
@@ -121,37 +157,27 @@ func syncRequestFingerprint(req repository.SyncRequest) string {
 		h.Write(b[:])
 		h.Write([]byte(v))
 	}
-	writeBytes := func(v []byte) {
+	writeInt := func(v int64) {
 		var b [8]byte
-		binary.BigEndian.PutUint64(b[:], uint64(len(v)))
+		binary.BigEndian.PutUint64(b[:], uint64(v))
 		h.Write(b[:])
-		h.Write(v)
 	}
 	writeString(req.UserID)
 	writeString(req.DeviceID)
 	writeString(req.RequestID)
-	var b [8]byte
-	binary.BigEndian.PutUint64(b[:], uint64(req.Cursor))
-	h.Write(b[:])
 	for _, r := range req.Records {
 		writeString(string(r.EntityType))
 		writeString(r.EntityID)
-		writeBytes(r.Ciphertext)
-		writeBytes(r.Nonce)
-		var x [8]byte
-		binary.BigEndian.PutUint64(x[:], uint64(r.EncryptionKeyVersion))
-		h.Write(x[:])
-		binary.BigEndian.PutUint64(x[:], uint64(r.Version))
-		h.Write(x[:])
-		binary.BigEndian.PutUint64(x[:], uint64(r.UpdatedAt.UnixNano()))
-		h.Write(x[:])
+		writeInt(int64(r.EncryptionKeyVersion))
+		writeInt(int64(r.Version))
+		writeInt(r.UpdatedAt.UnixMilli())
 		if r.IsDeleted {
-			h.Write([]byte{1})
+			writeInt(1)
 		} else {
-			h.Write([]byte{0})
+			writeInt(0)
 		}
 	}
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return fmt.Sprintf("v2:%x", h.Sum(nil))
 }
 
 func validateSyncRequest(req repository.SyncRequest) error {
@@ -206,6 +232,10 @@ func (r *syncRepositoryImpl) applyRecords(ctx mongo.SessionContext, req reposito
 			continue
 		}
 		switch {
+		case staleBase(existing, incoming) && !samePayload(existing, incoming):
+			// Edited from an older state than the stored one: accepting it would silently
+			// discard the other device's edit, even though the version counter is higher.
+			conflicts = append(conflicts, existing.ToEntity())
 		case incoming.Version > existing.Version:
 			toWrite = append(toWrite, incoming)
 			deltaBytes += recordBytes(incoming.Ciphertext, incoming.Nonce) - recordBytes(existing.Ciphertext, existing.Nonce)
@@ -376,6 +406,14 @@ func (r *syncRepositoryImpl) findExisting(ctx mongo.SessionContext, userID strin
 	return &m, nil
 }
 
+// staleBase reports whether another device wrote the record after the state the incoming edit
+// started from. The same device is exempt: its earlier write may have committed although the
+// response never reached it.
+func staleBase(existing *models.SyncRecordModel, incoming *entity.SyncRecord) bool {
+	return incoming.BaseRevision != nil && existing.DeviceID != incoming.DeviceID &&
+		uint64(existing.ServerRevision) != *incoming.BaseRevision
+}
+
 func samePayload(existing *models.SyncRecordModel, incoming *entity.SyncRecord) bool {
 	return existing.IsDeleted == incoming.IsDeleted && existing.UpdatedAt.Equal(incoming.UpdatedAt) && existing.DeviceID == incoming.DeviceID && existing.EncryptionKeyVersion == incoming.EncryptionKeyVersion && string(existing.Ciphertext) == string(incoming.Ciphertext) && string(existing.Nonce) == string(incoming.Nonce)
 }
@@ -452,30 +490,6 @@ func toAckModels(in []repository.SyncAck) []syncAckModel {
 		out = append(out, syncAckModel{EntityType: string(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: int64(a.ServerRevision)})
 	}
 	return out
-}
-
-func toModels(in []*entity.SyncRecord) []models.SyncRecordModel {
-	out := make([]models.SyncRecordModel, 0, len(in))
-	for _, e := range in {
-		m, _ := models.FromEntity(e)
-		out = append(out, *m)
-	}
-	return out
-}
-func operationToResult(op *syncOperationModel) repository.SyncResult {
-	server := make([]*entity.SyncRecord, 0, len(op.ServerChanges))
-	for i := range op.ServerChanges {
-		server = append(server, op.ServerChanges[i].ToEntity())
-	}
-	conf := make([]*entity.SyncRecord, 0, len(op.Conflicts))
-	for i := range op.Conflicts {
-		conf = append(conf, op.Conflicts[i].ToEntity())
-	}
-	accepted := make([]repository.SyncAck, 0, len(op.Accepted))
-	for _, a := range op.Accepted {
-		accepted = append(accepted, repository.SyncAck{EntityType: entity.EntityType(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: uint64(a.ServerRevision)})
-	}
-	return repository.SyncResult{Accepted: accepted, ServerChanges: server, Conflicts: conf, NextCursor: repository.SyncCursor(op.NextCursor), HasMore: op.HasMore}
 }
 
 var _ repository.SyncRepository = (*syncRepositoryImpl)(nil)

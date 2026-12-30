@@ -75,6 +75,20 @@ android {
         buildConfigField("String", "BASE_URL", "\"https://api.example.com/\"")
     }
 
+    // `store` is the public app. `admin` adds the administrator console and installs next to it;
+    // it is for operators only and is never published.
+    flavorDimensions += "audience"
+    productFlavors {
+        create("store") {
+            dimension = "audience"
+            isDefault = true
+        }
+        create("admin") {
+            dimension = "audience"
+            applicationIdSuffix = ".admin"
+        }
+    }
+
     signingConfigs {
         val storePath = signingValue("storeFile", "RELEASE_STORE_FILE")
         if (storePath != null) {
@@ -154,13 +168,10 @@ gradle.taskGraph.whenReady {
 
     if (releaseRequested) {
         requireProductionBackendUrl(configuredBackendBaseUrl)
-        // Exact task names: unit tests and lint also run "...Release..." tasks and need no key.
-        val producesArtifact = allTasks.any {
-            it.project == project && it.name in setOf(
-                "assembleRelease", "packageRelease", "installRelease",
-                "bundleRelease", "packageReleaseBundle", "signReleaseBundle"
-            )
-        }
+        // Exact shapes (with or without a flavor): unit tests and lint also run "...Release..."
+        // tasks and need no key.
+        val artifactTask = Regex("(assemble|package|install|bundle|sign)(Store|Admin)?Release(Bundle)?")
+        val producesArtifact = allTasks.any { it.project == project && artifactTask.matches(it.name) }
         if (producesArtifact) {
             val problems = releaseSigningProblems()
             require(problems.isEmpty()) {

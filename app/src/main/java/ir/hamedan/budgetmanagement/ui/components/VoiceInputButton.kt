@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -41,6 +43,7 @@ fun rememberVoiceInputLauncher(
     language: String = "fa-IR",
     enabled: Boolean = true
 ): () -> Unit {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isFa = language.startsWith("fa")
     val latestOnResult by rememberUpdatedState(onResult)
@@ -76,13 +79,13 @@ fun rememberVoiceInputLauncher(
             } catch (e: ActivityNotFoundException) {
                 Toast.makeText(
                     context,
-                    if (isFa) "تشخیص گفتار در این دستگاه پشتیبانی نمی‌شود" else "Speech recognition not available",
+                    resources.getString(R.string.voice_input_button_speech_recognition_not_available),
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: SecurityException) {
                 Toast.makeText(
                     context,
-                    if (isFa) "شروع تشخیص گفتار ناموفق بود" else "Could not start speech recognition",
+                    resources.getString(R.string.voice_input_button_could_not_start_speech_recognition),
                     Toast.LENGTH_SHORT
                 ).show()
             }

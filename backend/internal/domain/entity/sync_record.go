@@ -25,16 +25,19 @@ var validEntityTypes = map[EntityType]struct{}{
 func (e EntityType) IsValid() bool { _, ok := validEntityTypes[e]; return ok }
 
 type SyncRecord struct {
-	ID                   string
-	UserID               string
-	EntityType           EntityType
-	EntityID             string
-	Ciphertext           []byte
-	Nonce                []byte
-	Version              int
-	UpdatedAt            time.Time
-	IsDeleted            bool
-	DeviceID             string
+	ID         string
+	UserID     string
+	EntityType EntityType
+	EntityID   string
+	Ciphertext []byte
+	Nonce      []byte
+	Version    int
+	UpdatedAt  time.Time
+	IsDeleted  bool
+	DeviceID   string
+	// BaseRevision is the server revision the client's edit was made on top of. It is request
+	// input only (never stored); nil for clients that do not send it.
+	BaseRevision         *uint64
 	ServerRevision       uint64
 	EncryptionKeyVersion int
 }

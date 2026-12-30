@@ -40,7 +40,11 @@ type LoginOutput struct {
 	Role                                                                         entity.Role
 	PasswordKeyEnvelope, PasswordKeyNonce, RecoveryKeyEnvelope, RecoveryKeyNonce []byte
 }
-type RefreshInput struct{ RefreshToken string }
+type RefreshInput struct {
+	RefreshToken string
+	// DeviceID is optional; without it a replayed token never gets a second chance.
+	DeviceID string
+}
 type RefreshOutput struct {
 	AccessToken, RefreshToken string
 	Role                      entity.Role

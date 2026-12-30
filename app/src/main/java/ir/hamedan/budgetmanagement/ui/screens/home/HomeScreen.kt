@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.home
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.dockClearance
@@ -29,7 +32,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,15 +40,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
@@ -58,7 +55,6 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -67,7 +63,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -80,18 +75,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import ir.hamedan.budgetmanagement.R
-import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.data.preferences.AmountPrivacyPreferences
 import ir.hamedan.budgetmanagement.data.preferences.DueReminderPreferences
 import ir.hamedan.budgetmanagement.data.preferences.WidgetPromptPreferences
-import ir.hamedan.budgetmanagement.ui.screens.profile.MissingProfileField
-import ir.hamedan.budgetmanagement.ui.screens.profile.ProfileCompletion
-import ir.hamedan.budgetmanagement.ui.components.SwipeToConfirmButton
 import ir.hamedan.budgetmanagement.di.appViewModel
 import androidx.compose.ui.platform.LocalDensity
 import ir.hamedan.budgetmanagement.ui.tour.TourController
@@ -109,14 +98,10 @@ import ir.hamedan.budgetmanagement.ui.screens.goals.SavingGoalsViewModel
 import ir.hamedan.budgetmanagement.ui.screens.notification.NotificationViewModel
 import ir.hamedan.budgetmanagement.ui.screens.transactions.TransactionViewModel
 import ir.hamedan.budgetmanagement.utils.AppHapticType
-import ir.hamedan.budgetmanagement.utils.DateUtils
-import ir.hamedan.budgetmanagement.utils.DueDay
 import ir.hamedan.budgetmanagement.utils.rememberAppHaptics
 import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import ir.hamedan.budgetmanagement.ui.screens.debtCredit.DebtCreditViewModel
 import ir.hamedan.budgetmanagement.utils.StringMapper
-import ir.hamedan.budgetmanagement.utils.SystemTransactionText
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.layout.onSizeChanged
@@ -124,7 +109,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import ir.hamedan.budgetmanagement.ui.components.CountUpPairText
 import ir.hamedan.budgetmanagement.ui.components.amountFontFeatures
@@ -146,12 +130,11 @@ data class HomeDueItem(
     val type: String
 )
 
-
 /**
  * جایگزینی مبلغ نمایشی با الگوی ستاره‌ای هنگام فعال بودن حالت حریم خصوصی.
  * تعداد ستاره‌ها بر اساس تعداد ارقام مبلغ واقعی تنظیم می‌شود تا حس طبیعی حفظ شود.
  */
-private fun maskedStars(realLength: Int): String {
+internal fun maskedStars(realLength: Int): String {
     val starCount = realLength.coerceIn(4, 9)
     return "●".repeat(starCount)
 }
@@ -160,22 +143,22 @@ private fun maskedStars(realLength: Int): String {
  * فرمت فشرده‌ی مبلغ برای زمانی که عدد کامل حتی با کوچک‌ترین اندازه‌ی فونت هم در کارت جا نمی‌شود.
  * مثال: ۱۲۵٬۰۰۰٬۰۰۰٬۰۰۰ ← «۱۲۵ میلیارد» / "125 B"
  */
-private fun compactAmount(value: Long, isPersian: Boolean): String {
+internal fun compactAmount(resources: Resources, value: Long, isPersian: Boolean): String {
     val absValue = abs(value).toDouble()
     val locale = if (isPersian) Locale("fa", "IR") else Locale.US
     val formatter = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 }
     val (divisor, suffix) = when {
-        absValue >= 1e12 -> 1e12 to (if (isPersian) "تریلیون" else "Tn")
-        absValue >= 1e9 -> 1e9 to (if (isPersian) "میلیارد" else "B")
-        absValue >= 1e6 -> 1e6 to (if (isPersian) "میلیون" else "M")
-        absValue >= 1e3 -> 1e3 to (if (isPersian) "هزار" else "K")
+        absValue >= 1e12 -> 1e12 to (resources.getString(R.string.balance_widget_tn))
+        absValue >= 1e9 -> 1e9 to (resources.getString(R.string.balance_widget_b))
+        absValue >= 1e6 -> 1e6 to (resources.getString(R.string.balance_widget_m))
+        absValue >= 1e3 -> 1e3 to (resources.getString(R.string.balance_widget_k))
         else -> return formatter.format(absValue)
     }
     return "${formatter.format(absValue / divisor)} $suffix"
 }
 
 /** ارتفاع کپسول پیشنهاد افزودن ویجت زیر هدر خانه. */
-private val WidgetPromptHeight = 44.dp
+internal val WidgetPromptHeight = 44.dp
 
 /**
  * متن مبلغِ تک‌خطی که خودش را با عرض موجود تنظیم می‌کند:
@@ -187,7 +170,7 @@ private val WidgetPromptHeight = 44.dp
  * اگر [countUp] داده شود، متن نمایشی از روی مقدار لحظه‌ای با [formatFull]/[formatCompact] ساخته می‌شود.
  */
 @Composable
-private fun AutoFitAmountText(
+internal fun AutoFitAmountText(
     text: String,
     fallbackText: String?,
     style: TextStyle,
@@ -299,6 +282,7 @@ fun HomeScreen(
     categoriesViewModel: CategoriesViewModel = appViewModel(),
     profileCompletionViewModel: ProfileCompletionViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = LocaleHelper.getLanguage(context) == "fa"
     val haptic = rememberAppHaptics()
@@ -349,7 +333,7 @@ fun HomeScreen(
             lastBackPressTime = currentTime
             Toast.makeText(
                 context,
-                if (isPersian) "برای خروج، دوباره دکمه بازگشت را بزنید" else "Press back again to exit",
+                resources.getString(R.string.login_press_back_again_to_exit),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -368,10 +352,10 @@ fun HomeScreen(
     // ===== تور معرفی: تا وقتی تور در جریان است داده‌ی نمونه نشان داده می‌شود (فقط در حافظه) =====
     val tourSample = TourController.sampleActive
     val tourTransactions = remember(isPersian) { TourSampleData.transactions(isPersian) }
-    val tourGoals = remember(isPersian) { TourSampleData.goals(isPersian) }
+    val tourGoals = remember(isPersian) { TourSampleData.goals(resources, isPersian) }
     val tourLimits = remember { TourSampleData.limits() }
-    val tourCategories = remember(isPersian) { TourSampleData.categories(isPersian) }
-    val tourDebts = remember(isPersian) { TourSampleData.debts(isPersian) }
+    val tourCategories = remember(isPersian) { TourSampleData.categories(resources, isPersian) }
+    val tourDebts = remember(isPersian) { TourSampleData.debts(resources, isPersian) }
     val transactionsList = if (tourSample) tourTransactions else transactionsListLive
     val goalsList = if (tourSample) tourGoals else goalsListLive
     val limitsList = if (tourSample) tourLimits else limitsListLive
@@ -648,7 +632,7 @@ fun HomeScreen(
                 // کارت بالانس اصلی
                 item {
                     val balanceShape = RoundedCornerShape(24.dp)
-                    val periodLabel = if (isPersian) "تراز کلی حساب" else "Total Account Balance"
+                    val periodLabel = resources.getString(R.string.balance_widget_total_account_balance)
 
                     Box(
                         modifier = Modifier
@@ -678,7 +662,7 @@ fun HomeScreen(
                                 IconButton(
                                     onClick = { toggleAmountsVisibility() },
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .minimumInteractiveComponentSize().size(32.dp)
                                         .scale(eyeBlinkScale.value)
                                 ) {
                                     AnimatedContent(
@@ -691,11 +675,7 @@ fun HomeScreen(
                                     ) { hidden ->
                                         Icon(
                                             imageVector = if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                            contentDescription = if (isPersian) {
-                                                if (hidden) "نمایش مبالغ" else "مخفی کردن مبالغ"
-                                            } else {
-                                                if (hidden) "Show amounts" else "Hide amounts"
-                                            },
+                                            contentDescription = if (hidden) (resources.getString(R.string.balance_widget_show_amounts)) else (resources.getString(R.string.balance_widget_hide_amounts)),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -706,11 +686,7 @@ fun HomeScreen(
                             Spacer(Modifier.height(24.dp))
 
                             val displayBalance = if (currencyUnit == "IRR") totalBalance * 10L else totalBalance
-                            val currencyText = if (isPersian) {
-                                if (currencyUnit == "IRR") "ریال" else "تومان"
-                            } else {
-                                if (currencyUnit == "IRR") "Rial" else "Toman"
-                            }
+                            val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
 
                             val formattedAmount = numberFormatter.format(abs(displayBalance))
                             // \u200E (LRM) قبل از «-» باعث می‌شود در RTL هم منفی سمت چپِ ارقام بماند (مثل لیست تراکنش‌ها)
@@ -718,7 +694,7 @@ fun HomeScreen(
                             val fullBalanceText = "$sign$formattedAmount $currencyText"
                             val balanceColor = if (totalBalance >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
 
-                            val compactBalanceText = "$sign${compactAmount(displayBalance, isPersian)} $currencyText"
+                            val compactBalanceText = "$sign${compactAmount(resources, displayBalance, isPersian)} $currencyText"
 
                             val balanceCount = rememberCountUpAmount(displayBalance, "home.balance.$currencyUnit")
                             AnimatedContent(
@@ -742,7 +718,7 @@ fun HomeScreen(
                                     letterSpacing = if (hidden) 2.sp else 0.sp,
                                     countUp = if (hidden) null else balanceCount,
                                     formatFull = { v -> "${if (v < 0) "\u200E-" else ""}${numberFormatter.format(abs(v))} $currencyText" },
-                                    formatCompact = { v -> "${if (v < 0) "\u200E-" else ""}${compactAmount(v, isPersian)} $currencyText" }
+                                    formatCompact = { v -> "${if (v < 0) "\u200E-" else ""}${compactAmount(resources, v, isPersian)} $currencyText" }
                                 )
                             }
                         }
@@ -805,8 +781,8 @@ fun HomeScreen(
                                     Icon(painterResource(R.drawable.ic_goal), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Column {
-                                        Text(text = if (isPersian) "قلک‌های پس‌انداز" else "Savings Goals", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                        Text(text = if (isPersian) "پیشرفت هدف‌های مالی شما" else "Your financial targets progress", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(text = resources.getString(R.string.home_savings_goals), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                        Text(text = resources.getString(R.string.home_your_financial_targets_progress), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -823,7 +799,7 @@ fun HomeScreen(
                                     ) {
                                         Text(text = "${goal.icon} ${goal.title} (${(progress * 100).toInt()}%)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                                         val curr = if (currencyUnit == "IRR") 10L else 1L
-                                        val goalUnit = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "T")
+                                        val goalUnit = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.home_t))
                                         CountUpPairText(
                                             first = goal.currentAmount * curr, firstKey = "home.goal.${goal.id}.cur.$currencyUnit",
                                             second = goal.targetAmount * curr, secondKey = "home.goal.${goal.id}.tgt.$currencyUnit",
@@ -844,7 +820,7 @@ fun HomeScreen(
 
                             if (allGoals.isEmpty()) {
                                 Text(
-                                    text = if (isPersian) "قلک فعالی ندارید" else "No active savings goals",
+                                    text = resources.getString(R.string.home_no_active_savings_goals),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth(),
@@ -855,14 +831,14 @@ fun HomeScreen(
 
                             Button(
                                 onClick = onAddScreenClickPiggy,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(text = if (isPersian) "ساخت یک قلک جدید" else "Create a New Goal", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(text = resources.getString(R.string.home_create_a_new_goal), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -894,8 +870,8 @@ fun HomeScreen(
                                     Icon(painterResource(R.drawable.ic_limit), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Column {
-                                        Text(text = if (isPersian) "محدودیت‌های خرج‌کرد" else "Expense Limits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                        Text(text = if (isPersian) "مدیریت سقف بودجه دسته‌ها" else "Manage category budget ceilings", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(text = resources.getString(R.string.home_expense_limits), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                        Text(text = resources.getString(R.string.home_manage_category_budget_ceilings), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -928,7 +904,7 @@ fun HomeScreen(
                                             fontWeight = FontWeight.Medium
                                         )
                                         val curr = if (currencyUnit == "IRR") 10L else 1L
-                                        val limitUnit = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "T")
+                                        val limitUnit = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.home_t))
                                         CountUpPairText(
                                             first = (limit.currentSpent * curr).toLong(), firstKey = "home.limit.${limit.entity.id}.cur.$currencyUnit",
                                             second = limit.entity.maxLimit * curr, secondKey = "home.limit.${limit.entity.id}.max.$currencyUnit",
@@ -949,7 +925,7 @@ fun HomeScreen(
 
                             if (allLimits.isEmpty()) {
                                 Text(
-                                    text = if (isPersian) "محدودیت خرج‌کرد فعالی ندارید" else "No active expense limits",
+                                    text = resources.getString(R.string.home_no_active_expense_limits),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth(),
@@ -960,13 +936,13 @@ fun HomeScreen(
 
                             Button(
                                 onClick = onAddScreenClickLimit,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(text = if (isPersian) "تنظیم محدودیت جدید" else "Set a New Budget Limit", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(text = resources.getString(R.string.home_set_a_new_budget_limit), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -992,7 +968,7 @@ fun HomeScreen(
                     val debtCount = activeDebtCreditList.count { it.type == "DEBT" }
                     val creditCount = activeDebtCreditList.size - debtCount
                     val curr = if (currencyUnit == "IRR") 10L else 1L
-                    val currencyText = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "T")
+                    val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.home_t))
 
                     Box(
                         modifier = Modifier
@@ -1016,8 +992,8 @@ fun HomeScreen(
                                     Icon(painterResource(R.drawable.ic_debtcredit), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Column {
-                                        Text(text = if (isPersian) "بدهی و طلب‌ها" else "Debts & Credits", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                        Text(text = if (isPersian) "مدیریت اقساط و بدهی‌های شخصی" else "Manage personal debts and credits", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(text = resources.getString(R.string.home_debts_credits), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                        Text(text = resources.getString(R.string.home_manage_personal_debts_and_credits), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -1050,7 +1026,7 @@ fun HomeScreen(
                                                 Text(text = if (isDebtTile) "💸" else "💰", style = MaterialTheme.typography.labelLarge)
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(
-                                                    text = if (isPersian) (if (isDebtTile) "مانده بدهی" else "مانده طلب") else (if (isDebtTile) "Debt left" else "Credit left"),
+                                                    text = if (isDebtTile) (resources.getString(R.string.home_debt_left)) else (resources.getString(R.string.home_credit_left)),
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -1067,7 +1043,7 @@ fun HomeScreen(
                                                 format = { numberFormatter.format(it) }
                                             )
                                             Text(
-                                                text = if (isPersian) "$currencyText • ${numberFormatter.format(count.toLong())} مورد" else "$currencyText • $count item${if (count == 1) "" else "s"}",
+                                                text = resources.getQuantityString(R.plurals.home_item_count, count, currencyText, numberFormatter.format(count.toLong())),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1098,9 +1074,9 @@ fun HomeScreen(
                                         val isUrgent = daysLeft <= 7
                                         val dueColor = if (isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                         val dueText = when {
-                                            daysLeft < 0 -> if (isPersian) "${numberFormatter.format((-daysLeft).toLong())} روز گذشته" else "${-daysLeft}d overdue"
-                                            daysLeft == 0 -> if (isPersian) "امروز سررسید" else "Due today"
-                                            else -> if (isPersian) "${numberFormatter.format(daysLeft.toLong())} روز مونده" else "${daysLeft}d left"
+                                            daysLeft < 0 -> resources.getString(R.string.home_d_overdue, -daysLeft, numberFormatter.format((-daysLeft).toLong()))
+                                            daysLeft == 0 -> resources.getString(R.string.home_due_today)
+                                            else -> resources.getString(R.string.home_d_left, daysLeft, numberFormatter.format(daysLeft.toLong()))
                                         }
 
                                         val cardShape = RoundedCornerShape(16.dp)
@@ -1141,7 +1117,7 @@ fun HomeScreen(
 
                                                 Spacer(Modifier.height(8.dp))
 
-                                                Text(text = if (isPersian) "باقی‌مانده" else "Remaining", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(text = resources.getString(R.string.home_remaining), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 CountUpText(
                                                     target = remaining * curr, key = "home.debt.${debt.id}.rem.$currencyUnit",
                                                     style = MaterialTheme.typography.titleSmall,
@@ -1155,7 +1131,7 @@ fun HomeScreen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     overflow = TextOverflow.Ellipsis,
-                                                    format = { v -> if (isPersian) "از ${numberFormatter.format(v)}" else "of ${numberFormatter.format(v)}" }
+                                                    format = { v -> resources.getString(R.string.home_of, numberFormatter.format(v)) }
                                                 )
 
                                                 Spacer(Modifier.height(10.dp))
@@ -1168,7 +1144,7 @@ fun HomeScreen(
                                                 )
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
-                                                    text = if (isPersian) "${numberFormatter.format(paidPercent.toLong())}٪ ${if (isDebt) "پرداخت شده" else "دریافت شده"}" else "$paidPercent% ${if (isDebt) "paid" else "received"}",
+                                                    text = resources.getString(R.string.home_text_2, paidPercent, if (isDebt) "paid" else "received", numberFormatter.format(paidPercent.toLong()), if (isDebt) "پرداخت شده" else "دریافت شده"),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -1196,7 +1172,7 @@ fun HomeScreen(
                                 Spacer(Modifier.height(20.dp))
                             } else {
                                 Text(
-                                    text = if (isPersian) "بدهی یا طلب فعالی ندارید" else "No active debts or credits",
+                                    text = resources.getString(R.string.home_no_active_debts_or_credits),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.fillMaxWidth(),
@@ -1207,13 +1183,13 @@ fun HomeScreen(
 
                             Button(
                                 onClick = onAddScreenClickDebt,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(text = if (isPersian) "ثبت بدهی/طلب جدید" else "Add New Debt or Credit", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                    Text(text = resources.getString(R.string.home_add_new_debt_or_credit), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -1223,7 +1199,7 @@ fun HomeScreen(
                 // جمله‌های انگیزشی و انضباطی (کارت‌های پشته‌ای؛ کشیدن یا تعویض خودکار)
                 item(key = "motivation_quotes") {
                     MotivationQuoteStack(
-                        quotes = MotivationQuotes.forLanguage(isPersian),
+                        quotes = resources.getStringArray(R.array.motivation_quotes).toList(),
                         isPersian = isPersian,
                         numberFormatter = numberFormatter,
                         onSwipeHaptic = { haptic.perform(AppHapticType.Tick) }
@@ -1234,7 +1210,7 @@ fun HomeScreen(
                 if (recentTransactions.isNotEmpty()) {
                     item {
                         Text(
-                            text = if (isPersian) "آخرین تراکنش‌ها" else "Recent Transactions",
+                            text = resources.getString(R.string.home_recent_transactions),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             fontWeight = FontWeight.Bold,
@@ -1264,14 +1240,14 @@ fun HomeScreen(
                             onClick = onSeeAllTransactionsClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                Text(text = if (isPersian) "مشاهده همه تراکنش‌ها" else "See All Transactions", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                Text(text = resources.getString(R.string.home_see_all_transactions), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.width(8.dp))
                                 Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                             }
@@ -1313,7 +1289,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(onClick = onThemeToggle) {
-                        Icon(imageVector = Icons.Default.Brightness6, contentDescription = if (isPersian) "تغییر تم" else "Toggle Theme", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(imageVector = Icons.Default.Brightness6, contentDescription = resources.getString(R.string.home_toggle_theme), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -1327,7 +1303,7 @@ fun HomeScreen(
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = if (isPersian) "سیدنا" else "Cidna", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                    Text(text = resources.getString(R.string.home_cidna), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                 }
 
                 Box(
@@ -1340,7 +1316,7 @@ fun HomeScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     IconButton(onClick = { showBottomSheet = true }) {
-                        Icon(imageVector = Icons.Default.Notifications, contentDescription = if (isPersian) "اعلان‌ها" else "Notifications", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(imageVector = Icons.Default.Notifications, contentDescription = resources.getString(R.string.home_notifications), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
                     if (unreadCount > 0) {
@@ -1372,7 +1348,7 @@ fun HomeScreen(
                 .padding(horizontal = AppDimens.ScreenHorizontal)
         ) {
             val capsuleShape = RoundedCornerShape(50)
-            val widgetHint = if (isPersian) "لطفاً از منوی ویجت‌ها، ویجت سیدنا را اضافه کنید" else "Please add Cidna widget from the widget menu"
+            val widgetHint = resources.getString(R.string.home_please_add_cidna_widget_from)
 
             Row(
                 modifier = Modifier
@@ -1408,7 +1384,7 @@ fun HomeScreen(
                 ) {
                     Icon(painterResource(R.drawable.ic_widget), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(text = if (isPersian) "ویجت موجودی را اضافه کنید" else "Add Balance Widget", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text(text = resources.getString(R.string.home_add_balance_widget), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
 
                 // ضربدر: بستن و پیشنهاد مجدد در زمان بعدی
@@ -1424,7 +1400,7 @@ fun HomeScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = if (isPersian) "بستن" else "Dismiss",
+                        contentDescription = resources.getString(R.string.home_dismiss),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                         modifier = Modifier.size(16.dp)
                     )
@@ -1450,22 +1426,22 @@ fun HomeScreen(
                 val day = 24L * hour
                 val week = 7L * day
                 return when {
-                    elapsed < minute -> if (isPersian) "همین حالا" else "Just now"
+                    elapsed < minute -> resources.getString(R.string.home_just_now)
                     elapsed < hour -> {
                         val n = elapsed / minute
-                        if (isPersian) "$n دقیقه پیش" else "$n min ago"
+                        resources.getString(R.string.draft_components_min_ago, n)
                     }
                     elapsed < day -> {
                         val n = elapsed / hour
-                        if (isPersian) "$n ساعت پیش" else "$n hr ago"
+                        resources.getString(R.string.home_hr_ago, n)
                     }
                     elapsed < week -> {
                         val n = elapsed / day
-                        if (isPersian) "$n روز پیش" else "$n day${if (n == 1L) "" else "s"} ago"
+                        resources.getQuantityString(R.plurals.time_days_ago, n.toInt(), n.toString())
                     }
                     else -> {
                         val n = elapsed / week
-                        if (isPersian) "$n هفته پیش" else "$n week${if (n == 1L) "" else "s"} ago"
+                        resources.getQuantityString(R.plurals.time_weeks_ago, n.toInt(), n.toString())
                     }
                 }
             }
@@ -1506,7 +1482,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(text = if (isPersian) "اعلان‌ها و رویدادها" else "System Activity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(text = resources.getString(R.string.home_system_activity), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
 
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (unreadCount > 0) {
@@ -1515,7 +1491,7 @@ fun HomeScreen(
                                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape)
                                             .padding(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        Text(text = if (isPersian) "$unreadCount پیام جدید" else "$unreadCount New", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        Text(text = resources.getString(R.string.home_new, unreadCount), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                                     }
                                 }
 
@@ -1524,7 +1500,7 @@ fun HomeScreen(
                                         onClick = { notificationViewModel.markAllAsRead() },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                     ) {
-                                        Text(text = if (isPersian) "همه را خواندم" else "Mark all", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(text = resources.getString(R.string.home_mark_all), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                             }
@@ -1540,7 +1516,7 @@ fun HomeScreen(
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(imageVector = Icons.Default.NotificationsNone, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), modifier = Modifier.size(48.dp))
                                     Spacer(Modifier.height(12.dp))
-                                    Text(text = if (isPersian) "اعلانی وجود ندارد" else "No notifications yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
+                                    Text(text = resources.getString(R.string.home_no_notifications_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f))
                                 }
                             }
                         } else {
@@ -1683,791 +1659,4 @@ fun HomeScreen(
                 )
         )
     }
-}
-
-/**
- * دیالوگ یادآوری سررسید بدهی/طلب؛ هم‌زبان با کارت «بدهی و طلب‌ها» در صفحه‌ی خانه:
- * همان نوار رنگی نوع در بالا، کاشی‌های خلاصه‌ی رنگی، نوار پیشرفت پرداخت و نشان وضعیت سررسید.
- * برای هر آیتمِ سررسیدگذشته یا نزدیک به سررسید (یکی‌یکی) نمایش داده می‌شود و دو اقدام اصلی
- * دارد: «ثبت پرداخت» (کشیدن) و «تغییر تاریخ سررسید».
- */
-@Composable
-private fun DueDateReminderDialog(
-    isPersian: Boolean,
-    item: DebtCreditEntity,
-    position: Int,
-    total: Int,
-    currencyUnit: String,
-    numberFormatter: NumberFormat,
-    onMarkAsPaid: () -> Unit,
-    onChangeDueDate: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val isDebt = item.type == "DEBT"
-    val curr = if (currencyUnit == "IRR") 10L else 1L
-    val currencyText = if (isPersian) {
-        if (currencyUnit == "IRR") "ریال" else "تومان"
-    } else {
-        if (currencyUnit == "IRR") "Rial" else "T"
-    }
-
-    val remaining = (item.totalAmount - item.paidAmount).coerceAtLeast(0L)
-    val paidFraction = if (item.totalAmount > 0L)
-        (item.paidAmount.toDouble() / item.totalAmount.toDouble()).toFloat().coerceIn(0f, 1f)
-    else 0f
-    val paidPercent = (paidFraction * 100).toInt()
-
-    val daysLeft = daysUntilDue(item)
-    val isOverdue = daysLeft < 0
-    val isToday = daysLeft == 0
-
-    val typeColor = if (isDebt) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val statusColor = when {
-        isOverdue -> MaterialTheme.colorScheme.error
-        daysLeft <= 1 -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.primary
-    }
-
-    val title = when {
-        isOverdue -> if (isPersian) "سررسید گذشته است" else "Payment overdue"
-        isToday -> if (isPersian) "امروز سررسید است" else "Due today"
-        else -> if (isPersian) "سررسید نزدیک است" else "Due soon"
-    }
-    val subtitle = if (isPersian) {
-        if (isDebt) "بدهی شما به «${item.personName}»" else "طلب شما از «${item.personName}»"
-    } else {
-        if (isDebt) "You owe '${item.personName}'" else "'${item.personName}' owes you"
-    }
-    val dueText = when {
-        isOverdue -> if (isPersian) "${numberFormatter.format((-daysLeft).toLong())} روز گذشته" else "${-daysLeft}d overdue"
-        isToday -> if (isPersian) "امروز سررسید" else "Due today"
-        else -> if (isPersian) "${numberFormatter.format(daysLeft.toLong())} روز مانده" else "${daysLeft}d left"
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        // کلید روی آیتم: با رفتن به یادآوری بعدی، ورود کارت دوباره انیمیت می‌شود.
-        key(item.id) {
-            val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
-            AnimatedVisibility(
-                visibleState = visibleState,
-                enter = fadeIn(tween(240)) + scaleIn(initialScale = 0.92f, animationSpec = tween(240))
-            ) {
-                val cardShape = RoundedCornerShape(28.dp)
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp)
-                        .widthIn(max = 420.dp)
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface, cardShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), cardShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), cardShape)
-                        .clip(cardShape)
-                ) {
-                    // نوار رنگی نوع (بدهی/طلب) در لبه‌ی بالا، مثل کارت‌های صفحه‌ی خانه
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .background(typeColor.copy(alpha = 0.7f))
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 20.dp)
-                    ) {
-                        // ===== سربرگ =====
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(statusColor.copy(alpha = 0.12f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (isOverdue) Icons.Default.Warning else Icons.Default.Notifications,
-                                    contentDescription = null,
-                                    tint = statusColor,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-
-                            Spacer(Modifier.width(12.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (total > 1) {
-                                Spacer(Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), CircleShape)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (isPersian) "${numberFormatter.format(position.toLong())} از ${numberFormatter.format(total.toLong())}"
-                                        else "$position of $total",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        // ===== نشان‌ها: نوع، وضعیت سررسید، ماهانه =====
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .background(typeColor.copy(alpha = 0.12f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = (if (isDebt) "💸 " else "💰 ") +
-                                            if (isPersian) (if (isDebt) "بدهی" else "طلب") else (if (isDebt) "Debt" else "Credit"),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = typeColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Spacer(Modifier.width(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .background(statusColor.copy(alpha = if (isOverdue || daysLeft <= 1) 0.12f else 0.08f), CircleShape)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "⏳ $dueText",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = statusColor,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            if (item.isMonthly) {
-                                Spacer(Modifier.width(6.dp))
-                                Text(text = "🔁", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        // ===== کاشی‌های خلاصه: باقی‌مانده و مبلغ کل =====
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            DueReminderTile(
-                                emoji = "🧾",
-                                label = if (isPersian) "باقی‌مانده" else "Remaining",
-                                amount = remaining * curr,
-                                currencyText = currencyText,
-                                isPersian = isPersian,
-                                numberFormatter = numberFormatter,
-                                color = typeColor,
-                                modifier = Modifier.weight(1f).fillMaxHeight()
-                            )
-                            DueReminderTile(
-                                emoji = "💼",
-                                label = if (isPersian) "مبلغ کل" else "Total",
-                                amount = item.totalAmount * curr,
-                                currencyText = currencyText,
-                                isPersian = isPersian,
-                                numberFormatter = numberFormatter,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).fillMaxHeight()
-                            )
-                        }
-
-                        Spacer(Modifier.height(14.dp))
-
-                        // ===== پیشرفت پرداخت =====
-                        LinearProgressIndicator(
-                            progress = { paidFraction },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(CircleShape),
-                            color = typeColor,
-                            trackColor = typeColor.copy(alpha = 0.1f)
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (isPersian) {
-                                "${numberFormatter.format(paidPercent.toLong())}٪ ${if (isDebt) "پرداخت شده" else "دریافت شده"}"
-                            } else {
-                                "$paidPercent% ${if (isDebt) "paid" else "received"}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Spacer(Modifier.height(14.dp))
-
-                        // ===== تاریخ سررسید و یادداشت =====
-                        val infoShape = RoundedCornerShape(16.dp)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f), infoShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f), infoShape)
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            DueReminderInfoRow(
-                                label = if (isPersian) "📅 تاریخ سررسید" else "📅 Due date",
-                                value = DateUtils.formatTimestamp(item.dueDateMillis, isPersian)
-                            )
-                            val noteText = item.note
-                            if (!noteText.isNullOrBlank()) {
-                                DueReminderInfoRow(
-                                    label = if (isPersian) "📝 یادداشت" else "📝 Note",
-                                    value = noteText
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        SwipeToConfirmButton(
-                            text = if (isPersian) {
-                                if (isDebt) "برای ثبت پرداخت بکشید" else "برای ثبت دریافت بکشید"
-                            } else {
-                                if (isDebt) "Swipe to confirm payment" else "Swipe to confirm receipt"
-                            },
-                            isPersian = isPersian,
-                            resetTrigger = false,
-                            onConfirm = onMarkAsPaid,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Spacer(Modifier.height(10.dp))
-
-                        OutlinedButton(
-                            onClick = onChangeDueDate,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(text = "📅", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (isPersian) "تغییر تاریخ سررسید" else "Change due date",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        TextButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        ) {
-                            Text(
-                                text = if (total > 1 && position < total) {
-                                    if (isPersian) "بعداً · مورد بعدی" else "Later · next reminder"
-                                } else {
-                                    if (isPersian) "بعداً یادم بنداز" else "Remind me later"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** کاشی‌ی خلاصه‌ی رنگی (هم‌سبک کاشی‌های «مانده بدهی / مانده طلب» صفحه‌ی خانه). */
-@Composable
-private fun DueReminderTile(
-    emoji: String,
-    label: String,
-    amount: Long,
-    currencyText: String,
-    isPersian: Boolean,
-    numberFormatter: NumberFormat,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
-    val tileShape = RoundedCornerShape(16.dp)
-    val formatted = numberFormatter.format(amount)
-    Column(
-        modifier = modifier
-            .background(color.copy(alpha = 0.08f), tileShape)
-            .border(1.dp, color.copy(alpha = 0.18f), tileShape)
-            .padding(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = emoji, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        val tileCount = rememberCountUpAmount(amount, "home.dueTile.$label.$currencyText")
-        AutoFitAmountText(
-            countUp = tileCount,
-            formatFull = { v -> numberFormatter.format(v) },
-            formatCompact = { v -> compactAmount(v, isPersian) },
-            text = formatted,
-            fallbackText = compactAmount(amount, isPersian),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = color,
-            maxFontSize = 16f,
-            minFontSize = 10f,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Start
-        )
-        Text(
-            text = currencyText,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun DueReminderInfoRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.padding(start = 12.dp).weight(1f, fill = false)
-        )
-    }
-}
-
-/**
- * دیالوگ انتخاب تاریخ سررسید جدید (دکمه «تغییر تاریخ سررسید» در DueDateReminderDialog).
- * دقیقاً هم‌سبک با DatePickerDialog موجود در صفحه‌ی افزودن/ویرایش بدهی و طلب.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChangeDueDateDialog(
-    isPersian: Boolean,
-    initialDueDateMillis: Long,
-    onConfirm: (Long) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val todayStartMillis = remember {
-        Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-    }
-
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialDueDateMillis.coerceAtLeast(todayStartMillis),
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                return utcTimeMillis >= todayStartMillis
-            }
-        }
-    )
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                datePickerState.selectedDateMillis?.let { onConfirm(it) }
-            }) {
-                Text(if (isPersian) "تایید" else "OK")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(if (isPersian) "انصراف" else "Cancel")
-            }
-        }
-    ) {
-        DatePicker(state = datePickerState)
-    }
-}
-
-private fun missingFieldLabel(field: MissingProfileField, isPersian: Boolean): String = when (field) {
-    MissingProfileField.FIRST_NAME -> if (isPersian) "نام" else "first name"
-    MissingProfileField.LAST_NAME -> if (isPersian) "نام خانوادگی" else "last name"
-    MissingProfileField.GENDER -> if (isPersian) "جنسیت" else "gender"
-    MissingProfileField.BIRTH_DATE -> if (isPersian) "تاریخ تولد" else "date of birth"
-}
-
-/**
- * Non-dismissible but unobtrusive profile-completion prompt: it scrolls with the content (never
- * pinned over it), takes one compact row, and disappears on its own once the profile is complete.
- */
-@Composable
-private fun ProfileCompletionCard(
-    completion: ProfileCompletion,
-    isPersian: Boolean,
-    numberFormatter: NumberFormat,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(24.dp)
-    val colors = MaterialTheme.colorScheme
-    val progress by animateFloatAsState(
-        targetValue = completion.percent / 100f,
-        animationSpec = tween(700, easing = FastOutSlowInEasing),
-        label = "profile_completion_progress"
-    )
-    val percentText = numberFormatter.format(completion.percent) + if (isPersian) "٪" else "%"
-    val next = completion.missing.firstOrNull()?.let { missingFieldLabel(it, isPersian) }
-    val remaining = completion.missing.size - 1
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.primaryContainer.copy(alpha = 0.35f), shape)
-            .border(1.dp, colors.primary.copy(alpha = 0.25f), shape)
-            .clip(shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxSize(),
-                color = colors.primary,
-                trackColor = colors.primary.copy(alpha = 0.15f),
-                strokeWidth = 5.dp
-            )
-            Text(
-                text = percentText,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-                maxLines = 1
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = if (isPersian) "پروفایلت را کامل کن" else "Complete your profile",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface
-            )
-            if (next != null) {
-                val extra = if (remaining > 0) {
-                    if (isPersian) " و ${numberFormatter.format(remaining)} مورد دیگر" else " and $remaining more"
-                } else ""
-                Text(
-                    text = if (isPersian) "مرحلهٔ بعد: $next$extra" else "Next: $next$extra",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = null,
-            tint = colors.primary,
-            modifier = Modifier.size(20.dp)
-        )
-    }
-}
-
-/**
- * دریافت ایموجی مرتبط با دسته‌بندی با جستجو در لیست دسته‌بندی‌های پویا یا Fallback
- */
-private fun getCategoryEmoji(categoryName: String, categoriesList: List<CategoryEntity>?): String {
-    val matchedCategory = categoriesList?.firstOrNull {
-        it.title.equals(categoryName, ignoreCase = true)
-    }
-    if (matchedCategory != null && matchedCategory.iconEmoji.isNotBlank()) {
-        return matchedCategory.iconEmoji
-    }
-
-    return when (categoryName.uppercase()) {
-        "FOOD", "RESTAURANT", "خوراکی", "غذا" -> "🍔"
-        "TRANSPORT", "CAR", "حمل و نقل", "خودرو" -> "⛽"
-        "SHOPPING", "خرید" -> "🛍️"
-        "BILL", "قبوض" -> "📄"
-        "SALARY", "حقوق" -> "💰"
-        "INVESTMENT", "سرمایه گذاری" -> "📈"
-        else -> "📌"
-    }
-}
-
-/**
- * کامپوننت SkeletonScreen برای آیتم‌های لیست تراکنش
- */
-/** Recent-transaction card on Home: the same card as the Transactions list (without its swipe actions). */
-@Composable
-private fun RecentTransactionCard(
-    transaction: TransactionEntity,
-    isPersian: Boolean,
-    currencyUnit: String,
-    numberFormatter: java.text.NumberFormat,
-    categoryTitle: String,
-    categoryIcon: String,
-    onClick: () -> Unit
-) {
-    val rowShape = RoundedCornerShape(20.dp)
-    val isExpense = transaction.type == "EXPENSE"
-    val accent = if (isExpense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-
-    // \u200E (LRM) keeps the sign on the left of the digits in both RTL and LTR layouts.
-    val displayedAmount = if (currencyUnit == "IRR") transaction.amount.toLong() * 10 else transaction.amount.toLong()
-    val amountSign = if (isExpense) "-" else "+"
-    val currencySuffix = if (isPersian) {
-        if (currencyUnit == "IRR") "ریال" else "تومان"
-    } else {
-        if (currencyUnit == "IRR") "IRR" else "IRT"
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), rowShape)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f), rowShape)
-            .clip(rowShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Category emoji tile + small direction badge (income / expense)
-        Box(modifier = Modifier.size(48.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(accent.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = categoryIcon.ifBlank { "📁" }, fontSize = 22.sp)
-            }
-            Box(
-                modifier = Modifier
-                    .size(18.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 4.dp, y = 4.dp)
-                    .background(accent, CircleShape)
-                    .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isExpense) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(10.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Title / note / category chip
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = SystemTransactionText.localizeTitle(transaction.title, isPersian).ifEmpty { categoryTitle },
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (!transaction.note.isNullOrBlank()) {
-                Text(
-                    text = SystemTransactionText.localizeNote(transaction.note, isPersian).orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(2.dp))
-            Box(
-                modifier = Modifier
-                    .background(accent.copy(alpha = 0.10f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = categoryTitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Amount / currency / date
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            CountUpText(
-                target = displayedAmount,
-                key = "tx.${transaction.id}.$currencyUnit",
-                format = { v -> "\u200E$amountSign${numberFormatter.format(v)}" },
-                durationScale = 0.75f,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = accent
-            )
-            Text(
-                text = currencySuffix,
-                style = MaterialTheme.typography.labelSmall,
-                color = accent.copy(alpha = 0.75f),
-                maxLines = 1
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarToday,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    modifier = Modifier.size(12.dp)
-                )
-                Text(
-                    text = DateUtils.formatTimestamp(transaction.timestamp, isPersian),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun RecentTransactionSkeletonItem() {
-    val rowShape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), rowShape)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.08f), rowShape)
-            .clip(rowShape)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .appSkeletonShimmer()
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Box(
-                modifier = Modifier
-                    .height(16.dp)
-                    .fillMaxWidth(0.55f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .appSkeletonShimmer()
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Box(
-                modifier = Modifier
-                    .height(12.dp)
-                    .fillMaxWidth(0.35f)
-                    .clip(RoundedCornerShape(4.dp))
-                    .appSkeletonShimmer()
-            )
-        }
-        Box(
-            modifier = Modifier
-                .height(18.dp)
-                .width(75.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .appSkeletonShimmer()
-        )
-    }
-}
-
-/**
- * تعداد روز تا سررسید بعدیِ یک بدهی/طلب (مقدار منفی یعنی از سررسید گذشته).
- * برای موارد ماهانه همیشه سررسید بعدی محاسبه می‌شود؛ برای موارد تک‌بار، تاریخ ثبت‌شده.
- */
-private fun daysUntilDue(item: DebtCreditEntity): Int {
-    if (item.isMonthly && DueDay.isValid(item.dueDay)) {
-        // Follows the calendar the installment day was saved in (Jalali or Gregorian).
-        val today = java.time.LocalDate.now()
-        return java.time.temporal.ChronoUnit.DAYS.between(today, DueDay.nextDueDate(item.dueDay, today)).toInt()
-    }
-    fun Calendar.clearTime(): Calendar = apply {
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-    }
-
-    val now = Calendar.getInstance().clearTime()
-    val due = Calendar.getInstance().apply {
-        if (item.isMonthly) {
-            set(Calendar.DAY_OF_MONTH, 1)
-            clearTime()
-            set(Calendar.DAY_OF_MONTH, item.dueDay.coerceIn(1, getActualMaximum(Calendar.DAY_OF_MONTH)))
-            if (before(now)) {
-                set(Calendar.DAY_OF_MONTH, 1)
-                add(Calendar.MONTH, 1)
-                set(Calendar.DAY_OF_MONTH, item.dueDay.coerceIn(1, getActualMaximum(Calendar.DAY_OF_MONTH)))
-            }
-        } else {
-            timeInMillis = item.dueDateMillis
-            clearTime()
-        }
-    }
-    return Math.round((due.timeInMillis - now.timeInMillis) / 86_400_000.0).toInt()
 }

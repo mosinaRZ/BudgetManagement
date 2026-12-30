@@ -12,7 +12,6 @@ import ir.hamedan.budgetmanagement.data.local.SyncLocalDataSource
 import ir.hamedan.budgetmanagement.data.local.SyncLocalDataSourceImpl
 import ir.hamedan.budgetmanagement.data.notification.DeviceSecurityNotifier
 import ir.hamedan.budgetmanagement.data.network.AccountApi
-import ir.hamedan.budgetmanagement.data.network.AdminApi
 import ir.hamedan.budgetmanagement.data.network.ApiHttpClient
 import ir.hamedan.budgetmanagement.data.network.AuthenticatedApiClient
 import ir.hamedan.budgetmanagement.data.network.AuthApi
@@ -45,6 +44,9 @@ import ir.hamedan.budgetmanagement.data.security.SyncKeyManager
 import ir.hamedan.budgetmanagement.data.sync.DefaultCategorySeeder
 import ir.hamedan.budgetmanagement.data.sync.SyncEngine
 import ir.hamedan.budgetmanagement.data.sync.SyncGate
+import ir.hamedan.budgetmanagement.data.sync.UncategorizedMerge
+import ir.hamedan.budgetmanagement.data.repository.RoomLedgerStore
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
 import ir.hamedan.budgetmanagement.worker.SyncScheduler
 
 class AppContainer(context: Context) {
@@ -70,11 +72,14 @@ class AppContainer(context: Context) {
 
     // A 426 from any API call means the server refuses this build: block it right away.
     private val apiHttpClient: ApiHttpClient by lazy {
-        ApiHttpClient(onUpdateRequired = { appUpdateManager.onServerRejectedVersion() })
+        ApiHttpClient(
+            onUpdateRequired = { appUpdateManager.onServerRejectedVersion() },
+            deviceId = { deviceIdentityStore.getOrCreate() }
+        )
     }
     val authSessionStore: AuthSessionStore by lazy { AuthSessionStore(appContext) }
     val authApi: AuthApi by lazy { AuthApi(apiHttpClient) }
-    private val authenticatedApiClient: AuthenticatedApiClient by lazy {
+    val authenticatedApiClient: AuthenticatedApiClient by lazy {
         AuthenticatedApiClient(
             client = apiHttpClient,
             authApi = authApi,
@@ -83,7 +88,6 @@ class AppContainer(context: Context) {
         )
     }
     val deviceApi: DeviceApi by lazy { DeviceApi(authenticatedApiClient) }
-    val adminApi: AdminApi by lazy { AdminApi(authenticatedApiClient) }
     val profileApi: ProfileApi by lazy { ProfileApi(authenticatedApiClient) }
     val accountApi: AccountApi by lazy { AccountApi(authenticatedApiClient) }
     val deviceInfoProvider: DeviceInfoProvider by lazy { DeviceInfoProvider(appContext) }
@@ -94,8 +98,13 @@ class AppContainer(context: Context) {
     /** The one lock shared by synchronization, session changes, data wipes and seeding. */
     val syncGate: SyncGate = SyncGate()
     val syncEngine: SyncEngine by lazy {
-        SyncEngine(database, syncApi, authSessionStore, syncKeyManager, syncGate)
+        SyncEngine(
+            database, syncApi, authSessionStore, syncKeyManager, syncGate,
+            repair = { uncategorizedMerge.run() }
+        )
     }
+    val uncategorizedMerge: UncategorizedMerge by lazy { UncategorizedMerge(database, syncLocalDataSource) }
+    val moneyLedger: MoneyLedger by lazy { MoneyLedger(RoomLedgerStore(database, syncLocalDataSource)) }
     val defaultCategorySeeder: DefaultCategorySeeder by lazy {
         DefaultCategorySeeder(
             gate = syncGate,

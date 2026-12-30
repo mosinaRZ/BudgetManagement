@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -132,6 +133,7 @@ fun SuccessBottomSheet(
     // اگر داده شود، زیر متن‌ها یک دکمه‌ی «اشتراک‌گذاری» نمایش داده می‌شود.
     onShare: (() -> Unit)? = null
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -207,7 +209,7 @@ fun SuccessBottomSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = if (isPersian) "بستن" else "Close",
+                        contentDescription = resources.getString(R.string.success_bottom_sheet_close),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -316,7 +318,7 @@ fun SuccessBottomSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (isPersian) "اشتراک‌گذاری" else "Share")
+                                Text(resources.getString(R.string.success_bottom_sheet_share))
                             }
                         }
                     }

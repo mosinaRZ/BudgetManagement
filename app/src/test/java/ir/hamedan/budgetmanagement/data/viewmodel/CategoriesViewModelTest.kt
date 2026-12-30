@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.mockk.Runs
@@ -66,7 +67,7 @@ class CategoriesViewModelTest {
 
         viewModel = CategoriesViewModel(
             categoryRepository = categoryRepository,
-            context = context
+            environment = AndroidAppEnvironment(context)
         )
     }
 

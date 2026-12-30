@@ -32,4 +32,11 @@ interface SavingGoalOperationDao {
     /** Every row, for the local backup export (not observed, not paged). */
     @Query("SELECT * FROM saving_goal_operations")
     suspend fun getAllSnapshot(): List<SavingGoalOperationEntity>
+
+    @Query("SELECT * FROM saving_goal_operations WHERE transactionId = :transactionId LIMIT 1")
+    suspend fun getByTransactionId(transactionId: String): SavingGoalOperationEntity?
+
+    /** Undo and legacy clients may bring a row back. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: SavingGoalOperationEntity)
 }

@@ -131,13 +131,16 @@ interface SyncMetadataDao {
         deviceId: String
     ): Int
 
+    /**
+     * The server holds [version]. A newer local edit stays pending, but it now builds on the
+     * acknowledged revision, so it is not mistaken for a concurrent one.
+     */
     @Query("""
         UPDATE sync_metadata
-        SET lastSyncedVersion = version,
-            serverRevision = :serverRevision
+        SET lastSyncedVersion = MAX(lastSyncedVersion, :version),
+            serverRevision = MAX(serverRevision, :serverRevision)
         WHERE entityType = :entityType
           AND entityId = :entityId
-          AND version = :version
     """)
     suspend fun markSynced(
         entityType: String,
@@ -165,10 +168,12 @@ interface SyncMetadataDao {
           AND version <= lastSyncedVersion
           AND serverRevision > 0
           AND serverRevision <= :serverRevision
+          AND updatedAt < :before
         """
     )
     suspend fun deleteSyncedTombstones(
-        serverRevision: Long
+        serverRevision: Long,
+        before: Long
     ): Int
 
     /** Changes that exist only on this device. */
@@ -177,4 +182,7 @@ interface SyncMetadataDao {
 
     @Query("DELETE FROM sync_metadata")
     suspend fun clearAll(): Int
+
+    @Query("SELECT COUNT(*) FROM sync_metadata WHERE version > lastSyncedVersion")
+    fun observePendingCount(): Flow<Int>
 }

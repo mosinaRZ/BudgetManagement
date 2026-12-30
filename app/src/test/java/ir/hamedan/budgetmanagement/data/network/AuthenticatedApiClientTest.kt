@@ -23,7 +23,7 @@ class AuthenticatedApiClientTest {
         every { session.accessToken() } returns "access"
         every { client.request("GET", "/private", null, "access") } returns ApiHttpClient.ApiResponse(200, "{}")
         assertEquals(200, AuthenticatedApiClient(client, authApi, session).request("GET", "/private").statusCode)
-        verify(exactly = 0) { authApi.refresh(any()) }
+        verify(exactly = 0) { authApi.refresh(any(), any()) }
     }
 
     @Test fun `401 refreshes once and retries using new access token`() {
@@ -38,22 +38,37 @@ class AuthenticatedApiClientTest {
         every { session.recoveryKeyNonce() } returns "rkn"
         every { session.role() } returns "regular"
         every { client.request("GET", "/private", null, "old-access") } returns ApiHttpClient.ApiResponse(401, "{}")
-        every { authApi.refresh("old-refresh") } returns AuthApi.RefreshResponse("new-access", "new-refresh", "pro")
+        every { authApi.refresh("old-refresh", any()) } returns AuthApi.RefreshResponse("new-access", "new-refresh", "pro")
         every { client.request("GET", "/private", null, "new-access") } returns ApiHttpClient.ApiResponse(200, "{}")
 
         val result = AuthenticatedApiClient(client, authApi, session).request("GET", "/private")
         assertEquals(200, result.statusCode)
-        verify(exactly = 1) { authApi.refresh("old-refresh") }
+        verify(exactly = 1) { authApi.refresh("old-refresh", any()) }
         verify { session.save("new-access", "new-refresh", "user", "device", "salt", "pke", "pkn", "rke", "rkn", "pro") }
     }
 
     @Test fun `transient refresh failure preserves session`() {
         every { session.accessToken() } returns "access"
         every { session.refreshToken() } returns "refresh"
+        every { session.deviceId() } returns "device"
         every { client.request(any(), any(), any(), any()) } returns ApiHttpClient.ApiResponse(401, "{}")
-        every { authApi.refresh("refresh") } throws ApiException(503, "SERVICE_UNAVAILABLE", "down")
+        every { authApi.refresh("refresh", any()) } throws ApiException(503, "SERVICE_UNAVAILABLE", "down")
         val error = try { AuthenticatedApiClient(client, authApi, session).request("GET", "/private"); null } catch (e: ApiException) { e }
         assertEquals(503, error?.statusCode)
+        verify(exactly = 0) { session.clearSession(any(), any()) }
+    }
+
+    @Test fun `a lost refresh response is retried at once from the same device`() {
+        every { session.accessToken() } returns "access"
+        every { session.refreshToken() } returns "refresh"
+        every { session.deviceId() } returns "device"
+        every { client.request(any(), any(), any(), any()) } returns ApiHttpClient.ApiResponse(401, "{}")
+        every { authApi.refresh("refresh", "device") } throws ApiException(0, "NETWORK_ERROR", "lost") andThen
+            AuthApi.RefreshResponse("a2", "r2", null)
+
+        AuthenticatedApiClient(client, authApi, session).request("GET", "/private")
+
+        verify(exactly = 2) { authApi.refresh("refresh", "device") }
         verify(exactly = 0) { session.clearSession(any(), any()) }
     }
 }

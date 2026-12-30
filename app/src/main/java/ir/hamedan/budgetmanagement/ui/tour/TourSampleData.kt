@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.tour
 
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
 import androidx.compose.ui.graphics.Color
 import ir.hamedan.budgetmanagement.data.local.models.BudgetLimitEntity
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
@@ -41,14 +43,14 @@ object TourSampleData {
 
     // ───────────────────────── دسته‌ها ─────────────────────────
 
-    fun categories(isPersian: Boolean): List<CategoryEntity> = listOf(
-        CategoryEntity(id = CAT_FOOD, title = if (isPersian) "خوراک" else "Food", iconEmoji = "🍔", isExpense = true),
-        CategoryEntity(id = CAT_TRANSPORT, title = if (isPersian) "رفت‌وآمد" else "Transport", iconEmoji = "🚕", isExpense = true),
-        CategoryEntity(id = CAT_SHOPPING, title = if (isPersian) "خرید" else "Shopping", iconEmoji = "🛍️", isExpense = true),
-        CategoryEntity(id = CAT_BILLS, title = if (isPersian) "قبض‌ها" else "Bills", iconEmoji = "💡", isExpense = true),
-        CategoryEntity(id = CAT_FUN, title = if (isPersian) "تفریح" else "Fun", iconEmoji = "🎬", isExpense = true),
-        CategoryEntity(id = CAT_SALARY, title = if (isPersian) "حقوق" else "Salary", iconEmoji = "💼", isExpense = false),
-        CategoryEntity(id = CAT_FREELANCE, title = if (isPersian) "پروژه" else "Freelance", iconEmoji = "💻", isExpense = false)
+    fun categories(resources: Resources, isPersian: Boolean): List<CategoryEntity> = listOf(
+        CategoryEntity(id = CAT_FOOD, title = resources.getString(R.string.tour_sample_data_food), iconEmoji = "🍔", isExpense = true),
+        CategoryEntity(id = CAT_TRANSPORT, title = resources.getString(R.string.tour_sample_data_transport), iconEmoji = "🚕", isExpense = true),
+        CategoryEntity(id = CAT_SHOPPING, title = resources.getString(R.string.tour_sample_data_shopping), iconEmoji = "🛍️", isExpense = true),
+        CategoryEntity(id = CAT_BILLS, title = resources.getString(R.string.tour_sample_data_bills), iconEmoji = "💡", isExpense = true),
+        CategoryEntity(id = CAT_FUN, title = resources.getString(R.string.tour_sample_data_fun), iconEmoji = "🎬", isExpense = true),
+        CategoryEntity(id = CAT_SALARY, title = resources.getString(R.string.tour_sample_data_salary), iconEmoji = "💼", isExpense = false),
+        CategoryEntity(id = CAT_FREELANCE, title = resources.getString(R.string.tour_sample_data_freelance), iconEmoji = "💻", isExpense = false)
     )
 
     // ───────────────────────── تراکنش‌ها (خانه و تراکنش‌ها) ─────────────────────────
@@ -84,13 +86,13 @@ object TourSampleData {
 
     // ───────────────────────── قلک‌ها ─────────────────────────
 
-    fun goals(isPersian: Boolean): List<SavingGoalEntity> = listOf(
+    fun goals(resources: Resources, isPersian: Boolean): List<SavingGoalEntity> = listOf(
         SavingGoalEntity(
-            id = "tour_goal_trip", title = if (isPersian) "سفر شمال" else "Beach trip",
+            id = "tour_goal_trip", title = resources.getString(R.string.tour_sample_data_beach_trip),
             targetAmount = 40_000_000L, currentAmount = 18_500_000L, monthlyAmount = 3_000_000L, icon = "🏖️"
         ),
         SavingGoalEntity(
-            id = "tour_goal_laptop", title = if (isPersian) "لپ‌تاپ جدید" else "New laptop",
+            id = "tour_goal_laptop", title = resources.getString(R.string.tour_sample_data_new_laptop),
             targetAmount = 60_000_000L, currentAmount = 12_000_000L, monthlyAmount = 4_000_000L, icon = "💻"
         )
     )
@@ -121,15 +123,15 @@ object TourSampleData {
 
     // ───────────────────────── بدهی و طلب ─────────────────────────
 
-    fun debts(isPersian: Boolean): List<DebtCreditEntity> {
+    fun debts(resources: Resources, isPersian: Boolean): List<DebtCreditEntity> {
         val now = System.currentTimeMillis()
         return listOf(
             DebtCreditEntity(
-                id = "tour_debt_ali", type = "DEBT", personName = if (isPersian) "علی" else "Ali",
+                id = "tour_debt_ali", type = "DEBT", personName = resources.getString(R.string.tour_sample_data_ali),
                 totalAmount = 5_000_000L, paidAmount = 2_000_000L, dueDateMillis = now + 5 * DAY
             ),
             DebtCreditEntity(
-                id = "tour_credit_maryam", type = "CREDIT", personName = if (isPersian) "مریم" else "Maryam",
+                id = "tour_credit_maryam", type = "CREDIT", personName = resources.getString(R.string.tour_sample_data_maryam),
                 totalAmount = 3_000_000L, paidAmount = 500_000L, dueDateMillis = now + 18 * DAY
             )
         )
@@ -160,11 +162,11 @@ object TourSampleData {
      *
      * @param selectedBucket اندیس ستونِ انتخاب‌شده یا null برای حالت پیش‌فرض.
      */
-    fun analyticsState(isPersian: Boolean, selectedBucket: Int?): AnalyticsUiState {
+    fun analyticsState(resources: Resources, isPersian: Boolean, selectedBucket: Int?): AnalyticsUiState {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now(zone)
         val nowMillis = System.currentTimeMillis()
-        val cats = categories(isPersian)
+        val cats = categories(resources, isPersian)
         val currentIndex = currentWeekBucket(isPersian)
 
         val window = PeriodWindowResolver.resolve(
@@ -183,7 +185,7 @@ object TourSampleData {
             transactions = indicatorTransactions,
             categories = cats,
             limits = limits().map { it.entity },
-            goals = goals(isPersian),
+            goals = goals(resources, isPersian),
             today = today,
             nowMillis = nowMillis,
             zone = zone
@@ -202,11 +204,11 @@ object TourSampleData {
         val totalExpense = if (selectedBucket != null) barValues[selectedBucket.coerceIn(0, 4)] else 7_900_000.0
         val totalIncome = if (selectedBucket != null) 9_500_000.0 else 31_000_000.0
         val shares = listOf(
-            Triple(if (isPersian) "خوراک" else "Food", 0.38f, Color(0xFF26A69A)),
-            Triple(if (isPersian) "خرید" else "Shopping", 0.29f, Color(0xFF7E57C2)),
-            Triple(if (isPersian) "قبض‌ها" else "Bills", 0.17f, Color(0xFFFFB300)),
-            Triple(if (isPersian) "رفت‌وآمد" else "Transport", 0.10f, Color(0xFF42A5F5)),
-            Triple(if (isPersian) "تفریح" else "Fun", 0.06f, Color(0xFFEF5350))
+            Triple(resources.getString(R.string.tour_sample_data_food), 0.38f, Color(0xFF26A69A)),
+            Triple(resources.getString(R.string.tour_sample_data_shopping), 0.29f, Color(0xFF7E57C2)),
+            Triple(resources.getString(R.string.tour_sample_data_bills), 0.17f, Color(0xFFFFB300)),
+            Triple(resources.getString(R.string.tour_sample_data_transport), 0.10f, Color(0xFF42A5F5)),
+            Triple(resources.getString(R.string.tour_sample_data_fun), 0.06f, Color(0xFFEF5350))
         )
         val categoryExpenses = shares.map { (name, share, color) ->
             CategoryExpenseModel(

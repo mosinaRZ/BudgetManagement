@@ -23,7 +23,7 @@ class SyncWorker(
             when (val result = app.container.syncEngine.sync()) {
                 SyncEngine.SyncResult.NotAuthenticated,
                 SyncEngine.SyncResult.ReauthenticationRequired -> Result.success()
-                is SyncEngine.SyncResult.Incomplete -> Result.retry()
+                is SyncEngine.SyncResult.Incomplete -> resumeLater(result.retryAfterMs)
                 is SyncEngine.SyncResult.Success -> {
                     // Device alerts are best-effort and must never change the sync outcome.
                     runCatching {
@@ -37,16 +37,24 @@ class SyncWorker(
             throw e
         } catch (e: ApiException) {
             when {
-                e.statusCode == 429 -> Result.retry()
+                e.statusCode == 429 -> resumeLater(e.retryAfterSeconds?.let { it * 1_000L })
                 e.statusCode in 500..599 -> Result.retry()
                 e.statusCode == 0 -> Result.retry()
-                else -> Result.success()
+                else -> Result.failure()
             }
         } catch (_: java.io.IOException) {
             Result.retry()
         } catch (_: Exception) {
-            // Do not create an infinite retry loop for deterministic client/data errors.
-            Result.success()
+            // No endless retry for a deterministic error, but never report it as success.
+            // The engine has recorded it for the sync status screen.
+            Result.failure()
         }
+    }
+
+    /** Waits exactly as long as the server asked; without a hint, WorkManager's backoff applies. */
+    private fun resumeLater(retryAfterMs: Long?): Result {
+        if (retryAfterMs == null) return Result.retry()
+        SyncScheduler(applicationContext).enqueueAfter(retryAfterMs)
+        return Result.success()
     }
 }

@@ -5,6 +5,7 @@ import ir.hamedan.budgetmanagement.data.local.dao.BudgetLimitDao
 import ir.hamedan.budgetmanagement.data.local.dao.CategoryDao
 import ir.hamedan.budgetmanagement.data.local.dao.TransactionDao
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
+import ir.hamedan.budgetmanagement.utils.CategoryRules
 import ir.hamedan.budgetmanagement.data.sync.SyncEntityType
 import kotlinx.coroutines.flow.Flow
 
@@ -97,8 +98,10 @@ class CategoryRepositoryImpl(
         isExpense: Boolean,
         now: Long
     ): CategoryEntity {
-        return categoryDao.getCategoryByTitle(UNCATEGORIZED_TITLE)
+        val stableId = CategoryRules.stableDefaultId(UNCATEGORIZED_TITLE)
+        return categoryDao.getById(stableId)
             ?: CategoryEntity(
+                id = stableId,
                 title = UNCATEGORIZED_TITLE,
                 iconEmoji = "📦",
                 isExpense = isExpense,

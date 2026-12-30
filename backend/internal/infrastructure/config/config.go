@@ -35,6 +35,8 @@ type Config struct {
 	// MongoAllowPlaintext allows a non-TLS MONGO_URI in production. Intended only
 	// for MongoDB reachable exclusively over a private/loopback network (single VPS).
 	MongoAllowPlaintext bool
+	// OTP SMS caps (per number and service-wide). Zero means "use the built-in default".
+	OTPPhoneHourly, OTPPhoneDaily, OTPGlobalHourly, OTPGlobalDaily int
 	// AppUpdate drives the in-app "update required" screen (see app_update.go).
 	AppUpdate AppUpdateConfig
 }
@@ -82,7 +84,7 @@ func Load() (*Config, error) {
 		env string
 		dst *int
 		max int
-	}{{"ARGON2_MAX_CONCURRENCY", &c.Argon2MaxConcurrent, 64}, {"ARGON2_MAX_WAITING", &c.Argon2MaxWaiting, 100000}} {
+	}{{"ARGON2_MAX_CONCURRENCY", &c.Argon2MaxConcurrent, 64}, {"ARGON2_MAX_WAITING", &c.Argon2MaxWaiting, 100000}, {"OTP_PHONE_HOURLY_LIMIT", &c.OTPPhoneHourly, 100}, {"OTP_PHONE_DAILY_LIMIT", &c.OTPPhoneDaily, 500}, {"OTP_GLOBAL_HOURLY_LIMIT", &c.OTPGlobalHourly, 1000000}, {"OTP_GLOBAL_DAILY_LIMIT", &c.OTPGlobalDaily, 10000000}} {
 		if v := strings.TrimSpace(os.Getenv(l.env)); v != "" {
 			n, err := pos(l.env, v)
 			if err != nil {
@@ -169,7 +171,7 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Config{Env: c.Env, HTTPPort: c.HTTPPort, MongoURI: c.MongoURI, MongoDBName: c.MongoDBName, JWTSecret: c.JWTSecret, PhoneHashKey: c.PhoneHashKey, OTPCodeKey: c.OTPCodeKey, DecoySaltKey: c.DecoySaltKey, Argon2MaxConcurrent: c.Argon2MaxConcurrent, Argon2MaxWaiting: c.Argon2MaxWaiting, SyncMaxRecords: c.SyncMaxRecords, SyncMaxBytes: c.SyncMaxBytes, TrustedProxyCIDRs: c.TrustedProxyCIDRs, CORSAllowedOrigins: c.CORSAllowedOrigins, TLSCertFile: c.TLSCertFile, TLSKeyFile: c.TLSKeyFile, TLSTerminatedByProxy: c.TLSTerminatedByProxy, ServeTLS: c.ServeTLS, MongoAllowPlaintext: c.MongoAllowPlaintext, JWTAccessTTL: time.Duration(a) * time.Minute, JWTRefreshTTL: time.Duration(d) * 24 * time.Hour, OTPExpiry: time.Duration(o) * time.Minute, SMSWebhookURL: c.SMSWebhookURL, SMSAuthToken: c.SMSAuthToken, SMSFromNumber: c.SMSFromNumber, SMSPatternCode: c.SMSPatternCode, DevLogOTP: c.DevLogOTP, AppUpdate: appUpdate}, nil
+	return &Config{Env: c.Env, HTTPPort: c.HTTPPort, MongoURI: c.MongoURI, MongoDBName: c.MongoDBName, JWTSecret: c.JWTSecret, PhoneHashKey: c.PhoneHashKey, OTPCodeKey: c.OTPCodeKey, DecoySaltKey: c.DecoySaltKey, Argon2MaxConcurrent: c.Argon2MaxConcurrent, Argon2MaxWaiting: c.Argon2MaxWaiting, SyncMaxRecords: c.SyncMaxRecords, SyncMaxBytes: c.SyncMaxBytes, TrustedProxyCIDRs: c.TrustedProxyCIDRs, CORSAllowedOrigins: c.CORSAllowedOrigins, TLSCertFile: c.TLSCertFile, TLSKeyFile: c.TLSKeyFile, TLSTerminatedByProxy: c.TLSTerminatedByProxy, ServeTLS: c.ServeTLS, MongoAllowPlaintext: c.MongoAllowPlaintext, JWTAccessTTL: time.Duration(a) * time.Minute, JWTRefreshTTL: time.Duration(d) * 24 * time.Hour, OTPExpiry: time.Duration(o) * time.Minute, SMSWebhookURL: c.SMSWebhookURL, SMSAuthToken: c.SMSAuthToken, SMSFromNumber: c.SMSFromNumber, SMSPatternCode: c.SMSPatternCode, DevLogOTP: c.DevLogOTP, OTPPhoneHourly: c.OTPPhoneHourly, OTPPhoneDaily: c.OTPPhoneDaily, OTPGlobalHourly: c.OTPGlobalHourly, OTPGlobalDaily: c.OTPGlobalDaily, AppUpdate: appUpdate}, nil
 }
 
 // validateKeys checks the dedicated keys: all present, at least minLen characters, and pairwise

@@ -1,5 +1,9 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -101,6 +105,7 @@ fun BiometricReminderHost(
     isPersian: Boolean,
     blockedByOtherSheet: Boolean
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val app = remember(context) { context.applicationContext as BudgetApp }
     val blocked by rememberUpdatedState(blockedByOtherSheet)
@@ -172,7 +177,7 @@ fun BiometricReminderHost(
     }
 
     fun unavailableMessage() =
-        if (isPersian) "بیومتریک دستگاه آماده استفاده نیست." else "Biometric authentication is not available on this device."
+        resources.getString(R.string.biometric_reminder_sheet_biometric_authentication_is_not_ava)
 
     fun startEnable() {
         setupError = null
@@ -183,7 +188,7 @@ fun BiometricReminderHost(
         }
         val guestStore = app.container.guestModeStore
         if (guestStore.isSessionActive) {
-            enrollGuestBiometric(activity, guestStore, isPersian) { enabled, error ->
+            enrollGuestBiometric(resources, activity, guestStore) { enabled, error ->
                 if (enabled) {
                     onEnabled()
                 } else {
@@ -196,6 +201,7 @@ fun BiometricReminderHost(
         if (store.hasBiometricCredential() && store.canUseStrongBiometric()) {
             // The secure credential already exists: confirming the fingerprint is enough.
             BiometricPromptManager.showBiometricPrompt(
+                resources,
                 activity = activity,
                 onSuccess = {
                     SharedPreferences.setBiometricEnabled(context, true)
@@ -231,11 +237,11 @@ fun BiometricReminderHost(
                 val activity = context as? FragmentActivity
                 val store = app.container.rememberedLoginStore
                 if (!store.verifyPassword(currentPassword)) {
-                    setupError = if (isPersian) "رمز عبور فعلی نادرست است." else "The current password is incorrect."
+                    setupError = resources.getString(R.string.biometric_reminder_sheet_the_current_password_is_incorrect)
                 } else if (activity == null) {
                     setupError = unavailableMessage()
                 } else {
-                    enrollAccountBiometric(activity, store, isPersian) { enabled, error ->
+                    enrollAccountBiometric(resources, activity, store, isPersian) { enabled, error ->
                         if (enabled) {
                             SharedPreferences.setBiometricEnabled(context, true)
                             onEnabled()
@@ -271,6 +277,7 @@ private fun canOfferFingerprint(context: Context, app: BudgetApp): Boolean {
 
 /** Creates the Keystore-backed credential for the signed-in account after a fingerprint check. */
 private fun enrollAccountBiometric(
+    resources: Resources,
     activity: FragmentActivity,
     store: RememberedLoginStore,
     isPersian: Boolean,
@@ -278,7 +285,7 @@ private fun enrollAccountBiometric(
 ) {
     val cipher = store.prepareEncryptionCipher()
     if (cipher == null) {
-        onResult(false, if (isPersian) "بیومتریک دستگاه آماده استفاده نیست." else "Biometric authentication is not available on this device.")
+        onResult(false, resources.getString(R.string.biometric_reminder_sheet_biometric_authentication_is_not_ava))
         return
     }
     val prompt = BiometricPrompt(
@@ -310,9 +317,9 @@ private fun enrollAccountBiometric(
     )
     prompt.authenticate(
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (isPersian) "فعال\u200cسازی ورود با اثر انگشت" else "Enable biometric login")
-            .setSubtitle(if (isPersian) "برای فعال\u200cسازی، اثر انگشت خود را تأیید کنید" else "Confirm your fingerprint to enable login")
-            .setNegativeButtonText(if (isPersian) "انصراف" else "Cancel")
+            .setTitle(resources.getString(R.string.biometric_reminder_sheet_enable_biometric_login))
+            .setSubtitle(resources.getString(R.string.biometric_reminder_sheet_confirm_your_fingerprint_to_enable))
+            .setNegativeButtonText(resources.getString(R.string.biometric_reminder_sheet_cancel))
             .build(),
         BiometricPrompt.CryptoObject(cipher)
     )
@@ -326,6 +333,7 @@ private fun BiometricReminderSheet(
     onEnable: () -> Unit,
     onLater: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -362,7 +370,7 @@ private fun BiometricReminderSheet(
             Spacer(Modifier.height(16.dp))
 
             Text(
-                text = if (isPersian) "ورود سریع\u200cتر با اثر انگشت" else "Sign in faster with your fingerprint",
+                text = resources.getString(R.string.biometric_reminder_sheet_sign_in_faster_with_your),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -370,8 +378,7 @@ private fun BiometricReminderSheet(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = if (isPersian) "دیگر لازم نیست هر بار رمز عبور را تایپ کنید؛ با یک لمس وارد برنامه می\u200cشوید."
-                else "No more typing your password every time: unlock the app with a single touch.",
+                text = resources.getString(R.string.biometric_reminder_sheet_no_more_typing_your_password),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = colors.onSurfaceVariant,
@@ -390,20 +397,18 @@ private fun BiometricReminderSheet(
             ) {
                 BenefitRow(
                     icon = Icons.Filled.Fingerprint,
-                    title = if (isPersian) "ورود با یک لمس" else "One-touch sign-in",
-                    body = if (isPersian) "بدون تایپ رمز، در کمتر از یک ثانیه وارد می\u200cشوید." else "No typing: you are in within a second."
+                    title = resources.getString(R.string.biometric_reminder_sheet_one_touch_sign_in),
+                    body = resources.getString(R.string.biometric_reminder_sheet_no_typing_you_are_in)
                 )
                 BenefitRow(
                     icon = Icons.Rounded.Lock,
-                    title = if (isPersian) "امن و فقط روی همین گوشی" else "Secure, on this phone only",
-                    body = if (isPersian) "کلید ورود با قفل امن اندروید (Keystore) محافظت می\u200cشود و فقط با اثر انگشت شما باز می\u200cشود."
-                    else "The sign-in key is protected by Android Keystore and only opens with your fingerprint."
+                    title = resources.getString(R.string.biometric_reminder_sheet_secure_on_this_phone_only),
+                    body = resources.getString(R.string.biometric_reminder_sheet_the_sign_in_key_is)
                 )
                 BenefitRow(
                     icon = Icons.Rounded.Settings,
-                    title = if (isPersian) "هر زمان خواستید خاموشش کنید" else "Turn it off anytime",
-                    body = if (isPersian) "از تنظیمات ← امنیت برنامه ← ورود با اثر انگشت."
-                    else "Settings → App Security → Biometric Login."
+                    title = resources.getString(R.string.biometric_reminder_sheet_turn_it_off_anytime),
+                    body = resources.getString(R.string.biometric_reminder_sheet_settings_app_security_biometric_log)
                 )
             }
 
@@ -421,13 +426,13 @@ private fun BiometricReminderSheet(
 
             Button(
                 onClick = onEnable,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp)
             ) {
                 Icon(Icons.Filled.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (isPersian) "فعال\u200cسازی اثر انگشت" else "Enable fingerprint",
+                    text = resources.getString(R.string.biometric_reminder_sheet_enable_fingerprint),
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -436,10 +441,10 @@ private fun BiometricReminderSheet(
 
             TextButton(
                 onClick = onLater,
-                modifier = Modifier.fillMaxWidth().height(48.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             ) {
                 Text(
-                    text = if (isPersian) "فعلاً نه، بعداً" else "Not now",
+                    text = resources.getString(R.string.biometric_reminder_sheet_not_now),
                     color = colors.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center

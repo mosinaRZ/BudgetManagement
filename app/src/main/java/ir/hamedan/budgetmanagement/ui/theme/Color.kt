@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 // Light Color Scheme
 val LightColorScheme = lightColorScheme(
     // 🟢 رنگ‌های اصلی (Primary) - بر پایه رنگ‌های شما برای حالت روشن
-    primary = Color(0xFF408A71),            // رنگ جدید ۲: سبز مریم‌گلی پخته برای دکمه‌ها و المان‌های فعال اصلی
+    primary = Color(0xFF2B6F59),            // سبز مریم‌گلی؛ کنتراست متن دست‌کم ۴.۵ (WCAG AA)
     onPrimary = Color(0xFFFFFFFF),          // متن سفید روی رنگ اصلی برای کنتراست بالا
     primaryContainer = Color(0xFFB0E4CC),   // رنگ جدید ۱: سبز نعنایی روشن برای پس‌زمینه کارت‌ها و کپسول فعال
     onPrimaryContainer = Color(0xFF002114), // متن بسیار تیره روی کانتینر اصلی
@@ -67,7 +67,7 @@ val DarkColorScheme = darkColorScheme(
     // ⚪ رنگ‌های دوم (Secondary) - تعدیل شده برای هماهنگی با تم سبز شما
     secondary = Color(0xFFB4CCBF),          // سبز خاکستری ملایم برای المان‌های درجه دو
     onSecondary = Color(0xFF20352C),
-    secondaryContainer = Color(0xFF408A71),  // رنگ جدید ۲: استفاده به عنوان کانتینر فرعی یا هایلایت‌ها
+    secondaryContainer = Color(0xFF2F6B57),  // تیره‌تر برای کنتراست متن روی آن
     onSecondaryContainer = Color(0xFFE2E2E2),
 
     // 🟠 رنگ‌های سوم (Tertiary) - رنگ مکمل (بسیار مناسب برای مبالغ منفی یا هشدارها در مدیریت مالی)

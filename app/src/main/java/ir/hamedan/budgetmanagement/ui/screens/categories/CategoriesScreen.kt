@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.categories
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.fabClearance
@@ -84,6 +86,7 @@ fun CategoriesScreen(
     onOpenEditor: (categoryId: String?, isExpense: Boolean) -> Unit = { _, _ -> },
     categoryViewModel: CategoriesViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -157,22 +160,14 @@ fun CategoriesScreen(
 
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = if (isPersian) {
-                                        if (isExpenseTab) "هیچ دسته‌بندی هزینه‌ای نداری!" else "هیچ دسته‌بندی درآمدی نداری!"
-                                    } else {
-                                        if (isExpenseTab) "No Expense Categories Yet!" else "No Income Categories Yet!"
-                                    },
+                                    text = if (isExpenseTab) (resources.getString(R.string.categories_no_expense_categories_yet)) else (resources.getString(R.string.categories_no_income_categories_yet)),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = if (isPersian) {
-                                        "برای مدیریت بهتر تراکنش‌ها و گزارش‌گیری دقیق، همین الان اولین دسته‌بندی خودت رو اضافه کن."
-                                    } else {
-                                        "Start organizing your transactions by adding a first custom category."
-                                    },
+                                    text = resources.getString(R.string.categories_start_organizing_your_transactions_by),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -188,7 +183,7 @@ fun CategoriesScreen(
                                     Icon(Icons.Default.Add, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (isPersian) "ساخت اولین دسته‌بندی" else "Create First Category",
+                                        text = resources.getString(R.string.categories_create_first_category),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -233,9 +228,9 @@ fun CategoriesScreen(
                 .align(Alignment.TopCenter)
         ) {
             AppBackTopBar(
-                title = if (isPersian) "مدیریت دسته‌بندی‌ها" else "Manage Categories",
+                title = resources.getString(R.string.categories_manage_categories),
                 onBack = onBackClick,
-                backContentDescription = if (isPersian) "بازگشت" else "Back"
+                backContentDescription = resources.getString(R.string.add_back)
             )
 
             // Tab Switcher inside the floating header
@@ -264,7 +259,7 @@ fun CategoriesScreen(
                     ),
                     shape = AppShapes.Control
                 ) {
-                    Text(if (isPersian) "هزینه‌ها" else "Expenses", fontWeight = FontWeight.Bold)
+                    Text(resources.getString(R.string.categories_expenses), fontWeight = FontWeight.Bold)
                 }
 
                 Button(
@@ -276,7 +271,7 @@ fun CategoriesScreen(
                     ),
                     shape = AppShapes.Control
                 ) {
-                    Text(if (isPersian) "درآمدها" else "Incomes", fontWeight = FontWeight.Bold)
+                    Text(resources.getString(R.string.categories_incomes), fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -367,8 +362,8 @@ fun CategoriesScreen(
                         var undone = false
                         try {
                             val result = snackbarHostState.showSnackbar(
-                                message = if (isPersian) "دسته‌بندی «$categoryName» حذف شد" else "Category '$categoryName' deleted",
-                                actionLabel = if (isPersian) "بازگردانی" else "Undo",
+                                message = resources.getString(R.string.categories_category_deleted, categoryName),
+                                actionLabel = resources.getString(R.string.budget_limit_undo),
                                 duration = SnackbarDuration.Indefinite
                             )
                             undone = result == SnackbarResult.ActionPerformed
@@ -420,30 +415,21 @@ fun CategoriesScreen(
                         }
 
                         Text(
-                            text = if (isPersian) "حذف دسته‌بندی" else "Delete Category",
+                            text = resources.getString(R.string.categories_delete_category),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         val transactionMessage = if (transactionCount > 0) {
-                            if (isPersian)
-                                "دسته‌بندی «$categoryName» دارای $transactionCount تراکنش ثبت‌شده است. با حذف آن، این تراکنش‌ها به دسته‌بندی «$uncategorizedName» منتقل می‌شوند."
-                            else
-                                "'$categoryName' has $transactionCount active transactions. Deleting it will move these transactions to '$uncategorizedName'."
+                            resources.getString(R.string.categories_has_active_transactions_deleting_it, categoryName, transactionCount, uncategorizedName)
                         } else null
 
                         val budgetLimitMessage = if (budgetLimitCount > 0) {
-                            if (isPersian)
-                                "برای دسته‌بندی «$categoryName» یک محدودیت خرج‌کرد (بودجه) هم تعریف شده است. با حذف این دسته‌بندی، آن محدودیت هم حذف خواهد شد."
-                            else
-                                "A budget limit is set for '$categoryName'. Deleting this category will also delete that budget limit."
+                            resources.getString(R.string.categories_a_budget_limit_is_set, categoryName)
                         } else null
 
-                        val confirmMessage = if (isPersian)
-                            "آیا از حذف دسته‌بندی «$categoryName» اطمینان دارید؟"
-                        else
-                            "Are you sure you want to delete '$categoryName'?"
+                        val confirmMessage = resources.getString(R.string.categories_are_you_sure_you_want, categoryName)
 
                         val fullMessage = listOfNotNull(transactionMessage, budgetLimitMessage, confirmMessage)
                             .joinToString("\n\n")
@@ -465,7 +451,7 @@ fun CategoriesScreen(
                                     onClick = { categoryToDelete = null },
                                     modifier = Modifier
                                         .weight(cancelWeight)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .padding(end = (12 * cancelWeight).dp),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
@@ -480,7 +466,7 @@ fun CategoriesScreen(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = if (isPersian) "انصراف" else "Cancel",
+                                            text = resources.getString(R.string.biometric_reminder_sheet_cancel),
                                             maxLines = 1,
                                             overflow = TextOverflow.Clip
                                         )
@@ -531,9 +517,9 @@ fun CategoriesScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isPressed) {
-                                            if (isPersian) "در حال حذف..." else "Deleting..."
+                                            resources.getString(R.string.budget_limit_deleting)
                                         } else {
-                                            if (isPersian) " حذف" else "Delete"
+                                            resources.getString(R.string.categories_delete)
                                         },
                                         color = MaterialTheme.colorScheme.onError,
                                         maxLines = 1
@@ -558,6 +544,7 @@ fun CategoryItemCard(
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val cardShape = RoundedCornerShape(20.dp)
     val numberFormatter = remember(isPersian) {
         NumberFormat.getNumberInstance(if (isPersian) Locale("fa", "IR") else Locale.US)
@@ -594,7 +581,7 @@ fun CategoryItemCard(
 
                 if (!category.isSystem) {
                     Row {
-                        IconButton(onClick = onEditClick, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onEditClick, modifier = Modifier.minimumInteractiveComponentSize().size(28.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = "Edit",
@@ -603,7 +590,7 @@ fun CategoryItemCard(
                             )
                         }
 
-                        IconButton(onClick = onDeleteClick, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onDeleteClick, modifier = Modifier.minimumInteractiveComponentSize().size(28.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = "Delete",
@@ -643,7 +630,7 @@ fun CategoryItemCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = if (isPersian) "${numberFormatter.format(transactionCount)} تراکنش" else "${numberFormatter.format(transactionCount)} txns",
+                            text = resources.getString(R.string.categories_txns, numberFormatter.format(transactionCount)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -664,11 +651,7 @@ fun CategoryItemCard(
                             modifier = Modifier.size(14.dp)
                         )
                         val displayAmount = if (currencyUnit == "IRR") transactionTotal * 10L else transactionTotal
-                        val currencyText = if (isPersian) {
-                            if (currencyUnit == "IRR") "ریال" else "تومان"
-                        } else {
-                            if (currencyUnit == "IRR") "Rial" else "Toman"
-                        }
+                        val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
                         CountUpText(
                             target = displayAmount,
                             key = "category.${category.id}.total.$currencyUnit",

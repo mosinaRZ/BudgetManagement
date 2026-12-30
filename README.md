@@ -348,7 +348,7 @@ go run ./cmd/api
 
 ```bash
 # تست‌های واحد اندروید
-./gradlew testDebugUnitTest
+./gradlew testStoreDebugUnitTest testAdminDebugUnitTest
 
 # تست‌های instrumentation اندروید (نیازمند دستگاه یا emulator)
 ./gradlew connectedDebugAndroidTest
@@ -712,7 +712,7 @@ On Windows, use `gradlew.bat`.
 
 ```bash
 # Local unit tests
-./gradlew testDebugUnitTest
+./gradlew testStoreDebugUnitTest testAdminDebugUnitTest
 
 # Instrumented tests (requires a device or emulator)
 ./gradlew connectedDebugAndroidTest

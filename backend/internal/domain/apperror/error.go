@@ -5,6 +5,7 @@ package apperror
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 type Code string
@@ -55,6 +56,8 @@ type AppError struct {
 	Code    Code
 	Message string
 	Err     error
+	// RetryAfter, when positive, tells the client how long to wait (sent as Retry-After).
+	RetryAfter time.Duration
 }
 
 func (e *AppError) Error() string {
@@ -98,6 +101,13 @@ func ErrConflict(message string, wrapped ...error) *AppError {
 }
 func ErrRateLimited(message string, wrapped ...error) *AppError {
 	return newAppError(CodeRateLimited, message, firstOrNil(wrapped))
+}
+
+// ErrRateLimitedAfter is ErrRateLimited with a known waiting time.
+func ErrRateLimitedAfter(message string, retryAfter time.Duration) *AppError {
+	e := newAppError(CodeRateLimited, message, nil)
+	e.RetryAfter = retryAfter
+	return e
 }
 func ErrInvalidPassword(message string, wrapped ...error) *AppError {
 	return newAppError(CodeInvalidPassword, message, firstOrNil(wrapped))

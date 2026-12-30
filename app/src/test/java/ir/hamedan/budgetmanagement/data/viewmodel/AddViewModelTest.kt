@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import io.mockk.Runs
@@ -48,7 +49,7 @@ class AddViewModelTest {
         mockkStatic("androidx.glance.appwidget.GlanceAppWidgetKt")
         coEvery { any<BalanceWidget>().updateAll(any()) } just Runs
 
-        viewModel = AddViewModel(transactionRepository, categoryRepository, mockk<Context>(relaxed=true))
+        viewModel = AddViewModel(transactionRepository, categoryRepository, AndroidAppEnvironment(mockk<Context>(relaxed=true)))
     }
 
     @After fun tearDown() {

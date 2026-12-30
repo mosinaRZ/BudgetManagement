@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.google.common.truth.Truth.assertThat
@@ -92,6 +94,8 @@ class TransactionViewModelTest {
         )
     )
 
+    private val ledger = mockk<MoneyLedger>(relaxed = true)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
@@ -116,10 +120,11 @@ class TransactionViewModelTest {
         transactionsFlow.value = sampleTransactions
 
         viewModel = TransactionViewModel(
-            context = context,
+            environment = AndroidAppEnvironment(context),
             transactionRepository = transactionRepository,
             categoryRepository = categoryRepository,
-            notificationRepository = notificationRepository
+            notificationRepository = notificationRepository,
+            ledger = ledger
         )
     }
 
@@ -368,20 +373,20 @@ class TransactionViewModelTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun deleteTransaction_callsRepositoryDelete() = runTest(testDispatcher) {
-        coEvery { transactionRepository.deleteTransactionById(any()) } just Runs
+    fun deleteTransaction_goesThroughTheLedger() = runTest(testDispatcher) {
+        coEvery { ledger.deleteTransaction(any()) } returns null
         // Activate stateIn subscription so filteredTransactions.value is populated for title lookup
         collectLastFiltered()
 
         viewModel.deleteTransaction("1")
         advanceUntilIdle()
 
-        coVerify { transactionRepository.deleteTransactionById("1") }
+        coVerify { ledger.deleteTransaction("1") }
     }
 
     @Test
-    fun updateTransaction_callsInsertTransaction() = runTest(testDispatcher) {
-        coEvery { transactionRepository.insertTransaction(any()) } just Runs
+    fun updateTransaction_goesThroughTheLedger() = runTest(testDispatcher) {
+        coEvery { ledger.updateTransaction(any()) } just Runs
         collectLastFiltered()
 
         val updated = sampleTransactions[0].copy(title = "ناهار ویرایش‌شده", amount = 200_000L)
@@ -389,7 +394,7 @@ class TransactionViewModelTest {
         advanceUntilIdle()
 
         coVerify {
-            transactionRepository.insertTransaction(
+            ledger.updateTransaction(
                 match { it.title == "ناهار ویرایش‌شده" && it.amount == 200_000L }
             )
         }

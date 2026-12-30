@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.budgetLimit
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.fabClearance
@@ -71,6 +73,7 @@ fun BudgetLimitScreen(
     onEditLimitClick: (limitId: String) -> Unit = {},
     viewModel: BudgetLimitViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -139,15 +142,14 @@ fun BudgetLimitScreen(
                                 Icon(painterResource(R.drawable.ic_limit), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = if (isPersian) "هنوز هیچ محدودیتی تعیین نکردی!" else "No Budget Limits Yet!",
+                                    text = resources.getString(R.string.budget_limit_no_budget_limits_yet),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = if (isPersian) "برای کنترل بهتر هزینه‌ها، برای دسته‌بندی‌های مختلف سقف تعیین کن."
-                                    else "Set limits for your categories to prevent overspending.",
+                                    text = resources.getString(R.string.budget_limit_set_limits_for_your_categories),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -161,7 +163,7 @@ fun BudgetLimitScreen(
                                     Icon(Icons.Default.Add, contentDescription = null)
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (isPersian) "افزودن اولین سقف بودجه" else "Add First Limit",
+                                        text = resources.getString(R.string.budget_limit_add_first_limit),
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -190,9 +192,9 @@ fun BudgetLimitScreen(
 
         // ------------------ Top Bar (Floating on top) ------------------
         AppBackTopBar(
-            title = if (isPersian) "محدودیت‌های بودجه" else "Budget Limits",
+            title = resources.getString(R.string.budget_limit_budget_limits),
             onBack = onBackClick,
-            backContentDescription = if (isPersian) "بازگشت" else "Back",
+            backContentDescription = resources.getString(R.string.add_back),
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -209,7 +211,7 @@ fun BudgetLimitScreen(
                     .padding(AppDimens.FabMargin)
                     .size(AppDimens.FabSize)
             ) {
-                Icon(Icons.Default.Add, contentDescription = if (isPersian) "افزودن سقف" else "Add limit", modifier = Modifier.size(28.dp))
+                Icon(Icons.Default.Add, contentDescription = resources.getString(R.string.budget_limit_add_limit), modifier = Modifier.size(28.dp))
             }
         }
 
@@ -260,8 +262,8 @@ fun BudgetLimitScreen(
 
                     coroutineScope.launch {
                         val result = snackbarHostState.showSnackbar(
-                            message = if (isPersian) "محدودیت «$mappedCategoryName» حذف شد" else "Limit '$mappedCategoryName' deleted",
-                            actionLabel = if (isPersian) "بازگردانی" else "Undo",
+                            message = resources.getString(R.string.budget_limit_limit_deleted, mappedCategoryName),
+                            actionLabel = resources.getString(R.string.budget_limit_undo),
                             duration = SnackbarDuration.Indefinite
                         )
 
@@ -309,17 +311,14 @@ fun BudgetLimitScreen(
                         }
 
                         Text(
-                            text = if (isPersian) "حذف محدودیت بودجه" else "Delete Budget Limit",
+                            text = resources.getString(R.string.budget_limit_delete_budget_limit),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         Text(
-                            text = if (isPersian)
-                                "آیا از حذف محدودیت دسته‌بندی «$mappedCategoryName» اطمینان دارید؟"
-                            else
-                                "Are you sure you want to delete limit for '$mappedCategoryName'?",
+                            text = resources.getString(R.string.budget_limit_are_you_sure_you_want, mappedCategoryName),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -335,7 +334,7 @@ fun BudgetLimitScreen(
                                     onClick = { limitToDelete = null },
                                     modifier = Modifier
                                         .weight(cancelWeight)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .padding(end = (12 * cancelWeight).dp),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
@@ -350,7 +349,7 @@ fun BudgetLimitScreen(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = if (isPersian) "انصراف" else "Cancel",
+                                            text = resources.getString(R.string.biometric_reminder_sheet_cancel),
                                             maxLines = 1,
                                             overflow = TextOverflow.Clip
                                         )
@@ -400,9 +399,9 @@ fun BudgetLimitScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isPressed) {
-                                            if (isPersian) "در حال حذف..." else "Deleting..."
+                                            resources.getString(R.string.budget_limit_deleting)
                                         } else {
-                                            if (isPersian) "حذف" else "Delete"
+                                            resources.getString(R.string.draft_components_delete)
                                         },
                                         color = MaterialTheme.colorScheme.onError,
                                         maxLines = 1
@@ -429,6 +428,7 @@ fun BudgetLimitItemCard(
     onDeleteClick: () -> Unit,
     onRenewClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val cardShape = RoundedCornerShape(20.dp)
 
     val rawRatio = if (item.entity.maxLimit > 0) (item.currentSpent / item.entity.maxLimit).toFloat() else 0f
@@ -443,7 +443,7 @@ fun BudgetLimitItemCard(
     val isWarning = rawRatio >= 0.8f
     val progressColor = if (isWarning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
-    val currencyText = if (isPersian) (if (currencyUnit == "IRR") "ریال" else "تومان") else (if (currencyUnit == "IRR") "Rial" else "Toman")
+    val currencyText = if (currencyUnit == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
     val spentDisp = if (currencyUnit == "IRR") item.currentSpent * 10 else item.currentSpent
     val maxDisp = if (currencyUnit == "IRR") item.entity.maxLimit * 10 else item.entity.maxLimit
 
@@ -500,7 +500,7 @@ fun BudgetLimitItemCard(
                     )
 
                     if (!item.isExpired) {
-                        IconButton(onClick = onEditClick, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = onEditClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = "Edit",
@@ -510,7 +510,7 @@ fun BudgetLimitItemCard(
                         }
                     }
 
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Delete",
@@ -525,9 +525,9 @@ fun BudgetLimitItemCard(
                 val isSuccess = item.isSuccessful
                 val statusColor = if (isSuccess) Color(0xFF4CAF50) else MaterialTheme.colorScheme.error
                 val statusText = if (isSuccess) {
-                    if (isPersian) "🟢 پایان دوره - موفقیت‌آمیز" else "🟢 Expired - Successful"
+                    resources.getString(R.string.budget_limit_expired_successful)
                 } else {
-                    if (isPersian) "🔴 پایان دوره - ناموفق (تخطی از سقف)" else "🔴 Expired - Exceeded"
+                    resources.getString(R.string.budget_limit_expired_exceeded)
                 }
 
                 Text(
@@ -539,13 +539,13 @@ fun BudgetLimitItemCard(
                 Spacer(Modifier.height(2.dp))
                 Button(
                     onClick = onRenewClick,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(Icons.Default.CalendarToday, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (isPersian) "تمدید ۳۰ روزه" else "Renew for 30 days", fontWeight = FontWeight.Bold)
+                    Text(resources.getString(R.string.budget_limit_renew_for_30_days), fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -563,9 +563,9 @@ fun BudgetLimitItemCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = if (item.isExpired) (if (isPersian) "منقضی شده" else "Expired")
+                    text = if (item.isExpired) (resources.getString(R.string.budget_limit_expired))
                     else if (item.isActive) "$percentText%"
-                    else (if (isPersian) "غیرفعال" else "Inactive"),
+                    else (resources.getString(R.string.budget_limit_inactive)),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (item.isActive || item.isExpired) progressColor else MaterialTheme.colorScheme.onSurfaceVariant

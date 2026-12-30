@@ -12,6 +12,7 @@ type SyncChangeDTO struct {
 	UpdatedAt            time.Time `json:"updatedAt" validate:"required"`
 	ServerRevision       uint64    `json:"serverRevision"`
 	EncryptionKeyVersion int       `json:"encryptionKeyVersion" validate:"required,min=1,max=255"`
+	BaseRevision         *uint64   `json:"baseRevision,omitempty"`
 }
 
 type SyncRequest struct {
@@ -20,7 +21,7 @@ type SyncRequest struct {
 	RequestID       string          `json:"requestId" validate:"required,max=128"`
 	DeviceID        string          `json:"deviceId" validate:"required,max=128"`
 	Cursor          string          `json:"cursor" validate:"max=32"`
-	Changes         []SyncChangeDTO `json:"changes" validate:"max=100,dive"`
+	Changes         []SyncChangeDTO `json:"changes" validate:"max=100"` // each change is validated on its own
 }
 
 // SyncAckDTO acknowledges one submitted change. Added after protocol version 1 shipped: older
@@ -32,11 +33,20 @@ type SyncAckDTO struct {
 	ServerRevision uint64 `json:"serverRevision"`
 }
 
+type SyncRejectionDTO struct {
+	EntityType string `json:"entityType"`
+	EntityID   string `json:"entityId"`
+	Code       string `json:"code"`
+}
+
 type SyncResponse struct {
-	Accepted      []SyncAckDTO    `json:"accepted"`
-	ServerChanges []SyncChangeDTO `json:"changes"`
-	Conflicts     []SyncChangeDTO `json:"conflicts"`
-	NextCursor    string          `json:"nextCursor"`
-	HasMore       bool            `json:"hasMore"`
-	SyncedAt      time.Time       `json:"syncedAt"`
+	Rejected      []SyncRejectionDTO `json:"rejected"`
+	Accepted      []SyncAckDTO       `json:"accepted"`
+	ServerChanges []SyncChangeDTO    `json:"changes"`
+	Conflicts     []SyncChangeDTO    `json:"conflicts"`
+	NextCursor    string             `json:"nextCursor"`
+	HasMore       bool               `json:"hasMore"`
+	// Remaining is how many records follow nextCursor; added for restore progress.
+	Remaining int64     `json:"remaining,omitempty"`
+	SyncedAt  time.Time `json:"syncedAt"`
 }

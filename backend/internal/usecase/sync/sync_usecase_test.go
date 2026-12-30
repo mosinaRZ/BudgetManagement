@@ -38,10 +38,25 @@ func TestSyncUsecase_RejectsLimitsAndInvalidRecord(t *testing.T) {
 	in.Changes = make([]syncUsecase.SyncChange, syncUsecase.MaxChangesPerRequest+1)
 	_, err := uc.Execute(context.Background(), "user", in)
 	require.Error(t, err)
-	in = validInput()
-	in.Changes[0].Ciphertext = make([]byte, syncUsecase.MaxCiphertextSize+1)
-	_, err = uc.Execute(context.Background(), "user", in)
-	require.Error(t, err)
+}
+
+func TestSyncUsecase_OneBadRecordDoesNotStopTheOthers(t *testing.T) {
+	repo := &mocks.MockSyncRepository{}
+	uc := syncUsecase.NewSyncUsecase(repo)
+	in := validInput()
+	good := in.Changes[0]
+	big := good
+	big.Ciphertext = make([]byte, syncUsecase.MaxCiphertextSize+1)
+	bad := good
+	bad.Version = 0
+	in.Changes = []syncUsecase.SyncChange{big, good, bad}
+
+	out, err := uc.Execute(context.Background(), "user", in)
+
+	require.NoError(t, err)
+	require.Len(t, out.Rejected, 2)
+	assert.Equal(t, "TOO_LARGE", out.Rejected[0].Code)
+	assert.Equal(t, "INVALID_RECORD", out.Rejected[1].Code)
 }
 
 func TestSyncUsecase_RejectsUnsupportedProtocolVersion(t *testing.T) {

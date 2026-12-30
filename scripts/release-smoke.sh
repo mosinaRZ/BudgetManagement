@@ -5,7 +5,7 @@
 # The app must not already be installed with a different signature. Existing data is kept.
 set -eu
 PKG=ir.hamedan.budgetmanagement
-APK="${1:-app/build/outputs/apk/release/app-release.apk}"
+APK="${1:-app/build/outputs/apk/store/release/app-store-release.apk}"
 
 adb install -r "$APK"
 adb logcat -c

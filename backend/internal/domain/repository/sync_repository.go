@@ -33,6 +33,8 @@ type SyncResult struct {
 	Conflicts     []*entity.SyncRecord
 	NextCursor    SyncCursor
 	HasMore       bool
+	// Remaining counts the records after NextCursor; only filled when HasMore is true.
+	Remaining int64
 }
 
 // SyncQuota bounds what one account may keep on the server. A request that would push the

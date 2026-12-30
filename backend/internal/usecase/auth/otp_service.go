@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -26,6 +27,13 @@ type otpService struct {
 	keys        Keys
 	ttl         time.Duration
 	maxAttempts int
+	quota       repository.OTPQuotaRepository
+	limits      repository.OTPSendLimits
+}
+
+// SetSendQuota enables the hourly/daily per-number caps and the service-wide SMS budget.
+func (s *otpService) SetSendQuota(q repository.OTPQuotaRepository, l repository.OTPSendLimits) {
+	s.quota, s.limits = q, l
 }
 
 // NewOTPService needs Keys.PhoneHashKey (the destination hash must equal the account's phone
@@ -71,7 +79,21 @@ func (s *otpService) Request(ctx context.Context, in RequestOTPInput) (RequestOT
 		return RequestOTPOutput{}, err
 	}
 	if n >= 3 {
-		return RequestOTPOutput{}, apperror.ErrRateLimited("too many OTP requests")
+		return RequestOTPOutput{}, apperror.ErrRateLimitedAfter("too many OTP requests", 10*time.Minute)
+	}
+	// Reserved before anything else changes: a refused request must not invalidate the code the
+	// user already received.
+	if s.quota != nil {
+		q, err := s.quota.Reserve(ctx, dh, time.Now(), s.limits)
+		if err != nil {
+			return RequestOTPOutput{}, err
+		}
+		if !q.Allowed {
+			if q.Global {
+				slog.Error("global SMS budget exhausted; OTP requests are being refused", "retry_after", q.RetryAfter)
+			}
+			return RequestOTPOutput{}, apperror.ErrRateLimitedAfter("too many OTP requests", q.RetryAfter)
+		}
 	}
 
 	// Only the latest active challenge for a destination/purpose can be used.

@@ -1,14 +1,14 @@
 package ir.hamedan.budgetmanagement.ui.screens.profile
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ir.hamedan.budgetmanagement.BudgetApp
+import ir.hamedan.budgetmanagement.R
+import ir.hamedan.budgetmanagement.data.security.AuthSessionStore
 import ir.hamedan.budgetmanagement.data.guest.GuestModeStore
 import ir.hamedan.budgetmanagement.data.local.models.UserEntity
 import ir.hamedan.budgetmanagement.data.repository.ProfileRepository
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +28,9 @@ data class ProfileUiState(
 
 class ProfileViewModel(
     private val repository: ProfileRepository,
-    private val context: Context
+    private val guestModeStore: GuestModeStore,
+    private val authSessionStore: AuthSessionStore,
+    private val environment: AppEnvironment
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ProfileUiState())
@@ -40,10 +42,9 @@ class ProfileViewModel(
     val isGuest: Boolean
 
     init {
-        val container = (context.applicationContext as BudgetApp).container
         // Guest mode has no account: its profile is the local guest row, and nothing is requested.
-        isGuest = container.guestModeStore.isSessionActive
-        val userId = if (isGuest) GuestModeStore.GUEST_USER_ID else container.authSessionStore.userId()
+        isGuest = guestModeStore.isSessionActive
+        val userId = if (isGuest) GuestModeStore.GUEST_USER_ID else authSessionStore.userId()
         if (!userId.isNullOrBlank()) {
             observedUserId = userId
             viewModelScope.launch {
@@ -55,7 +56,7 @@ class ProfileViewModel(
         } else {
             _state.value = ProfileUiState(
                 isLoading = false,
-                error = if (isPersian()) "نشست کاربر پیدا نشد." else "Your session could not be found."
+                error = environment.text(R.string.profile_session_not_found)
             )
         }
     }
@@ -86,7 +87,7 @@ class ProfileViewModel(
         _state.value = _state.value.copy(notice = null)
     }
 
-    private fun isPersian(): Boolean = LocaleHelper.getLanguage(context) == "fa"
+    private fun isPersian(): Boolean = environment.isPersian
 
     /** Never show the raw exception text: it is technical and often in the wrong language. */
     private fun Throwable.userMessage(): String = ErrorMessages.of(this, isPersian())

@@ -65,11 +65,18 @@ func (h *SyncHandler) HandleSync(w http.ResponseWriter, r *http.Request) {
 		Cursor:    cursor,
 		Changes:   make([]syncUsecase.SyncChange, 0, len(req.Changes)),
 	}
+	invalid := make([]syncUsecase.SyncRejection, 0)
 	for _, change := range req.Changes {
-		mapped, err := dtoToUsecaseChange(change)
+		var mapped syncUsecase.SyncChange
+		err := h.validate.Struct(change)
+		if err == nil {
+			mapped, err = dtoToUsecaseChange(change)
+		}
 		if err != nil {
-			response.Error(w, err)
-			return
+			invalid = append(invalid, syncUsecase.SyncRejection{
+				EntityType: change.EntityType, EntityID: change.EntityID, Code: "INVALID_RECORD",
+			})
+			continue
 		}
 		input.Changes = append(input.Changes, mapped)
 	}
@@ -79,6 +86,7 @@ func (h *SyncHandler) HandleSync(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, err)
 		return
 	}
+	result.Rejected = append(result.Rejected, invalid...)
 	response.JSON(w, http.StatusOK, usecaseToDTO(result))
 }
 
@@ -91,14 +99,18 @@ func dtoToUsecaseChange(c dto.SyncChangeDTO) (syncUsecase.SyncChange, error) {
 	if err != nil {
 		return syncUsecase.SyncChange{}, apperror.ErrValidation("nonce must be base64")
 	}
-	return syncUsecase.SyncChange{EntityType: c.EntityType, EntityID: c.EntityID, Ciphertext: ciphertext, Nonce: nonce, Version: c.Version, IsDeleted: c.IsDeleted, UpdatedAt: c.UpdatedAt, ServerRevision: 0, EncryptionKeyVersion: c.EncryptionKeyVersion}, nil
+	return syncUsecase.SyncChange{EntityType: c.EntityType, EntityID: c.EntityID, Ciphertext: ciphertext, Nonce: nonce, Version: c.Version, IsDeleted: c.IsDeleted, UpdatedAt: c.UpdatedAt, ServerRevision: 0, EncryptionKeyVersion: c.EncryptionKeyVersion, BaseRevision: c.BaseRevision}, nil
 }
 
 func usecaseToDTO(result syncUsecase.SyncOutput) dto.SyncResponse {
-	out := dto.SyncResponse{ServerChanges: make([]dto.SyncChangeDTO, 0, len(result.ServerChanges)), Conflicts: make([]dto.SyncChangeDTO, 0, len(result.Conflicts)), NextCursor: strconv.FormatUint(result.NextCursor, 10), HasMore: result.HasMore, SyncedAt: result.SyncedAt}
+	out := dto.SyncResponse{ServerChanges: make([]dto.SyncChangeDTO, 0, len(result.ServerChanges)), Conflicts: make([]dto.SyncChangeDTO, 0, len(result.Conflicts)), NextCursor: strconv.FormatUint(result.NextCursor, 10), HasMore: result.HasMore, Remaining: result.Remaining, SyncedAt: result.SyncedAt}
 	out.Accepted = make([]dto.SyncAckDTO, 0, len(result.Accepted))
 	for _, a := range result.Accepted {
 		out.Accepted = append(out.Accepted, dto.SyncAckDTO{EntityType: a.EntityType, EntityID: a.EntityID, Version: a.Version, ServerRevision: a.ServerRevision})
+	}
+	out.Rejected = make([]dto.SyncRejectionDTO, 0, len(result.Rejected))
+	for _, r := range result.Rejected {
+		out.Rejected = append(out.Rejected, dto.SyncRejectionDTO{EntityType: r.EntityType, EntityID: r.EntityID, Code: r.Code})
 	}
 	for _, change := range result.ServerChanges {
 		out.ServerChanges = append(out.ServerChanges, changeToDTO(change))

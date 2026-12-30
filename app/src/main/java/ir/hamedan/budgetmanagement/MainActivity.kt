@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
+import androidx.compose.foundation.layout.statusBarsPadding
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -83,7 +86,7 @@ import ir.hamedan.budgetmanagement.ui.components.PermissionReminderSheet
 import ir.hamedan.budgetmanagement.ui.components.onboardingPermissions
 import ir.hamedan.budgetmanagement.ui.navigation.AppRoute
 import ir.hamedan.budgetmanagement.ui.navigation.MainTabRoute
-import ir.hamedan.budgetmanagement.ui.screens.admin.AdminRootScreen
+import ir.hamedan.budgetmanagement.admin.AdminFeature
 import ir.hamedan.budgetmanagement.ui.screens.profile.ProfileScreen
 import ir.hamedan.budgetmanagement.ui.screens.add.AddScreen
 import ir.hamedan.budgetmanagement.ui.screens.add.AddTransactionScreen
@@ -264,7 +267,7 @@ class MainActivity : FragmentActivity() {
                     ) {
                         // The admin console is separate from the budget app and has no local
                         // budget data to synchronise.
-                        val isAdminSession = app.container.authSessionStore.role().equals("admin", ignoreCase = true)
+                        val isAdminSession = AdminFeature.isAdminSession(app.container.authSessionStore.role())
                         if (!isAdminSession) app.container.syncScheduler.enqueueNow()
                         // Sign-ins and removals on the account's other devices are read from the
                         // activity feed directly, so they are announced within about a minute while
@@ -333,6 +336,9 @@ class MainActivity : FragmentActivity() {
 
             CidnaTheme(themeMode = themeMode) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val app = applicationContext as BudgetApp
+                    val restore by app.container.syncEngine.restoreProgress.collectAsState()
+                    val signedIn by app.container.authSessionStore.authenticated.collectAsState()
 
                     TheApp(
                         modifier = Modifier.fillMaxSize(),
@@ -362,6 +368,16 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     )
+
+                    restore?.takeIf { signedIn }?.let { progress ->
+                        ir.hamedan.budgetmanagement.ui.components.RestoreProgressView(
+                            progress,
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
 
                     if (updateRequirement != null) {
                         ForceUpdateBottomSheet(
@@ -454,6 +470,7 @@ class MainActivity : FragmentActivity() {
         onLimitsConsumed: () -> Unit = {},
         onThemeToggle: () -> Unit = {}
     ) {
+        val resources = LocalResources.current
 
         val navController = rememberNavController()
         val app = LocalContext.current.applicationContext as BudgetApp
@@ -650,7 +667,7 @@ class MainActivity : FragmentActivity() {
             // Keep each account type in its own app: admins live in the admin console, everyone
             // else in the budget app. This also covers a role change picked up by a token refresh.
             if (sessionAuthenticated && route.isNotBlank()) {
-                val isAdminAccount = app.container.authSessionStore.role().equals("admin", ignoreCase = true)
+                val isAdminAccount = AdminFeature.isAdminSession(app.container.authSessionStore.role())
                 if (isAdminAccount && route.contains("MainStructure")) {
                     navController.navigate(AppRoute.AdminRoot) {
                         popUpTo(navController.graph.id) { inclusive = true }
@@ -779,7 +796,7 @@ class MainActivity : FragmentActivity() {
                         // The role comes from the server's login response and is checked here, once,
                         // to decide which app the user lands in. Concrete routes in each branch (see
                         // the note on the splash screen about typed navigation).
-                        if (app.container.authSessionStore.role().equals("admin", ignoreCase = true)) {
+                        if (AdminFeature.isAdminSession(app.container.authSessionStore.role())) {
                             navController.navigate(AppRoute.AdminRoot) {
                                 popUpTo(AppRoute.Login()) { inclusive = true }
                                 launchSingleTop = true
@@ -1031,7 +1048,7 @@ class MainActivity : FragmentActivity() {
 
             // Administrator console: separate from the budget screens, reachable only for admins.
             composable<AppRoute.AdminRoot> {
-                AdminRootScreen(
+                AdminFeature.Root(
                     selfUserId = app.container.authSessionStore.userId().orEmpty(),
                     onSignOut = {
                         signOut {
@@ -1337,7 +1354,7 @@ class MainActivity : FragmentActivity() {
                                 }
                             },
                             onAddClick = { navController.navigate(AppRoute.AddScreen()) },
-                            addContentDescription = if (isPersian) "افزودن" else "Add",
+                            addContentDescription = resources.getString(R.string.main_activity_add),
                             isPersian = isPersian
                         )
                     }

@@ -96,3 +96,36 @@ func (r *refreshTokenRepositoryImpl) RevokeByUserAndDevice(ctx context.Context, 
 	}
 	return nil
 }
+
+func (r *refreshTokenRepositoryImpl) LinkSuccessor(ctx context.Context, oldHash, successorHash string) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := r.collection.UpdateOne(ctx, bson.M{"tokenHash": oldHash}, bson.M{"$set": bson.M{"replacedByHash": successorHash}})
+	if err != nil {
+		return apperror.ErrInternal("failed to link refresh token", err)
+	}
+	return nil
+}
+
+func (r *refreshTokenRepositoryImpl) TakeGrace(ctx context.Context, oldHash, successorHash string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	now := time.Now().UTC()
+	claimed, err := r.collection.UpdateOne(ctx,
+		bson.M{"tokenHash": oldHash, "replacedByHash": successorHash, "graceUsedAt": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"graceUsedAt": now}})
+	if err != nil {
+		return false, apperror.ErrInternal("failed to claim refresh retry", err)
+	}
+	if claimed.ModifiedCount != 1 {
+		return false, nil
+	}
+	// Compare-and-set against a concurrent use of the successor: only one of the two wins.
+	revoked, err := r.collection.UpdateOne(ctx,
+		bson.M{"tokenHash": successorHash, "revokedAt": bson.M{"$exists": false}},
+		bson.M{"$set": bson.M{"revokedAt": now}})
+	if err != nil {
+		return false, apperror.ErrInternal("failed to revoke replaced refresh token", err)
+	}
+	return revoked.ModifiedCount == 1, nil
+}

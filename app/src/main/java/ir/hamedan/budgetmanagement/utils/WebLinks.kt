@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.utils
 
+import ir.hamedan.budgetmanagement.R
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -61,7 +63,7 @@ object WebLinks {
             } catch (e2: Exception) {
                 Toast.makeText(
                     context,
-                    if (isPersian) "برنامه‌ای برای باز کردن این لینک پیدا نشد" else "No app found to open this link",
+                    context.localizedResources().getString(R.string.settings_no_app_found_to_open),
                     Toast.LENGTH_SHORT
                 ).show()
             }

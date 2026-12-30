@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.google.common.truth.Truth.assertThat
@@ -15,9 +17,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
-import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.repository.DebtCreditRepository
-import ir.hamedan.budgetmanagement.data.repository.TransactionRepository
 import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
 import ir.hamedan.budgetmanagement.domain.usecase.DebtCreditUseCase
 import ir.hamedan.budgetmanagement.ui.components.BalanceWidget
@@ -39,8 +39,7 @@ import org.junit.Test
 class DebtCreditViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: DebtCreditRepository
-    private lateinit var transactionRepository: TransactionRepository
-    private lateinit var categoryRepository: CategoryRepository
+    private lateinit var ledger: MoneyLedger
     private lateinit var useCase: DebtCreditUseCase
     private lateinit var context: Context
     private lateinit var viewModel: DebtCreditViewModel
@@ -53,13 +52,12 @@ class DebtCreditViewModelTest {
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
         repository = mockk(relaxed = true)
-        transactionRepository = mockk(relaxed = true)
-        categoryRepository = mockk(relaxed = true)
+        ledger = mockk(relaxed = true)
+        coEvery { repository.getById("d1") } returns debt
         useCase = mockk(relaxed = true)
         context = mockk(relaxed = true)
 
         every { repository.getAllDebtCredits() } returns flowOf(listOf(debt))
-        coEvery { transactionRepository.getCurrentBalance() } returns 1_000_000L
 
         mockkObject(NotificationHelper)
         every { NotificationHelper.send(any(), any(), any(), any(), any(), any(), any(), any()) } just Runs
@@ -68,9 +66,8 @@ class DebtCreditViewModelTest {
 
         viewModel = DebtCreditViewModel(
             debtCreditRepository = repository,
-            transactionRepository = transactionRepository,
-            categoryRepository = categoryRepository,
-            context = context,
+            ledger = ledger,
+            environment = AndroidAppEnvironment(context),
             ioDispatcher = dispatcher,
             useCase = useCase
         )
@@ -100,14 +97,10 @@ class DebtCreditViewModelTest {
         verify { NotificationHelper.send(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
-    @Test fun deposit_delegatesToUseCaseWhenBalanceIsEnough() = runTest(dispatcher) {
-        viewModel.debtCreditList // establish StateFlow; upstream is lazy
-        coEvery { useCase.deposit(debt, 30_000L) } just Runs
-        viewModel.debtCreditList.first { it.isNotEmpty() }
-
+    @Test fun deposit_goesThroughTheLedger() = runTest(dispatcher) {
         viewModel.deposit("d1", 30_000L)
         advanceUntilIdle()
 
-        coVerify { useCase.deposit(debt, 30_000L) }
+        coVerify { ledger.pay("d1", 30_000L, any()) }
     }
 }

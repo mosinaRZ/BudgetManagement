@@ -33,5 +33,11 @@ data class SyncStateEntity(
     /**
      * Whether a sync operation is currently pending.
      */
-    val syncRequired: Boolean = false
+    val syncRequired: Boolean = false,
+
+    /** Why the last attempt failed (a code, never data); null after a success. */
+    val lastError: String? = null,
+
+    @androidx.room.ColumnInfo(defaultValue = "0")
+    val lastAttemptAt: Long = 0L
 )

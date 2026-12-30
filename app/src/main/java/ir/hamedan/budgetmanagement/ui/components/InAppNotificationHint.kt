@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -133,6 +135,7 @@ fun InAppNotificationHost(
     notification: NotificationHelper.InAppNotification?,
     onDismiss: (id: Long) -> Unit
 ) {
+    val resources = LocalResources.current
     // Keep the last notification composed while the exit animation plays.
     var shown by remember { mutableStateOf<NotificationHelper.InAppNotification?>(null) }
     val visibleState = remember { MutableTransitionState(false) }
@@ -313,6 +316,7 @@ private fun InAppNotificationCard(
     notificationId: Long,
     onDismiss: (Long) -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val displayMillis = remember(title, body) { inAppDisplayMillisFor(title, body) }
@@ -476,7 +480,7 @@ private fun InAppNotificationCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isPersian) "دیدمش" else "Got it",
+                        text = resources.getString(R.string.in_app_notification_hint_got_it),
                         color = colors.primary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold

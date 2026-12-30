@@ -63,7 +63,7 @@ object BackupCodec {
             .put("debtPayments", array(content.debtPayments) {
                 JSONObject().put("id", it.id).put("debtCreditId", it.debtCreditId)
                     .put("deltaAmount", it.deltaAmount).put("isSettled", it.isSettled)
-                    .put("operationType", it.operationType).put("createdAt", it.createdAt)
+                    .put("operationType", it.operationType).putOpt("transactionId", it.transactionId).put("createdAt", it.createdAt)
                     .put("updatedAt", it.updatedAt)
             })
             .put("savingGoals", array(content.savingGoals) {
@@ -74,7 +74,7 @@ object BackupCodec {
             })
             .put("savingGoalOperations", array(content.savingGoalOperations) {
                 JSONObject().put("id", it.id).put("goalId", it.goalId).put("deltaAmount", it.deltaAmount)
-                    .put("operationType", it.operationType).put("createdAt", it.createdAt)
+                    .put("operationType", it.operationType).putOpt("transactionId", it.transactionId).put("createdAt", it.createdAt)
                     .put("updatedAt", it.updatedAt)
             })
         return root.toString().toByteArray(Charsets.UTF_8)
@@ -128,6 +128,7 @@ object BackupCodec {
                         id = it.getString("id"), debtCreditId = it.getString("debtCreditId"),
                         deltaAmount = it.getLong("deltaAmount"), isSettled = it.optBoolean("isSettled", false),
                         operationType = it.optString("operationType", "DELTA"),
+                        transactionId = it.optString("transactionId").takeIf(String::isNotBlank),
                         createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt")
                     )
                 },
@@ -145,6 +146,7 @@ object BackupCodec {
                         id = it.getString("id"), goalId = it.getString("goalId"),
                         deltaAmount = it.getLong("deltaAmount"),
                         operationType = it.optString("operationType", "DELTA"),
+                        transactionId = it.optString("transactionId").takeIf(String::isNotBlank),
                         createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt")
                     )
                 }

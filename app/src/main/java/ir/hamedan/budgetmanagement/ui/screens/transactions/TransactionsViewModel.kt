@@ -1,14 +1,18 @@
 package ir.hamedan.budgetmanagement.ui.screens.transactions
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
+import androidx.annotation.StringRes
+import ir.hamedan.budgetmanagement.R
+import ir.hamedan.budgetmanagement.domain.ledger.LedgerException
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
+import ir.hamedan.budgetmanagement.domain.ledger.TransactionSnapshot
+import ir.hamedan.budgetmanagement.utils.message
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import ir.hamedan.budgetmanagement.utils.viewModelErrorHandler
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
@@ -20,8 +24,6 @@ import ir.hamedan.budgetmanagement.data.preferences.NotificationType
 import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.repository.NotificationRepository
 import ir.hamedan.budgetmanagement.data.repository.TransactionRepository
-import ir.hamedan.budgetmanagement.ui.components.BalanceWidget
-import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,25 +33,25 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
-enum class TimeFilter(val titleFa: String, val titleEn: String) {
-    DAILY("روزانه", "Daily"),
-    WEEKLY("هفتگی", "Weekly"),
-    MONTHLY("ماهانه", "Monthly"),
-    ALL("کل", "All")
+enum class TimeFilter(@StringRes val titleRes: Int) {
+    DAILY(R.string.transactions_view_model_daily),
+    WEEKLY(R.string.transactions_view_model_weekly),
+    MONTHLY(R.string.transactions_view_model_monthly),
+    ALL(R.string.transactions_view_model_all)
 }
 
-enum class TransactionTypeFilter(val titleFa: String, val titleEn: String) {
-    ALL("همه", "All"),
-    INCOME("واریزی (درآمد)", "Income"),
-    EXPENSE("برداشتی (هزینه)", "Expense"),
-    UNCATEGORIZED("دسته‌بندی نشده", "Uncategorized")
+enum class TransactionTypeFilter(@StringRes val titleRes: Int) {
+    ALL(R.string.transactions_view_model_all_2),
+    INCOME(R.string.transactions_view_model_income),
+    EXPENSE(R.string.transactions_view_model_expense),
+    UNCATEGORIZED(R.string.transactions_view_model_uncategorized)
 }
 
-enum class SortOrder(val titleFa: String, val titleEn: String) {
-    NEWEST("جدیدترین", "Newest"),
-    OLDEST("قدیمی‌ترین", "Oldest"),
-    HIGHEST_AMOUNT("بیشترین مبلغ", "Highest Amount"),
-    LOWEST_AMOUNT("کمترین مبلغ", "Lowest Amount")
+enum class SortOrder(@StringRes val titleRes: Int) {
+    NEWEST(R.string.transactions_view_model_newest),
+    OLDEST(R.string.transactions_view_model_oldest),
+    HIGHEST_AMOUNT(R.string.transactions_view_model_highest_amount),
+    LOWEST_AMOUNT(R.string.transactions_view_model_lowest_amount)
 }
 
 data class FilterState(
@@ -62,10 +64,11 @@ data class FilterState(
 )
 
 class TransactionViewModel(
-    private val context: Context,
+    private val environment: AppEnvironment,
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
-    private val notificationRepository: NotificationRepository
+    private val notificationRepository: NotificationRepository,
+    private val ledger: MoneyLedger
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(true)
@@ -74,10 +77,10 @@ class TransactionViewModel(
     private val _errorMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val errorMessage: SharedFlow<String> = _errorMessage.asSharedFlow()
 
-    private val isPersian: Boolean get() = LocaleHelper.getLanguage(context) == "fa"
+    private val isPersian: Boolean get() = environment.isPersian
 
     /** Last line of defence: an unexpected failure becomes a localized message, never a crash. */
-    private val errorHandler = viewModelErrorHandler(context, "TransactionVM") { _errorMessage.tryEmit(it) }
+    private val errorHandler = viewModelErrorHandler({ environment.isPersian }, "TransactionVM") { _errorMessage.tryEmit(it) }
 
     val currencyUnit: StateFlow<String> = CurrencySharedPreferences.currencyFlow
 
@@ -193,25 +196,26 @@ class TransactionViewModel(
         filterState.value = FilterState()
     }
 
-    fun deleteTransaction(transaction: TransactionEntity) {
-        viewModelScope.launch(errorHandler) {
-            transactionRepository.deleteTransactionById(transaction.id.toString())
-            BalanceWidget().updateAll(context)
-        }
-    }
+    /** What each deletion reversed, for undo. */
+    private val deleted = java.util.concurrent.ConcurrentHashMap<String, TransactionSnapshot>()
+
+    fun deleteTransaction(transaction: TransactionEntity) = deleteTransaction(transaction.id)
 
     fun deleteTransaction(transactionId: String) {
         viewModelScope.launch(errorHandler) {
-            transactionRepository.deleteTransactionById(transactionId)
-            BalanceWidget().updateAll(context)
+            try {
+                ledger.deleteTransaction(transactionId)?.let { deleted[transactionId] = it }
+            } catch (e: LedgerException) {
+                _errorMessage.emit(environment.ledgerMessage(e))
+            }
+            environment.refreshBalanceWidget()
         }
     }
 
     fun commitDeleteTransaction(transaction: TransactionEntity) {
         viewModelScope.launch(errorHandler) {
             val txTitle = transaction.title.ifEmpty { "تراکنش" }
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.TRANSACTION_DELETE,
                 type = "ERROR",
                 titleFa = "حذف تراکنش",
@@ -225,8 +229,10 @@ class TransactionViewModel(
 
     fun restoreTransaction(transaction: TransactionEntity) {
         viewModelScope.launch(errorHandler) {
-            transactionRepository.insertTransaction(transaction)
-            BalanceWidget().updateAll(context)
+            val snapshot = deleted.remove(transaction.id)
+            if (snapshot != null) ledger.restoreTransaction(snapshot)
+            else transactionRepository.insertTransaction(transaction)
+            environment.refreshBalanceWidget()
         }
     }
 
@@ -249,12 +255,17 @@ class TransactionViewModel(
                 }
             }
 
-            transactionRepository.insertTransaction(transaction)
+            try {
+                ledger.updateTransaction(transaction)
+            } catch (e: LedgerException) {
+                _errorMessage.emit(environment.ledgerMessage(e))
+                onResult(false)
+                return@launch
+            }
             onResult(true)
-            BalanceWidget().updateAll(context)
+            environment.refreshBalanceWidget()
 
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.TRANSACTION_EDIT,
                 type = "WARNING",
                 titleFa = "ویرایش تراکنش",

@@ -13,10 +13,18 @@ type RoleService interface {
 	UpdateUserRole(context.Context, string, string, entity.Role) error
 }
 
-type Service struct {
-	users repository.UserRepository
-	audit repository.AuditLogRepository
+type adminCounter interface {
+	CountActiveAdmins(context.Context) (int64, error)
 }
+
+type Service struct {
+	users  repository.UserRepository
+	audit  repository.AuditLogRepository
+	admins adminCounter
+}
+
+// SetAdminCounter enables demoting an administrator; without it such a change is refused.
+func (s *Service) SetAdminCounter(c adminCounter) { s.admins = c }
 
 func NewRoleService(users repository.UserRepository, audit ...repository.AuditLogRepository) *Service {
 	var a repository.AuditLogRepository
@@ -37,9 +45,28 @@ func (s *Service) UpdateUserRole(ctx context.Context, actorUserID, userID string
 		return apperror.ErrValidation("invalid user role")
 	}
 
+	if actorUserID == userID {
+		return apperror.ErrForbidden("you cannot change your own role")
+	}
+
 	target, err := s.users.FindByID(ctx, userID)
 	if err != nil {
 		return err
+	}
+	if target.IsDeleted {
+		return apperror.ErrConflict("a deleted account cannot be edited; restore it first")
+	}
+	if target.Role == entity.RoleAdmin && role != entity.RoleAdmin {
+		if s.admins == nil {
+			return apperror.ErrInternal("cannot verify the remaining administrators")
+		}
+		n, err := s.admins.CountActiveAdmins(ctx)
+		if err != nil {
+			return err
+		}
+		if n <= 1 {
+			return apperror.ErrConflict("at least one active administrator must remain")
+		}
 	}
 	oldRole := target.Role
 	if err := s.users.UpdateRole(ctx, userID, role); err != nil {

@@ -20,7 +20,7 @@ var reference = regexp.MustCompile(`(?m)^\s*(?:FROM|image:)\s+([a-z0-9./_-]+):(\
 func TestImagesArePinnedToMaintainedReleases(t *testing.T) {
 	seen := map[string]bool{}
 	for _, file := range []string{
-		"Dockerfile", "Mongo.Dockerfile",
+		"Dockerfile", "Mongo.Dockerfile", "Backup.Dockerfile",
 		"docker-compose.yml", "docker-compose.dev.yml", "docker-compose.test.yml",
 	} {
 		content, err := os.ReadFile(file)
@@ -29,7 +29,7 @@ func TestImagesArePinnedToMaintainedReleases(t *testing.T) {
 		}
 		for _, match := range reference.FindAllStringSubmatch(string(content), -1) {
 			name, tag := match[1], match[2]
-			if name == "cidna-mongo" { // built here from Mongo.Dockerfile
+			if name == "cidna-mongo" || name == "cidna-backup" { // built here
 				continue
 			}
 			rule, known := allowed[name]

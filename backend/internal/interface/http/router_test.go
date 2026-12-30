@@ -65,41 +65,38 @@ func (f *fakeOTPService) Verify(context.Context, authUsecase.VerifyOTPInput) (st
 	return "", nil
 }
 
-// Regression: the OTP limit (3 requests, then one per 30s per IP) was never enforced because the
-// public limiter, which runs first, created the shared per-IP bucket (20 requests).
-func TestRouterEnforcesOTPRateLimitPerIP(t *testing.T) {
+// The OTP limit is per phone number; neighbours behind the same address are not affected.
+func TestRouterEnforcesOTPRateLimitPerPhone(t *testing.T) {
 	otp := &fakeOTPService{}
 	r := httpiface.NewRouter(httpiface.RouterDependencies{
 		AuthHandler: handler.NewAuthHandler(nil, validator.New(), otp),
 		JWTSecret:   "01234567890123456789012345678901",
 	})
-	post := func(remote, path string) int {
-		body := strings.NewReader(`{"destination":"+989121234567","channel":"sms","purpose":"REGISTER"}`)
-		req := httptest.NewRequest(http.MethodPost, path, body)
-		req.Header.Set("Content-Type", "application/json")
+	post := func(remote, phone string) int {
+		body := strings.NewReader(`{"destination":"` + phone + `","channel":"sms","purpose":"REGISTER"}`)
+		req := httptest.NewRequest(http.MethodPost, "/auth/otp/request", body)
 		req.RemoteAddr = remote
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests && rec.Header().Get("Retry-After") == "" {
+			t.Fatal("429 without Retry-After")
+		}
 		return rec.Code
 	}
-	const attacker = "203.0.113.50:5555"
+	const shared = "203.0.113.50:5555"
 	for i := 1; i <= 3; i++ {
-		if got := post(attacker, "/auth/otp/request"); got != http.StatusOK {
+		if got := post(shared, "+989121234567"); got != http.StatusOK {
 			t.Fatalf("OTP request %d: status %d, want 200", i, got)
 		}
 	}
-	if got := post(attacker, "/auth/otp/request"); got != http.StatusTooManyRequests {
-		t.Fatalf("4th OTP request from one IP: status %d, want 429", got)
+	// The same number in another spelling, and from another address, is the same subject.
+	if got := post("198.51.100.1:1", " +989121234567 "); got != http.StatusTooManyRequests {
+		t.Fatalf("4th OTP request for one number: status %d, want 429", got)
 	}
 	if otp.calls != 3 {
-		t.Fatalf("OTP service reached %d times, want 3 (no SMS may be sent past the limit)", otp.calls)
+		t.Fatalf("OTP service reached %d times, want 3", otp.calls)
 	}
-	// The strict OTP bucket must not starve other public endpoints of the same IP...
-	if got := post(attacker, "/health"); got == http.StatusTooManyRequests {
-		t.Fatal("/health must still be served; only the OTP bucket is exhausted")
-	}
-	// ...and another IP keeps its own OTP allowance.
-	if got := post("203.0.113.51:5555", "/auth/otp/request"); got != http.StatusOK {
-		t.Fatalf("different IP: status %d, want 200", got)
+	if got := post(shared, "+989121234568"); got != http.StatusOK {
+		t.Fatalf("neighbour behind the same address: status %d, want 200", got)
 	}
 }

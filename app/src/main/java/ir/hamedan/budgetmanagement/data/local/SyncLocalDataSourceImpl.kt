@@ -91,7 +91,7 @@ class SyncLocalDataSourceImpl(
 
     override suspend fun cleanupSyncedTombstones(serverRevision: Long) {
         require(serverRevision >= 0L)
-        database.syncMetadataDao().deleteSyncedTombstones(serverRevision)
+        database.syncMetadataDao().deleteSyncedTombstones(serverRevision, Long.MAX_VALUE)
     }
 
     override suspend fun pendingChangeCount(): Int = database.syncMetadataDao().countPending()
@@ -113,6 +113,7 @@ class SyncLocalDataSourceImpl(
 
     private suspend fun clearTables() {
         database.syncMetadataDao().clearAll()
+        database.syncIssueDao().clearAll()
         database.transactionDao().clearAll()
         database.categoryDao().clearAll()
         database.savingGoalDao().clearAll()

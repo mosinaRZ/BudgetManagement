@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -389,6 +391,7 @@ internal fun FilterDateRangeGroup(
     /** false = بدون آیکون (آیکون تقویم و فلشِ بین دو سلول حذف می‌شوند). */
     useIcons: Boolean = true
 ) {
+    val resources = LocalResources.current
     // 0 = هیچ، 1 = انتخاب «از»، 2 = انتخاب «تا»
     var picking by remember { mutableIntStateOf(0) }
     val todayMillis = remember { filterStartOfDay(System.currentTimeMillis()) }
@@ -420,8 +423,8 @@ internal fun FilterDateRangeGroup(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilterDateCell(
-                    label = if (isPersian) "از تاریخ" else "From",
-                    placeholder = if (isPersian) "انتخاب" else "Select",
+                    label = resources.getString(R.string.filter_sheet_components_from),
+                    placeholder = resources.getString(R.string.filter_sheet_components_select),
                     millis = startMillis,
                     isPersian = isPersian,
                     showIcon = useIcons,
@@ -453,8 +456,8 @@ internal fun FilterDateRangeGroup(
                 }
 
                 FilterDateCell(
-                    label = if (isPersian) "تا تاریخ" else "To",
-                    placeholder = if (isPersian) "انتخاب" else "Select",
+                    label = resources.getString(R.string.filter_sheet_components_to),
+                    placeholder = resources.getString(R.string.filter_sheet_components_select),
                     millis = endMillis,
                     isPersian = isPersian,
                     showIcon = useIcons,
@@ -486,7 +489,7 @@ internal fun FilterDateRangeGroup(
         val initial = (startMillis ?: endMillis ?: todayMillis).coerceAtMost(filterEndOfDay(fromMax.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()))
         WheelDatePickerDialog(
             isPersian = isPersian,
-            title = if (isPersian) "از تاریخ" else "From date",
+            title = resources.getString(R.string.filter_sheet_components_from_date),
             initialMillis = initial,
             minDate = minDate,
             maxDate = fromMax,
@@ -516,7 +519,7 @@ internal fun FilterDateRangeGroup(
         val initial = (endMillis ?: startMillis ?: todayMillis).coerceAtLeast(toMinMillis)
         WheelDatePickerDialog(
             isPersian = isPersian,
-            title = if (isPersian) "تا تاریخ" else "To date",
+            title = resources.getString(R.string.filter_sheet_components_to_date),
             initialMillis = initial,
             minDate = toMin,
             maxDate = maxDate,

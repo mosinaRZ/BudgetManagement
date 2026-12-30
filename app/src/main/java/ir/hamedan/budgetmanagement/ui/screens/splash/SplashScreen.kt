@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.screens.splash
 
+import androidx.compose.ui.platform.LocalResources
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -47,6 +48,7 @@ private const val HALO_SYNC_OFFSET_SEC = 0f
 
 @Composable
 fun SplashScreen(onAnimationFinished: () -> Unit) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = isPersianLocale()
     val currentOnFinished by rememberUpdatedState(onAnimationFinished)
@@ -96,7 +98,7 @@ fun SplashScreen(onAnimationFinished: () -> Unit) {
             (context as? Activity)?.finish()
         } else {
             lastBackPressTime = currentTime
-            val message = if (isPersian) "برای خروج، دوباره دکمه بازگشت را بزنید" else "Press back again to exit"
+            val message = resources.getString(R.string.login_press_back_again_to_exit)
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
@@ -125,7 +127,7 @@ fun SplashScreen(onAnimationFinished: () -> Unit) {
         )
 
         Text(
-            text = if (isPersian) "نسخه $versionName" else "Version $versionName",
+            text = resources.getString(R.string.settings_components_version, versionName),
             style = MaterialTheme.typography.labelLarge,
             color = Color.White,
             modifier = Modifier

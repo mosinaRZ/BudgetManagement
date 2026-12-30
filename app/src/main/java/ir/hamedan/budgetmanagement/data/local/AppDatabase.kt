@@ -48,9 +48,10 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
         // Sync
         SyncMetadataEntity::class,
-        SyncStateEntity::class
+        SyncStateEntity::class,
+        ir.hamedan.budgetmanagement.data.local.models.SyncIssueEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -91,6 +92,11 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: ledger entries link to their transaction; sync errors, quarantine and conflicts. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) = Schema4.STATEMENTS.forEach(db::execSQL)
+        }
+
         /** v2 removed the device-local bank-SMS inbox; its table is dropped, nothing else changes. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -129,7 +135,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
         }
 
@@ -187,4 +193,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun syncMetadataDao(): SyncMetadataDao
 
     abstract fun syncStateDao(): SyncStateDao
+
+    abstract fun syncIssueDao(): ir.hamedan.budgetmanagement.data.local.dao.SyncIssueDao
 }

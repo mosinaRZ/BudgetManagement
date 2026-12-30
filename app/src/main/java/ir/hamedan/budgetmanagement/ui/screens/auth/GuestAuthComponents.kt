@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,13 +119,14 @@ fun GuestDataChoiceDialog(
     onDeleteGuestData: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val resources = LocalResources.current
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
-                text = if (isPersian) "داده‌های حالت مهمان" else "Guest data on this device",
+                text = resources.getString(R.string.guest_auth_components_guest_data_on_this_device),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -131,10 +134,7 @@ fun GuestDataChoiceDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = if (isPersian)
-                        "روی این دستگاه داده‌هایی از حالت مهمان وجود دارد. می‌خواهید به این حساب منتقل شوند یا حذف شوند؟"
-                    else
-                        "This device has data from guest mode. Do you want to move it into this account, or delete it?",
+                    text = resources.getString(R.string.guest_auth_components_this_device_has_data_from),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -142,19 +142,19 @@ fun GuestDataChoiceDialog(
         },
         confirmButton = {
             Button(onClick = onMoveToAccount, shape = RoundedCornerShape(12.dp)) {
-                Text(if (isPersian) "انتقال به این حساب" else "Move to this account")
+                Text(resources.getString(R.string.guest_auth_components_move_to_this_account))
             }
         },
         dismissButton = {
             Column {
                 TextButton(onClick = onDeleteGuestData) {
                     Text(
-                        text = if (isPersian) "حذف داده‌های مهمان" else "Delete guest data",
+                        text = resources.getString(R.string.guest_auth_components_delete_guest_data),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text(if (isPersian) "انصراف" else "Cancel")
+                    Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
                 }
             }
         }
@@ -174,6 +174,7 @@ fun GuestRegisterChoiceDialog(
     onDeleteGuestData: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val resources = LocalResources.current
     val primary = MaterialTheme.colorScheme.primary
     val error = MaterialTheme.colorScheme.error
 
@@ -202,7 +203,7 @@ fun GuestRegisterChoiceDialog(
         },
         title = {
             Text(
-                text = if (isPersian) "با اطلاعات مهمان چه کنیم؟" else "What about your guest data?",
+                text = resources.getString(R.string.guest_auth_components_what_about_your_guest_data),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -215,10 +216,7 @@ fun GuestRegisterChoiceDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = if (isPersian)
-                        "روی این دستگاه اطلاعاتی در حالت مهمان ثبت شده است. انتخاب شما بعد از ساخت حساب و اولین ورود اعمال می‌شود."
-                    else
-                        "This device holds data recorded in guest mode. Your choice is applied after the account is created and you sign in for the first time.",
+                    text = resources.getString(R.string.guest_auth_components_this_device_holds_data_recorded),
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -226,21 +224,15 @@ fun GuestRegisterChoiceDialog(
                 GuestChoiceOption(
                     icon = Icons.Default.CloudUpload,
                     accent = primary,
-                    title = if (isPersian) "انتقال به حساب جدید" else "Move to the new account",
-                    description = if (isPersian)
-                        "تراکنش‌ها و تنظیمات شما حفظ می‌شود و با حساب جدید همگام‌سازی می‌شود."
-                    else
-                        "Your transactions and settings are kept and synced with the new account.",
+                    title = resources.getString(R.string.guest_auth_components_move_to_the_new_account),
+                    description = resources.getString(R.string.guest_auth_components_your_transactions_and_settings_are),
                     onClick = onMoveToNewAccount
                 )
                 GuestChoiceOption(
                     icon = Icons.Default.DeleteOutline,
                     accent = error,
-                    title = if (isPersian) "شروع از صفر (حذف اطلاعات مهمان)" else "Start fresh (delete guest data)",
-                    description = if (isPersian)
-                        "اطلاعات مهمان پس از اولین ورود برای همیشه پاک می‌شود و قابل بازگشت نیست."
-                    else
-                        "Guest data is permanently erased after your first sign-in and cannot be restored.",
+                    title = resources.getString(R.string.guest_auth_components_start_fresh_delete_guest_data),
+                    description = resources.getString(R.string.guest_auth_components_guest_data_is_permanently_erased),
                     onClick = onDeleteGuestData
                 )
             }
@@ -248,7 +240,7 @@ fun GuestRegisterChoiceDialog(
         confirmButton = {
             TextButton(onClick = onCancel) {
                 Text(
-                    text = if (isPersian) "انصراف و بازگشت" else "Cancel and go back",
+                    text = resources.getString(R.string.guest_auth_components_cancel_and_go_back),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

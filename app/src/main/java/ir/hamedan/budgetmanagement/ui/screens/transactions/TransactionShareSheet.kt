@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.transactions
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -87,6 +90,7 @@ fun TransactionShareSheet(
     isPersian: Boolean,
     onDismiss: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -166,7 +170,7 @@ fun TransactionShareSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isPersian) "اشتراک‌گذاری تراکنش" else "Share Transaction",
+                text = resources.getString(R.string.transaction_share_sheet_share_transaction),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -187,7 +191,7 @@ fun TransactionShareSheet(
                 if (previewImage != null) {
                     Image(
                         bitmap = previewImage,
-                        contentDescription = if (isPersian) "پیش‌نمایش تصویر تراکنش" else "Transaction image preview",
+                        contentDescription = resources.getString(R.string.transaction_share_sheet_transaction_image_preview),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -198,7 +202,7 @@ fun TransactionShareSheet(
                     CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
                 } else if (renderFailed && previewImage == null) {
                     Text(
-                        text = if (isPersian) "ساخت تصویر ناموفق بود" else "Couldn't build the image",
+                        text = resources.getString(R.string.transaction_share_sheet_couldn_t_build_the_image),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                         textAlign = TextAlign.Center,
@@ -208,7 +212,7 @@ fun TransactionShareSheet(
             }
 
             Text(
-                text = if (isPersian) "پس‌زمینه" else "Background",
+                text = resources.getString(R.string.transaction_share_sheet_background),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -249,12 +253,12 @@ fun TransactionShareSheet(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                 ) {
                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isPersian) "ذخیره" else "Save",
+                        text = resources.getString(R.string.transaction_share_sheet_save),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -267,7 +271,7 @@ fun TransactionShareSheet(
                             val opened = TransactionShareManager.shareImage(
                                 context,
                                 bitmap,
-                                if (isPersian) "اشتراک‌گذاری تراکنش" else "Share transaction"
+                                resources.getString(R.string.transaction_share_sheet_share_transaction_2)
                             )
                             isBusy = false
                             if (!opened) toast("اشتراک‌گذاری ناموفق بود", "Couldn't share the image")
@@ -277,12 +281,12 @@ fun TransactionShareSheet(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp)
+                        .heightIn(min = 52.dp)
                 ) {
                     Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isPersian) "اشتراک‌گذاری" else "Share",
+                        text = resources.getString(R.string.success_bottom_sheet_share),
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -298,6 +302,7 @@ private fun BackgroundThumbnail(
     isPersian: Boolean,
     onClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val thumbnail by produceState<ImageBitmap?>(null, index, isPersian) {
         value = withContext(Dispatchers.Default) {
@@ -326,7 +331,7 @@ private fun BackgroundThumbnail(
         thumbnail?.let {
             Image(
                 bitmap = it,
-                contentDescription = (if (isPersian) "پس‌زمینه " else "Background ") +
+                contentDescription = (resources.getString(R.string.transaction_share_sheet_background_2)) +
                         TransactionShareCardRenderer.backgroundLabel(index, isPersian),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

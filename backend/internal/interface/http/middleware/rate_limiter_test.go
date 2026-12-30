@@ -36,15 +36,15 @@ func TestMemoryRateLimitStoreEnforcesBurstPerKey(t *testing.T) {
 	// Negligible refill rate so the test does not depend on wall-clock timing.
 	const slow = rate.Limit(0.0001)
 	for i := 0; i < 2; i++ {
-		ok, err := store.Allow(ctx, "ip:a", slow, 2)
+		ok, _, err := store.Allow(ctx, "ip:a", slow, 2)
 		if err != nil || !ok {
 			t.Fatalf("request %d: allowed=%v err=%v, want allowed", i+1, ok, err)
 		}
 	}
-	if ok, _ := store.Allow(ctx, "ip:a", slow, 2); ok {
+	if ok, _, _ := store.Allow(ctx, "ip:a", slow, 2); ok {
 		t.Fatal("third request within burst window was allowed")
 	}
-	if ok, _ := store.Allow(ctx, "ip:b", slow, 2); !ok {
+	if ok, _, _ := store.Allow(ctx, "ip:b", slow, 2); !ok {
 		t.Fatal("a different key must have its own bucket")
 	}
 }
@@ -52,7 +52,7 @@ func TestMemoryRateLimitStoreEnforcesBurstPerKey(t *testing.T) {
 func TestMemoryRateLimitStoreSweepsIdleKeys(t *testing.T) {
 	s := NewMemoryRateLimitStore().(*memoryRateLimitStore)
 	ctx := context.Background()
-	if _, err := s.Allow(ctx, "ip:idle", rate.Every(time.Second), 1); err != nil {
+	if _, _, err := s.Allow(ctx, "ip:idle", rate.Every(time.Second), 1); err != nil {
 		t.Fatal(err)
 	}
 	// Age the entry and force the next call to sweep.
@@ -61,7 +61,7 @@ func TestMemoryRateLimitStoreSweepsIdleKeys(t *testing.T) {
 	s.lastSweep = time.Now().Add(-2 * limiterSweepInterval)
 	s.mu.Unlock()
 
-	if _, err := s.Allow(ctx, "ip:fresh", rate.Every(time.Second), 1); err != nil {
+	if _, _, err := s.Allow(ctx, "ip:fresh", rate.Every(time.Second), 1); err != nil {
 		t.Fatal(err)
 	}
 	s.mu.Lock()
@@ -143,7 +143,7 @@ func TestRateLimiterRequiresScope(t *testing.T) {
 
 type recordingStore struct{ keys []string }
 
-func (s *recordingStore) Allow(_ context.Context, key string, _ rate.Limit, _ int) (bool, error) {
+func (s *recordingStore) Allow(_ context.Context, key string, _ rate.Limit, _ int) (bool, time.Duration, error) {
 	s.keys = append(s.keys, key)
-	return true, nil
+	return true, 0, nil
 }

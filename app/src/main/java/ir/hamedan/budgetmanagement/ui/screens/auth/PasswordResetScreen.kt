@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.network.AuthApi
 import ir.hamedan.budgetmanagement.data.account.UnsyncedDataException
 import ir.hamedan.budgetmanagement.ui.components.UnsyncedDataDialog
@@ -64,6 +66,7 @@ fun PasswordResetScreen(
     onResetSuccess: () -> Unit,
     onBack: () -> Unit
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val app = context.applicationContext as BudgetApp
     val authRepository = app.container.authRepository
@@ -101,7 +104,7 @@ fun PasswordResetScreen(
         if (loading) return
         val destination = normalizedIdentifier
         if (destination == null) {
-            error = if (isPersian) "شماره موبایل معتبر نیست" else "Enter a valid phone number"
+            error = resources.getString(R.string.login_enter_a_valid_phone_number)
             return
         }
         // A new OTP request invalidates the previous challenge on the client.
@@ -119,7 +122,7 @@ fun PasswordResetScreen(
                 purpose = "PASSWORD_RESET"
             )
                 .onSuccess { response -> challengeId = response.challengeId }
-                .onFailure { error = authErrorMessage(it, isPersian, AuthContext.OTP_REQUEST) }
+                .onFailure { error = otpErrorMessage(context, it, isPersian) }
             loading = false
         }
     }
@@ -168,18 +171,18 @@ fun PasswordResetScreen(
         if (loading) return
         val currentChallengeId = challengeId
         if (currentChallengeId.isNullOrBlank()) {
-            error = if (isPersian) "ابتدا کد بازیابی را دریافت کنید" else "Request a recovery code first"
+            error = resources.getString(R.string.password_reset_request_a_recovery_code_first)
             return
         }
         if (code.length != 6) {
-            error = if (isPersian) "کد تأیید باید ۶ رقم باشد" else "Verification code must contain 6 digits"
+            error = resources.getString(R.string.password_reset_verification_code_must_contain_6)
             return
         }
         if (recoveryKey.trim().length < 16) {
-            error = if (isPersian) "کلید بازیابی معتبر نیست" else "Recovery key is invalid"
+            error = resources.getString(R.string.password_reset_recovery_key_is_invalid)
             return
         }
-        PasswordPolicy.validate(newPassword, isPersian)?.let { problem ->
+        PasswordPolicy.validate(resources, newPassword, isPersian)?.let { problem ->
             error = problem
             return
         }
@@ -205,8 +208,8 @@ fun PasswordResetScreen(
         AuthResponsiveContent {
             AuthHeader(
                 icon = Icons.Default.LockReset,
-                title = if (isPersian) "بازیابی گذرواژه" else "Reset password",
-                subtitle = if (isPersian) "با کد تأیید و کلید بازیابی، گذرواژه جدید بسازید" else "Use your verification code and recovery key to set a new password"
+                title = resources.getString(R.string.password_reset_reset_password),
+                subtitle = resources.getString(R.string.password_reset_use_your_verification_code_and)
             )
 
             AuthCard {
@@ -219,7 +222,7 @@ fun PasswordResetScreen(
                         error = null
                     },
                     enabled = !loading,
-                    label = { Text(if (isPersian) "شماره موبایل" else "Phone number") },
+                    label = { Text(resources.getString(R.string.login_phone_number)) },
                     leadingIcon = { Icon(Icons.Default.Person, null) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -237,9 +240,9 @@ fun PasswordResetScreen(
                 ) {
                     Text(
                         text = when {
-                            cooldown > 0 -> if (isPersian) "ارسال مجدد تا $cooldown ثانیه دیگر" else "Resend in ${cooldown}s"
-                            challengeId != null -> if (isPersian) "ارسال مجدد کد" else "Resend code"
-                            else -> if (isPersian) "ارسال کد بازیابی" else "Send recovery code"
+                            cooldown > 0 -> resources.getString(R.string.password_reset_resend_in_s, cooldown)
+                            challengeId != null -> resources.getString(R.string.password_reset_resend_code)
+                            else -> resources.getString(R.string.password_reset_send_recovery_code)
                         },
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
@@ -251,7 +254,7 @@ fun PasswordResetScreen(
                         OtpCodeField(
                             value = code,
                             onValueChange = { code = AuthInputNormalizer.otpCode(it).take(6); error = null },
-                            label = if (isPersian) "کد تأیید" else "Verification code",
+                            label = resources.getString(R.string.password_reset_verification_code),
                             enabled = !loading,
                             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                             modifier = Modifier.fillMaxWidth().smsOtpContentType()
@@ -260,7 +263,7 @@ fun PasswordResetScreen(
                             value = recoveryKey,
                             onValueChange = { recoveryKey = it.filterNot(Char::isWhitespace); error = null },
                             enabled = !loading,
-                            label = { Text(if (isPersian) "کلید بازیابی" else "Recovery key") },
+                            label = { Text(resources.getString(R.string.password_reset_recovery_key)) },
                             leadingIcon = { Icon(Icons.Default.Key, null) },
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp),
@@ -273,13 +276,13 @@ fun PasswordResetScreen(
                             value = newPassword,
                             onValueChange = { newPassword = it.take(PasswordPolicy.MAX_LENGTH + 1); error = null },
                             enabled = !loading,
-                            label = { Text(if (isPersian) "گذرواژه جدید" else "New password") },
+                            label = { Text(resources.getString(R.string.password_reset_new_password)) },
                             leadingIcon = { Icon(Icons.Default.Lock, null) },
                             trailingIcon = {
                                 IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
                                     Icon(
                                         imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
+                                        contentDescription = resources.getString(R.string.login_toggle_password_visibility)
                                     )
                                 }
                             },
@@ -301,9 +304,9 @@ fun PasswordResetScreen(
 
                 if (challengeId != null) {
                     LoadingButton(
-                        text = if (isPersian) "تغییر گذرواژه" else "Reset password",
+                        text = resources.getString(R.string.password_reset_reset_password_2),
                         isLoading = loading,
-                        loadingText = if (isPersian) "در حال بازیابی..." else "Resetting...",
+                        loadingText = resources.getString(R.string.password_reset_resetting),
                         onClick = ::resetPassword
                     )
                 }
@@ -313,7 +316,7 @@ fun PasswordResetScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (isPersian) "بازگشت به ورود" else "Back to sign in",
+                    text = resources.getString(R.string.password_reset_back_to_sign_in),
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )

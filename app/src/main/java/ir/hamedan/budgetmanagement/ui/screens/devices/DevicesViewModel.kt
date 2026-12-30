@@ -1,6 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.devices
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,7 +11,6 @@ import ir.hamedan.budgetmanagement.data.guest.GuestModeStore
 import ir.hamedan.budgetmanagement.data.network.ApiException
 import ir.hamedan.budgetmanagement.data.network.DeviceApi
 import ir.hamedan.budgetmanagement.data.security.DeviceIdentityStore
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +29,7 @@ class DevicesViewModel(
     private val deviceApi: DeviceApi,
     private val deviceIdentityStore: DeviceIdentityStore,
     private val guestModeStore: GuestModeStore,
-    private val context: Context
+    private val environment: AppEnvironment
 ) : ViewModel() {
     private val _devices = MutableStateFlow<List<DeviceApi.Device>>(emptyList())
     val devices: StateFlow<List<DeviceApi.Device>> = _devices.asStateFlow()
@@ -50,7 +50,7 @@ class DevicesViewModel(
 
     val currentDeviceId: String = deviceIdentityStore.getOrCreate()
 
-    private val isPersian: Boolean get() = LocaleHelper.getLanguage(context) == "fa"
+    private val isPersian: Boolean get() = environment.isPersian
 
     init { refresh() }
 
@@ -96,15 +96,13 @@ class DevicesViewModel(
         // Only the primary device may remove others. The server enforces this too; checking here
         // avoids a pointless request and shows a clear message.
         if (!canRemoveOtherDevices(_devices.value, currentDeviceId)) {
-            _error.value = if (isPersian) "فقط دستگاه اصلی می‌تواند دستگاه‌های دیگر را حذف کند."
-            else "Only the primary device can remove other devices."
+            _error.value = environment.text(R.string.devices_view_model_only_the_primary_device_can)
             return
         }
         // The primary (first) device can only be removed from itself. The server enforces this
         // too; checking here just avoids a pointless request and a confusing error.
         if (_devices.value.any { it.id == deviceId && it.isPrimary }) {
-            _error.value = if (isPersian) "دستگاه اصلی فقط از خود همان دستگاه قابل حذف است."
-            else "The primary device can only be removed from the primary device itself."
+            _error.value = environment.text(R.string.devices_view_model_the_primary_device_can_only)
             return
         }
         val removedName = _devices.value.firstOrNull { it.id == deviceId }
@@ -134,14 +132,12 @@ class DevicesViewModel(
                 }
                 // The server said "done" but the device is still on the account.
                 failure == null && stillListed -> {
-                    _error.value = if (isPersian) "حذف دستگاه انجام نشد؛ دستگاه هنوز در حساب است."
-                    else "The device could not be removed; it is still on your account."
+                    _error.value = environment.text(R.string.devices_view_model_the_device_could_not_be)
                 }
                 // Success but the list could not be reloaded: report the request, not a guess.
                 failure == null -> {
                     _error.value = null
-                    _notice.value = if (isPersian) "درخواست حذف ارسال شد. برای اطمینان لیست را بازخوانی کنید."
-                    else "Removal requested. Refresh the list to confirm."
+                    _notice.value = environment.text(R.string.devices_view_model_removal_requested_refresh_the_list)
                 }
                 (failure as? ApiException)?.statusCode == 404 && reloaded != null && !stillListed -> {
                     _error.value = null // it was already gone (removed from elsewhere)

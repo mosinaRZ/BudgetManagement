@@ -1,6 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.budget
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.utils.viewModelErrorHandler
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,9 +13,7 @@ import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.repository.NotificationRepository
 import ir.hamedan.budgetmanagement.data.repository.TransactionRepository
 import ir.hamedan.budgetmanagement.data.preferences.NotificationType
-import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
 import ir.hamedan.budgetmanagement.data.money.MoneyContract
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
 import ir.hamedan.budgetmanagement.utils.rethrowIfCancelled
 import kotlinx.coroutines.CancellationException
@@ -80,14 +79,14 @@ class BudgetLimitViewModel(
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
     private val notificationRepository: NotificationRepository,
-    private val context: Context
+    private val environment: AppEnvironment
 ) : ViewModel() {
 
     private val _errorMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val errorMessage: SharedFlow<String> = _errorMessage
 
     /** Last line of defence: an unexpected failure becomes a localized message, never a crash. */
-    private val errorHandler = viewModelErrorHandler(context, "BudgetLimitVM") { _errorMessage.tryEmit(it) }
+    private val errorHandler = viewModelErrorHandler({ environment.isPersian }, "BudgetLimitVM") { _errorMessage.tryEmit(it) }
 
 
     val currencyUnit: StateFlow<String> = CurrencySharedPreferences.currencyFlow
@@ -135,8 +134,7 @@ class BudgetLimitViewModel(
                 if (percentUsed >= threshold) {
                     val tag = "BUDGET_${threshold.toInt()}_${limit.id}"
                     viewModelScope.launch(errorHandler) {
-                        NotificationHelper.send(
-                            context = context,
+                        environment.notify(
                             notificationType = NotificationType.BUDGET_THRESHOLD,
                             type = if (threshold >= 100.0) "ERROR" else "WARNING",
                             titleFa = "هشدار محدودیت بودجه",
@@ -161,7 +159,7 @@ class BudgetLimitViewModel(
         initialValue = emptyList()
     )
 
-    private val isPersian: Boolean get() = LocaleHelper.getLanguage(context) == "fa"
+    private val isPersian: Boolean get() = environment.isPersian
 
     /** یک سقف را با شناسه برمی‌گرداند؛ null اگر (مثلاً بین دو صفحه) حذف شده باشد. */
     suspend fun findLimit(id: String): BudgetLimitEntity? =
@@ -215,14 +213,14 @@ class BudgetLimitViewModel(
                 // چون در حالت ویرایش ممکن است دسته‌بندی تغییر کرده باشد.
                 val existingLimit = limitId?.let { id -> limits.firstOrNull { it.id == id } }
                 if (limitId != null && existingLimit == null) {
-                    _errorMessage.emit(if (persian) "این محدودیت دیگر وجود ندارد." else "This budget limit no longer exists.")
+                    _errorMessage.emit(environment.text(R.string.budget_limit_view_model_this_budget_limit_no_longer))
                     onResult(false)
                     return@launch
                 }
 
                 val category = categories.firstOrNull { it.id == categoryName || it.title == categoryName }
                 if (category == null) {
-                    _errorMessage.emit(if (persian) "دسته‌بندی انتخاب‌شده معتبر نیست." else "The selected category is not valid.")
+                    _errorMessage.emit(environment.text(R.string.budget_limit_view_model_the_selected_category_is_not))
                     onResult(false)
                     return@launch
                 }
@@ -235,14 +233,14 @@ class BudgetLimitViewModel(
                 ) existingLimit.endDate else endOfDayMillis(endDate)
 
                 if (resolvedEnd < resolvedStart) {
-                    _errorMessage.emit(if (persian) "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد." else "The end date can't be before the start date.")
+                    _errorMessage.emit(environment.text(R.string.budget_limit_view_model_the_end_date_can_t))
                     onResult(false)
                     return@launch
                 }
 
                 val overlapping = findOverlappingLimit(limits, category.id, resolvedStart, resolvedEnd, limitId)
                 if (overlapping != null) {
-                    _errorMessage.emit(if (persian) "برای این دسته‌بندی یک محدودیت با بازه هم‌پوشان از قبل وجود دارد." else "An overlapping budget limit already exists for this category.")
+                    _errorMessage.emit(environment.text(R.string.budget_limit_view_model_an_overlapping_budget_limit_already))
                     onResult(false)
                     return@launch
                 }
@@ -270,8 +268,7 @@ class BudgetLimitViewModel(
             onResult(true)
             val (category, isEdit) = saved
             runCatching {
-                NotificationHelper.send(
-                    context = context,
+                environment.notify(
                     notificationType = NotificationType.BUDGET_ADD,
                     type = "SUCCESS",
                     titleFa = if (isEdit) "محدودیت مالی به‌روزرسانی شد" else "محدودیت مالی جدید ثبت شد",
@@ -293,8 +290,7 @@ class BudgetLimitViewModel(
             val end = start + durationDays.coerceAtLeast(1) * 24L * 60L * 60L * 1000L - 1L
             val renewed = current.copy(isActive = true, startDate = start, endDate = end, updatedAt = start)
             budgetLimitRepository.saveLimit(renewed)
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.BUDGET_ADD,
                 type = "SUCCESS",
                 titleFa = "محدودیت مالی تمدید شد",
@@ -316,8 +312,7 @@ class BudgetLimitViewModel(
                 val statusFa = if (isActive) "فعال" else "غیرفعال"
                 val statusEn = if (isActive) "enabled" else "disabled"
 
-                NotificationHelper.send(
-                    context = context,
+                environment.notify(
                     notificationType = NotificationType.BUDGET_STATUS_CHANGE,
                     type = "WARNING",
                     titleFa = "محدودیت مالی به روزرسانی شد",
@@ -348,8 +343,7 @@ class BudgetLimitViewModel(
     fun commitDeleteLimit(entity: BudgetLimitEntity) {
         viewModelScope.launch(errorHandler) {
             val mappedCategory = expenseCategories.value.firstOrNull { c -> c.id == entity.categoryId }?.title.orEmpty()
-            NotificationHelper.send(
-                context = context,
+            environment.notify(
                 notificationType = NotificationType.BUDGET_DELETE,
                 type = "ERROR",
                 titleFa = "محدودیت مالی حذف شد",

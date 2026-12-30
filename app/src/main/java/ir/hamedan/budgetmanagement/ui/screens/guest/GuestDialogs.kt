@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.guest
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -63,6 +65,7 @@ fun GuestPasscodeDialog(
     onSubmit: suspend (currentPasscode: String, newPasscode: String) -> Result<Unit>,
     onSuccess: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
@@ -80,11 +83,11 @@ fun GuestPasscodeDialog(
     fun submit() {
         if (isSubmitting) return
         val problem = when {
-            hasPasscode && current.isEmpty() -> if (isPersian) "گذرواژه فعلی را وارد کنید" else "Enter your current passcode"
-            new.isEmpty() || confirm.isEmpty() -> if (isPersian) "لطفاً تمام فیلدها را پر کنید" else "Please fill all fields"
-            new != confirm -> if (isPersian) "گذرواژه جدید و تکرار آن مطابقت ندارند" else "The passcodes do not match"
-            hasPasscode && new == current -> if (isPersian) "گذرواژه جدید باید با فعلی متفاوت باشد" else "The new passcode must differ from the current one"
-            else -> PasswordPolicy.validate(new, isPersian)
+            hasPasscode && current.isEmpty() -> resources.getString(R.string.guest_dialogs_enter_your_current_passcode)
+            new.isEmpty() || confirm.isEmpty() -> resources.getString(R.string.guest_dialogs_please_fill_all_fields)
+            new != confirm -> resources.getString(R.string.guest_dialogs_the_passcodes_do_not_match)
+            hasPasscode && new == current -> resources.getString(R.string.guest_dialogs_the_new_passcode_must_differ)
+            else -> PasswordPolicy.validate(resources, new, isPersian)
         }
         if (problem != null) {
             errorMessage = problem
@@ -96,7 +99,7 @@ fun GuestPasscodeDialog(
             onSubmit(current, new)
                 .onSuccess { onSuccess() }
                 .onFailure {
-                    errorMessage = if (isPersian) "گذرواژه فعلی نادرست است." else "The current passcode is incorrect."
+                    errorMessage = resources.getString(R.string.guest_dialogs_the_current_passcode_is_incorrect)
                 }
             isSubmitting = false
         }
@@ -118,9 +121,9 @@ fun GuestPasscodeDialog(
         title = {
             Text(
                 text = if (hasPasscode) {
-                    if (isPersian) "تغییر گذرواژه مهمان" else "Change guest passcode"
+                    resources.getString(R.string.guest_dialogs_change_guest_passcode)
                 } else {
-                    if (isPersian) "تعیین گذرواژه مهمان" else "Set guest passcode"
+                    resources.getString(R.string.guest_dialogs_set_guest_passcode)
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
@@ -132,10 +135,7 @@ fun GuestPasscodeDialog(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = if (isPersian)
-                        "این گذرواژه فقط روی همین دستگاه ذخیره می‌شود و به هیچ حسابی وصل نیست."
-                    else
-                        "This passcode is stored only on this device and is not linked to any account.",
+                    text = resources.getString(R.string.guest_dialogs_this_passcode_is_stored_only),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -145,7 +145,7 @@ fun GuestPasscodeDialog(
                         value = current,
                         onValueChange = { current = it.take(256); errorMessage = null },
                         enabled = !isSubmitting,
-                        label = { Text(if (isPersian) "گذرواژه فعلی" else "Current passcode") },
+                        label = { Text(resources.getString(R.string.guest_dialogs_current_passcode)) },
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         textStyle = credentialTextStyle(),
@@ -155,7 +155,7 @@ fun GuestPasscodeDialog(
                             IconButton(onClick = { isCurrentVisible = !isCurrentVisible }) {
                                 Icon(
                                     imageVector = if (isCurrentVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
+                                    contentDescription = resources.getString(R.string.login_toggle_password_visibility)
                                 )
                             }
                         },
@@ -167,7 +167,7 @@ fun GuestPasscodeDialog(
                     value = new,
                     onValueChange = { new = it.take(PasswordPolicy.MAX_LENGTH + 1); errorMessage = null },
                     enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "گذرواژه جدید" else "New passcode") },
+                    label = { Text(resources.getString(R.string.guest_dialogs_new_passcode)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     textStyle = credentialTextStyle(),
@@ -177,7 +177,7 @@ fun GuestPasscodeDialog(
                         IconButton(onClick = { isNewVisible = !isNewVisible }) {
                             Icon(
                                 imageVector = if (isNewVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
+                                contentDescription = resources.getString(R.string.login_toggle_password_visibility)
                             )
                         }
                     },
@@ -190,7 +190,7 @@ fun GuestPasscodeDialog(
                     value = confirm,
                     onValueChange = { confirm = it.take(PasswordPolicy.MAX_LENGTH + 1); errorMessage = null },
                     enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "تکرار گذرواژه جدید" else "Confirm new passcode") },
+                    label = { Text(resources.getString(R.string.guest_dialogs_confirm_new_passcode)) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     textStyle = credentialTextStyle(),
@@ -202,8 +202,7 @@ fun GuestPasscodeDialog(
                 )
 
                 Text(
-                    text = if (isPersian) "حداقل ${PasswordPolicy.MIN_LENGTH} کاراکتر؛ فقط حروف انگلیسی، عدد و نماد (بدون فاصله)."
-                    else "At least ${PasswordPolicy.MIN_LENGTH} characters; English letters, digits and symbols only (no spaces).",
+                    text = resources.getString(R.string.register_at_least_characters_english_letters, PasswordPolicy.MIN_LENGTH),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                 )
@@ -226,13 +225,13 @@ fun GuestPasscodeDialog(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 } else {
-                    Text(if (isPersian) "ذخیره گذرواژه" else "Save passcode")
+                    Text(resources.getString(R.string.guest_dialogs_save_passcode))
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(if (isPersian) "انصراف" else "Cancel")
+                Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
             }
         }
     )
@@ -250,6 +249,7 @@ fun GuestDeleteWorkspaceDialog(
     onSubmit: suspend (passcode: String) -> Result<Unit>,
     onSuccess: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var passcode by remember { mutableStateOf("") }
     var isSubmitting by remember { mutableStateOf(false) }
@@ -258,7 +258,7 @@ fun GuestDeleteWorkspaceDialog(
     fun submit() {
         if (isSubmitting) return
         if (hasPasscode && passcode.isEmpty()) {
-            errorMessage = if (isPersian) "گذرواژه مهمان را وارد کنید" else "Enter the guest passcode"
+            errorMessage = resources.getString(R.string.guest_dialogs_enter_the_guest_passcode)
             return
         }
         isSubmitting = true
@@ -267,7 +267,7 @@ fun GuestDeleteWorkspaceDialog(
             onSubmit(passcode)
                 .onSuccess { onSuccess() }
                 .onFailure {
-                    errorMessage = if (isPersian) "گذرواژه نادرست است یا حذف انجام نشد." else "Incorrect passcode, or deletion failed."
+                    errorMessage = resources.getString(R.string.guest_dialogs_incorrect_passcode_or_deletion_failed)
                 }
             isSubmitting = false
         }
@@ -282,17 +282,14 @@ fun GuestDeleteWorkspaceDialog(
         },
         title = {
             Text(
-                text = if (isPersian) "حذف داده‌های مهمان" else "Delete guest data",
+                text = resources.getString(R.string.guest_auth_components_delete_guest_data),
                 fontWeight = FontWeight.Bold
             )
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = if (isPersian)
-                        "همه تراکنش‌ها، دسته‌بندی‌ها و تنظیمات مهمان از این دستگاه حذف می‌شوند. این کار برگشت‌پذیر نیست."
-                    else
-                        "All transactions, categories and settings of the guest workspace will be removed from this device. This cannot be undone.",
+                    text = resources.getString(R.string.guest_dialogs_all_transactions_categories_and_settings),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -301,7 +298,7 @@ fun GuestDeleteWorkspaceDialog(
                     OutlinedTextField(
                         value = passcode,
                         onValueChange = { passcode = it; errorMessage = null },
-                        label = { Text(if (isPersian) "گذرواژه مهمان" else "Guest passcode") },
+                        label = { Text(resources.getString(R.string.login_guest_passcode)) },
                         singleLine = true,
                         enabled = !isSubmitting,
                         visualTransformation = PasswordVisualTransformation(),
@@ -323,12 +320,12 @@ fun GuestDeleteWorkspaceDialog(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                Text(if (isPersian) "حذف" else "Delete", fontWeight = FontWeight.Bold)
+                Text(resources.getString(R.string.draft_components_delete), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(if (isPersian) "انصراف" else "Cancel")
+                Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
             }
         }
     )

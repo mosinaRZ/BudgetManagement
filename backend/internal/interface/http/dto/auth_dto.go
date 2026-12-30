@@ -86,6 +86,7 @@ type LoginResponse struct {
 }
 type RefreshRequest struct {
 	RefreshToken string `json:"refresh_token" validate:"required"`
+	DeviceID     string `json:"device_id,omitempty" validate:"omitempty,max=128"`
 }
 type RefreshResponse struct {
 	AccessToken  string      `json:"access_token"`

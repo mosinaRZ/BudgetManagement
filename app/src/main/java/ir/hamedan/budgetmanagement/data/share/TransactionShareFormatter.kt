@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.share
 
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.utils.SystemTransactionText
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.data.money.MoneyContract
@@ -76,11 +77,7 @@ object TransactionShareFormatter {
 
     fun currencyLabel(currencyUnit: String, isPersian: Boolean): String {
         val isRial = currencyUnit == MoneyContract.DISPLAY_RIAL
-        return if (isPersian) {
-            if (isRial) "ریال" else "تومان"
-        } else {
-            if (isRial) "Rial" else "Toman"
-        }
+        return if (isRial) (if (isPersian) "ریال" else "Rial") else (if (isPersian) "تومان" else "Toman")
     }
 
     fun typeLabel(isExpense: Boolean, isPersian: Boolean): String = when {

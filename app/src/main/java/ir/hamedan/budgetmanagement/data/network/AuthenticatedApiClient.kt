@@ -29,13 +29,13 @@ class AuthenticatedApiClient(
             ?: throw ApiException(401, "UNAUTHORIZED", "نشست احراز هویت منقضی شده است.")
 
         val refreshed = try {
-            authApi.refresh(refresh)
+            rotate(refresh)
         } catch (e: ApiException) {
             // Only definitive refresh-token failures invalidate the local session.
             // Transient 429/5xx/network failures must preserve credentials so the
             // next request/worker can retry without forcing a needless logout.
             if (e.code == DEVICE_REMOVED) failDeviceRemoved(e)
-            if (e.statusCode in setOf(400, 401, 403)) {
+            if (SessionEnd.endsSession(e)) {
                 sessionStore.clearSession(unexpected = true)
                 throw ApiException(401, "UNAUTHORIZED", "نشست احراز هویت منقضی شده است.", e)
             }
@@ -55,6 +55,27 @@ class AuthenticatedApiClient(
             role = refreshed.role ?: sessionStore.role()
         )
         return client.request(method, path, body, refreshed.accessToken)
+    }
+
+    private fun rotate(token: String): AuthApi.RefreshResponse {
+        val device = sessionStore.deviceId()
+        fun call(): AuthApi.RefreshResponse = try {
+            authApi.refresh(token, device)
+        } catch (e: ApiException) {
+            // A server that predates device_id rejects the unknown field.
+            if (e.statusCode != 400 || device == null) throw e
+            authApi.refresh(token)
+        }
+        // The response may have been lost after the server rotated: retry at once, while the
+        // server's short grace window is open.
+        return try {
+            call()
+        } catch (e: java.io.IOException) {
+            call()
+        } catch (e: ApiException) {
+            if (e.statusCode != 0) throw e
+            call()
+        }
     }
 
     private fun failDeviceRemoved(cause: Throwable? = null): Nothing {

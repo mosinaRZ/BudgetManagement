@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.settings
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -359,6 +361,7 @@ internal fun SettingsProfileHero(
     completionPercent: Int?,
     onClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     val brand = settingsBrandText()
@@ -435,7 +438,7 @@ internal fun SettingsProfileHero(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = if (isPersian) "مشاهده پروفایل" else "Open profile",
+                    contentDescription = resources.getString(R.string.settings_components_open_profile),
                     tint = brand,
                     modifier = Modifier.size(22.dp)
                 )
@@ -445,13 +448,13 @@ internal fun SettingsProfileHero(
         when {
             isGuest -> HeroPill(
                 icon = Icons.Default.Shield,
-                text = if (isPersian) "حالت مهمان" else "Guest mode",
+                text = resources.getString(R.string.settings_components_guest_mode),
                 tint = SettingsAccent.AMBER.color()
             )
 
             completionPercent != null && completionPercent >= 100 -> HeroPill(
                 icon = Icons.Default.Check,
-                text = if (isPersian) "پروفایل کامل است" else "Profile complete",
+                text = resources.getString(R.string.settings_components_profile_complete),
                 tint = brand
             )
 
@@ -464,13 +467,13 @@ internal fun SettingsProfileHero(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (isPersian) "تکمیل پروفایل" else "Profile completion",
+                            text = resources.getString(R.string.settings_components_profile_completion),
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = nf.format(completionPercent.toLong()) + if (isPersian) "٪" else "%",
+                            text = nf.format(completionPercent.toLong()) + resources.getString(R.string.home_text),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = brand
@@ -636,14 +639,14 @@ internal fun SettingsSheetActions(
     ) {
         OutlinedButton(
             onClick = onCancel,
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(text = cancelText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Button(
             onClick = onApply,
-            modifier = Modifier.weight(1f).height(48.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             shape = RoundedCornerShape(16.dp)
         ) {
             Text(text = applyText, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -850,19 +853,20 @@ internal fun SettingsNavigationCard(
 /** پانویس صفحه: نام و نسخه‌ی برنامه. */
 @Composable
 internal fun SettingsFooter(isPersian: Boolean, versionName: String) {
+    val resources = LocalResources.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            text = if (isPersian) "سیدنا" else "Cidna",
+            text = resources.getString(R.string.home_cidna),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
-            text = if (isPersian) "نسخه $versionName" else "Version $versionName",
+            text = resources.getString(R.string.settings_components_version, versionName),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

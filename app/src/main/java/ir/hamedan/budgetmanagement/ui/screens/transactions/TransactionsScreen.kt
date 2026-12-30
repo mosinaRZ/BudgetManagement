@@ -1,19 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.screens.transactions
 
-import androidx.compose.material.icons.filled.AllInclusive
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import ir.hamedan.budgetmanagement.ui.components.FilterChipGrid
-import ir.hamedan.budgetmanagement.ui.components.FilterChoice
-import ir.hamedan.budgetmanagement.ui.components.FilterDateRangeGroup
-import ir.hamedan.budgetmanagement.ui.components.FilterSheetHeader
-import ir.hamedan.budgetmanagement.ui.components.FilterSheetBody
-import ir.hamedan.budgetmanagement.ui.components.filterEndOfDay
-import ir.hamedan.budgetmanagement.ui.components.filterStartOfDay
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.navigationBarBottom
@@ -24,7 +11,6 @@ import ir.hamedan.budgetmanagement.ui.theme.AppSpacing
 
 import ir.hamedan.budgetmanagement.ui.theme.AppDimens
 
-import ir.hamedan.budgetmanagement.ui.components.AppTitleTopBar
 
 import androidx.compose.ui.unit.Dp
 
@@ -34,8 +20,6 @@ import ir.hamedan.budgetmanagement.ui.tour.TourSampleData
 import ir.hamedan.budgetmanagement.ui.tour.TourStepIds
 import ir.hamedan.budgetmanagement.ui.tour.TourTarget
 import ir.hamedan.budgetmanagement.ui.tour.tourTarget
-import ir.hamedan.budgetmanagement.ui.components.CountUpText
-import ir.hamedan.budgetmanagement.ui.components.CountUpPairText
 import ir.hamedan.budgetmanagement.di.appViewModel
 import ir.hamedan.budgetmanagement.ui.components.AppSnackbarHost
 import ir.hamedan.budgetmanagement.ui.components.showError
@@ -51,14 +35,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -67,17 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.shadow
@@ -90,46 +64,30 @@ import androidx.compose.ui.window.Dialog
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
-import ir.hamedan.budgetmanagement.ui.components.appSkeletonShimmer
 import ir.hamedan.budgetmanagement.ui.components.SuccessBottomSheet
 import ir.hamedan.budgetmanagement.ui.components.SuccessSheetContent
-import ir.hamedan.budgetmanagement.ui.components.SwipeToConfirmButton
 import ir.hamedan.budgetmanagement.ui.components.VoiceInputButton
-import ir.hamedan.budgetmanagement.ui.screens.settings.SettingsFloatingSheet
-import ir.hamedan.budgetmanagement.ui.screens.settings.SettingsSectionHeader
-import ir.hamedan.budgetmanagement.ui.screens.settings.SettingsSheetActions
-import ir.hamedan.budgetmanagement.ui.components.formatSuccessAmountFromToman
-import ir.hamedan.budgetmanagement.ui.screens.add.ThousandsSeparatorTransformation
 import ir.hamedan.budgetmanagement.ui.theme.isPersianLocale
-import ir.hamedan.budgetmanagement.utils.DateUtils
-import ir.hamedan.budgetmanagement.utils.CategoryRules
-import ir.hamedan.budgetmanagement.utils.CategorySuggestionHelper
 import ir.hamedan.budgetmanagement.utils.StringMapper
 import ir.hamedan.budgetmanagement.utils.SystemTransactionText
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
-import java.util.Date
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 // ── فاصله‌های اختصاصی لایه‌ی جستجوی شناور بالای داک ──
 /** فاصله‌ی پایین فیلد جستجو از نوار ناوبری سیستم: داک + ۱۲dp فاصله. */
-private val SearchBarBottomOffset = AppDimens.DockBlockHeight + AppSpacing.Md
+internal val SearchBarBottomOffset = AppDimens.DockBlockHeight + AppSpacing.Md
 
 /** وقتی کیبورد باز است لیست این‌قدر پایین‌تر شروع می‌شود. */
-private val KeyboardListTopExtra = 140.dp
+internal val KeyboardListTopExtra = 140.dp
 
 /** ردیفی از داده‌ی نمونه که تور روی آن «کلیک» می‌کند. */
-private const val TOUR_ROW_ID = "tour_tx_1"
+internal const val TOUR_ROW_ID = "tour_tx_1"
 
 /** فضای پایین لیست تا آخرین آیتم زیر فیلد جستجو/داک پنهان نشود. */
 @Composable
-private fun searchOverlayClearance(): Dp =
+internal fun searchOverlayClearance(): Dp =
     navigationBarBottom() + SearchBarBottomOffset + AppDimens.DockHeight + AppSpacing.Lg
 
 @Composable
@@ -139,6 +97,7 @@ fun TransactionsScreen(
     onEditTransaction: (String) -> Unit = {},
     viewModel: TransactionViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val isPersian = isPersianLocale()
     val coroutineScope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -165,7 +124,7 @@ fun TransactionsScreen(
     // ===== تور معرفی: داده‌ی نمونه فقط در حافظه؛ دیتابیس دست‌نخورده می‌ماند =====
     val tourSample = TourController.sampleActive
     val tourTransactions = remember(isPersian) { TourSampleData.transactions(isPersian) }
-    val tourCategories = remember(isPersian) { TourSampleData.categories(isPersian) }
+    val tourCategories = remember(isPersian) { TourSampleData.categories(resources, isPersian) }
     val isLoading = !tourSample && isLoadingLive
     val transactionsList = if (tourSample) tourTransactions else transactionsListLive
     val categories = if (tourSample) tourCategories else categoriesLive
@@ -209,7 +168,7 @@ fun TransactionsScreen(
 
     val groupedTransactions = remember(transactionsList, isPersian) {
         transactionsList.groupBy { transaction ->
-            getRelativeDateHeader(transaction.timestamp, isPersian)
+            getRelativeDateHeader(resources, transaction.timestamp, isPersian)
         }
     }
 
@@ -256,15 +215,14 @@ fun TransactionsScreen(
                         Text(text = "💸", fontSize = 56.sp)
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = if (isPersian) "هنوز هیچ تراکنشی ثبت نشده!" else "No Transactions Yet!",
+                            text = resources.getString(R.string.transactions_no_transactions_yet),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = if (isPersian) "برای مدیریت دقیق‌تر هزینه‌ها و درآمدها، اولین تراکنش خود را همین حالا ثبت کنید."
-                            else "Start tracking your finances by adding your very first transaction.",
+                            text = resources.getString(R.string.transactions_start_tracking_your_finances_by),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -278,7 +236,7 @@ fun TransactionsScreen(
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (isPersian) "ثبت اولین تراکنش" else "Add First Transaction",
+                                text = resources.getString(R.string.analytics_add_first_transaction),
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -294,10 +252,7 @@ fun TransactionsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isPersian)
-                            "برای «$searchQuery» چیزی یافت نشد"
-                        else
-                            "Nothing found for \"$searchQuery\"",
+                        text = resources.getString(R.string.transactions_nothing_found_for, searchQuery),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -319,7 +274,7 @@ fun TransactionsScreen(
                         Text(text = "🔍", fontSize = 48.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (isPersian) "تراکنشی با این فیلتر پیدا نشد" else "No Transactions Match This Filter",
+                            text = resources.getString(R.string.transactions_no_transactions_match_this_filter),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -327,10 +282,7 @@ fun TransactionsScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (isPersian)
-                                "فیلترهای انتخاب‌شده را تغییر بده یا پاکشون کن تا تراکنش‌ها نمایش داده شوند."
-                            else
-                                "Try adjusting or clearing the selected filters to see your transactions.",
+                            text = resources.getString(R.string.transactions_try_adjusting_or_clearing_the),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -415,12 +367,12 @@ fun TransactionsScreen(
             if (!isTrulyEmpty && !isLoading) {
                 TimeFilterBar(
                     labels = remember(isPersian) {
-                        TimeFilter.values().map { if (isPersian) it.titleFa else it.titleEn }
+                        TimeFilter.values().map { resources.getString(it.titleRes) }
                     },
                     selectedIndex = if (filterState.isCustomFilterActive) -1 else filterState.timeFilter.ordinal,
                     isPersian = isPersian,
                     isFilterActive = filterState.isCustomFilterActive,
-                    clearLabel = if (isPersian) "حذف فیلترها" else "Clear filters",
+                    clearLabel = resources.getString(R.string.transactions_clear_filters),
                     onClear = if (filterState.isCustomFilterActive) ({ viewModel.clearFilter() }) else null,
                     onFilterClick = { showFilterSheet = true },
                     chipsModifier = Modifier.tourTarget(TourTarget.TX_TIME_CHIPS),
@@ -432,9 +384,9 @@ fun TransactionsScreen(
                             viewModel.setQuickTimeFilter(newTimeFilter)
 
                             coroutineScope.launch {
-                                val newTitle = if (isPersian) newTimeFilter.titleFa else newTimeFilter.titleEn
+                                val newTitle = resources.getString(newTimeFilter.titleRes)
                                 snackbarHostState.showInfo(
-                                    message = if (isPersian) "فیلتر زمان به «$newTitle» تغییر یافت" else "Filter set to \"$newTitle\"",
+                                    message = resources.getString(R.string.transactions_filter_set_to, newTitle),
                                     duration = SnackbarDuration.Indefinite
                                 )
                             }
@@ -485,7 +437,7 @@ fun TransactionsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowUp,
-                            contentDescription = if (isPersian) "برگشت به بالا" else "Scroll to Top",
+                            contentDescription = resources.getString(R.string.transactions_scroll_to_top),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(24.dp)
                         )
@@ -529,7 +481,7 @@ fun TransactionsScreen(
                         ),
                     placeholder = {
                         Text(
-                            text = if (isPersian) "جستجو در لیست .." else "Search in list ..",
+                            text = resources.getString(R.string.transactions_search_in_list),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
                             textAlign = if (isPersian) TextAlign.Right else TextAlign.Left,
@@ -549,7 +501,7 @@ fun TransactionsScreen(
                                 IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
-                                        contentDescription = if (isPersian) "پاک کردن" else "Clear",
+                                        contentDescription = resources.getString(R.string.settings_clear),
                                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                                     )
                                 }
@@ -669,8 +621,8 @@ fun TransactionsScreen(
                             "تراکنش"
                         }
                         val result = snackbarHostState.showInfo(
-                            message = if (isPersian) "تراکنش «$displayTitle» حذف شد" else "Transaction \"$displayTitle\" deleted",
-                            actionLabel = if (isPersian) "بازگردانی" else "Undo",
+                            message = resources.getString(R.string.transactions_transaction_deleted, displayTitle),
+                            actionLabel = resources.getString(R.string.budget_limit_undo),
                             duration = SnackbarDuration.Indefinite
                         )
 
@@ -722,17 +674,14 @@ fun TransactionsScreen(
                         }
 
                         Text(
-                            text = if (isPersian) "حذف تراکنش" else "Delete Transaction",
+                            text = resources.getString(R.string.transactions_delete_transaction),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         Text(
-                            text = if (isPersian)
-                                "آیا از حذف این تراکنش اطمینان دارید؟"
-                            else
-                                "Are you sure you want to delete this transaction?",
+                            text = resources.getString(R.string.transactions_are_you_sure_you_want),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -748,7 +697,7 @@ fun TransactionsScreen(
                                     onClick = { transactionToDelete = null },
                                     modifier = Modifier
                                         .weight(cancelWeight)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .padding(end = (12 * cancelWeight).dp),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
@@ -763,7 +712,7 @@ fun TransactionsScreen(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = if (isPersian) "انصراف" else "Cancel",
+                                            text = resources.getString(R.string.biometric_reminder_sheet_cancel),
                                             maxLines = 1,
                                             overflow = TextOverflow.Clip
                                         )
@@ -814,9 +763,9 @@ fun TransactionsScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isPressed) {
-                                            if (isPersian) "در حال حذف..." else "Deleting..."
+                                            resources.getString(R.string.budget_limit_deleting)
                                         } else {
-                                            if (isPersian) "حذف" else "Delete"
+                                            resources.getString(R.string.draft_components_delete)
                                         },
                                         color = MaterialTheme.colorScheme.onError,
                                         maxLines = 1
@@ -828,640 +777,5 @@ fun TransactionsScreen(
                 }
             }
         }
-    }
-}
-
-// -----------------------------------------------------------------------------
-// کامپوننت‌ها و انیمیشن‌های Skeleton Loading (Shimmer Effect)
-// -----------------------------------------------------------------------------
-
-@Composable
-private fun TransactionsSkeletonScreen() {
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .scrollEdgeFade()
-            .padding(horizontal = AppDimens.ScreenHorizontal),
-        contentPadding = PaddingValues(
-            top = topBarWithFilterClearance(),
-            bottom = searchOverlayClearance()
-        ),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SectionSpacing)
-    ) {
-        // بخش ۱: هدر اسکلتون
-        item {
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .height(14.dp)
-                    .width(70.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .appSkeletonShimmer()
-            )
-        }
-        items(3) {
-            TransactionSkeletonRow()
-        }
-
-        // بخش ۲: هدر اسکلتون دوم
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .height(14.dp)
-                    .width(90.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .appSkeletonShimmer()
-            )
-        }
-        items(2) {
-            TransactionSkeletonRow()
-        }
-    }
-}
-
-@Composable
-private fun TransactionSkeletonRow() {
-    val rowShape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), rowShape)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.08f), rowShape)
-            .clip(rowShape)
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // آیکون دایره‌ای
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .appSkeletonShimmer()
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // عنوان و دسته‌بندی
-        Column(modifier = Modifier.weight(1f)) {
-            Box(
-                modifier = Modifier
-                    .height(16.dp)
-                    .fillMaxWidth(0.55f)
-                    .clip(RoundedCornerShape(6.dp))
-                    .appSkeletonShimmer()
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier = Modifier
-                    .height(12.dp)
-                    .fillMaxWidth(0.35f)
-                    .clip(RoundedCornerShape(4.dp))
-                    .appSkeletonShimmer()
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // مبلغ
-        Box(
-            modifier = Modifier
-                .height(18.dp)
-                .width(75.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .appSkeletonShimmer()
-        )
-    }
-}
-
-// -----------------------------------------------------------------------------
-// سایر کامپوننت‌های کمکی
-// -----------------------------------------------------------------------------
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FilterBottomSheet(
-    currentFilterState: FilterState,
-    isPersian: Boolean,
-    onDismiss: () -> Unit,
-    onApply: (TimeFilter, TransactionTypeFilter, SortOrder, Long?, Long?) -> Unit
-) {
-    val selectedTime = currentFilterState.timeFilter
-    var selectedType by remember { mutableStateOf(currentFilterState.typeFilter) }
-    var selectedSort by remember { mutableStateOf(currentFilterState.sortOrder) }
-    var startDate by remember { mutableStateOf(currentFilterState.startDate) }
-    var endDate by remember { mutableStateOf(currentFilterState.endDate) }
-
-    // آیکون‌های برداری (بدون ایموجی) برای کاشی‌های فیلتر
-    fun typeIcon(type: TransactionTypeFilter) = when (type) {
-        TransactionTypeFilter.ALL -> Icons.Default.AllInclusive
-        TransactionTypeFilter.INCOME -> Icons.Default.ArrowUpward
-        TransactionTypeFilter.EXPENSE -> Icons.Default.ArrowDownward
-        TransactionTypeFilter.UNCATEGORIZED -> null // از R.drawable.ic_category استفاده می‌شود (typeIconRes)
-    }
-
-    // «دسته‌بندی نشده» همان آیکونِ «مدیریت دسته‌بندی‌ها» را دارد
-    fun typeIconRes(type: TransactionTypeFilter): Int? =
-        if (type == TransactionTypeFilter.UNCATEGORIZED) R.drawable.ic_category else null
-
-    fun sortIcon(sort: SortOrder) = when (sort) {
-        SortOrder.NEWEST -> Icons.Default.Schedule
-        SortOrder.OLDEST -> Icons.Default.History
-        SortOrder.HIGHEST_AMOUNT -> Icons.AutoMirrored.Filled.TrendingUp
-        SortOrder.LOWEST_AMOUNT -> Icons.AutoMirrored.Filled.TrendingDown
-    }
-
-    val typeChoices = remember(isPersian) {
-        TransactionTypeFilter.values().map {
-            FilterChoice(id = it.name, title = if (isPersian) it.titleFa else it.titleEn, icon = typeIcon(it), iconRes = typeIconRes(it))
-        }
-    }
-    val sortChoices = remember(isPersian) {
-        SortOrder.values().map {
-            FilterChoice(id = it.name, title = if (isPersian) it.titleFa else it.titleEn, icon = sortIcon(it))
-        }
-    }
-
-    val hasChanges = selectedType != TransactionTypeFilter.ALL ||
-            selectedSort != SortOrder.NEWEST ||
-            startDate != null || endDate != null
-
-    SettingsFloatingSheet(onDismiss = onDismiss) {
-        FilterSheetHeader(
-            title = if (isPersian) "فیلتر پیشرفته" else "Advanced Filter",
-            subtitle = if (isPersian) "تراکنش‌ها را دقیق‌تر پیدا کن" else "Find transactions more precisely",
-            resetLabel = if (isPersian) "بازنشانی" else "Reset",
-            showReset = hasChanges,
-            onReset = {
-                selectedType = TransactionTypeFilter.ALL
-                selectedSort = SortOrder.NEWEST
-                startDate = null
-                endDate = null
-            }
-        )
-
-        FilterSheetBody {
-            SettingsSectionHeader(text = if (isPersian) "نوع تراکنش" else "Type")
-            FilterChipGrid(
-                choices = typeChoices,
-                selectedId = selectedType.name,
-                onSelect = { selectedType = TransactionTypeFilter.valueOf(it) }
-            )
-
-            SettingsSectionHeader(text = if (isPersian) "ترتیب نمایش" else "Sort By")
-            FilterChipGrid(
-                choices = sortChoices,
-                selectedId = selectedSort.name,
-                onSelect = { selectedSort = SortOrder.valueOf(it) }
-            )
-
-            FilterDateRangeGroup(
-                isPersian = isPersian,
-                title = if (isPersian) "بازه زمانی سفارشی" else "Custom Date Range",
-                startMillis = startDate,
-                endMillis = endDate,
-                maxDate = LocalDate.now().plusYears(1),
-                onRangeChange = { s, e ->
-                    startDate = s
-                    endDate = e
-                }
-            )
-        }
-
-        SettingsSheetActions(
-            cancelText = if (isPersian) "انصراف" else "Cancel",
-            applyText = if (isPersian) "اعمال فیلتر" else "Apply",
-            onCancel = onDismiss,
-            onApply = {
-                // بازه فقط وقتی معتبر است که هر دو سر آن انتخاب شده باشد؛ پایان تا آخرِ همان روز حساب می‌شود.
-                val hasRange = startDate != null && endDate != null
-                onApply(
-                    selectedTime,
-                    selectedType,
-                    selectedSort,
-                    if (hasRange) filterStartOfDay(startDate!!) else null,
-                    if (hasRange) filterEndOfDay(endDate!!) else null
-                )
-            }
-        )
-    }
-}
-
-class ThousandsSeparatorVisualTransformation : VisualTransformation {
-    override fun filter(text: androidx.compose.ui.text.AnnotatedString): TransformedText {
-        val originalText = text.text
-        if (originalText.isEmpty()) return TransformedText(text, OffsetMapping.Identity)
-
-        val formattedText = StringBuilder()
-        val length = originalText.length
-
-        for (i in 0 until length) {
-            formattedText.append(originalText[i])
-            if ((length - 1 - i) % 3 == 0 && i != length - 1) {
-                formattedText.append(",")
-            }
-        }
-
-        val offsetMapping = object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int {
-                if (offset <= 0) return 0
-                val commas = (offset - 1) / 3
-                return (offset + commas).coerceAtMost(formattedText.length)
-            }
-
-            override fun transformedToOriginal(offset: Int): Int {
-                if (offset <= 0) return 0
-                val commas = (offset - 1) / 4
-                return (offset - commas).coerceAtMost(originalText.length)
-            }
-        }
-
-        return TransformedText(
-            androidx.compose.ui.text.AnnotatedString(formattedText.toString()),
-            offsetMapping
-        )
-    }
-}
-
-@Composable
-private fun TransactionRow(
-    transaction: TransactionEntity,
-    isPersian: Boolean,
-    currencyUnit: String,
-    numberFormatter: NumberFormat,
-    categoryTitle: String,
-    categoryIcon: String,
-    onEdit: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit,
-    isTourRow: Boolean = false,
-    tourReveal: Boolean? = null
-) {
-    val rowShape = RoundedCornerShape(20.dp)
-    val isExpense = transaction.type == "EXPENSE"
-    val accent = if (isExpense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    var isRevealed by remember { mutableStateOf(false) }
-    LaunchedEffect(tourReveal) { if (tourReveal != null) isRevealed = tourReveal }
-
-    // Three action buttons (share / edit / delete) need a wider reveal than the old two.
-    val revealOffsetDp = if (isPersian) 164.dp else (-164).dp
-    val animatedOffset by animateDpAsState(
-        targetValue = if (isRevealed) revealOffsetDp else 0.dp,
-        label = "RevealAnimation"
-    )
-
-    val animatedAlpha by animateFloatAsState(
-        targetValue = if (isRevealed) 1f else 0f,
-        label = "AlphaAnimation"
-    )
-
-    // \u200E (LRM) keeps the sign on the left of the digits in both RTL and LTR layouts
-    val displayedAmount = if (currencyUnit == "IRR") transaction.amount.toLong() * 10 else transaction.amount.toLong()
-    val amountSign = if (isExpense) "-" else "+"
-
-    val currencySuffix = if (isPersian) {
-        if (currencyUnit == "IRR") "ریال" else "تومان"
-    } else {
-        if (currencyUnit == "IRR") "IRR" else "IRT"
-    }
-
-    Box(
-        modifier = Modifier
-            .then(if (isTourRow) Modifier.tourTarget(TourTarget.TX_ROW) else Modifier)
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .alpha(animatedAlpha)
-                .background(Color.Transparent, rowShape)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End
-        ) {
-            Row(
-                modifier = if (isTourRow) Modifier.tourTarget(TourTarget.TX_ACTIONS) else Modifier,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = {
-                        onShare()
-                        isRevealed = false
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = if (isPersian) "اشتراک‌گذاری" else "Share",
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                IconButton(
-                    onClick = {
-                        onEdit()
-                        isRevealed = false
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = if (isPersian) "ویرایش" else "Edit",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                IconButton(
-                    onClick = {
-                        onDelete()
-                        isRevealed = false
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f), CircleShape)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = if (isPersian) "حذف" else "Delete",
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        Row(
-            modifier = Modifier
-                .graphicsLayer { translationX = animatedOffset.toPx() }
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), rowShape)
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.1f), rowShape)
-                .clip(rowShape)
-                .clickable { isRevealed = !isRevealed }
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Category emoji tile + small direction badge (income / expense)
-            Box(modifier = Modifier.size(48.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(accent.copy(alpha = 0.12f), RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = categoryIcon.ifBlank { "📁" },
-                        fontSize = 22.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 4.dp, y = 4.dp)
-                        .background(accent, CircleShape)
-                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isExpense) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(10.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Title / note / category chip
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = SystemTransactionText.localizeTitle(transaction.title, isPersian).ifEmpty { categoryTitle },
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (!transaction.note.isNullOrBlank()) {
-                    Text(
-                        text = SystemTransactionText.localizeNote(transaction.note, isPersian).orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(2.dp))
-                Box(
-                    modifier = Modifier
-                        .background(accent.copy(alpha = 0.10f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = categoryTitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Amount / currency / date
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                CountUpText(
-                    target = displayedAmount,
-                    key = "tx.${transaction.id}.$currencyUnit",
-                    format = { v -> "\u200E$amountSign${numberFormatter.format(v)}" },
-                    durationScale = 0.75f,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent
-                )
-                Text(
-                    text = currencySuffix,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent.copy(alpha = 0.75f),
-                    maxLines = 1
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                TransactionMetaInfo(
-                    vectorIcon = Icons.Default.CalendarToday,
-                    text = DateUtils.formatTimestamp(transaction.timestamp, isPersian)
-                )
-            }
-
-            IconButton(
-                onClick = { isRevealed = !isRevealed },
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = if (isRevealed) Icons.Default.Close else Icons.Default.MoreVert,
-                    contentDescription = if (isPersian) "گزینه‌ها" else "Options",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TransactionMetaInfo(
-    icon: String? = null,
-    vectorIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        if (icon != null) {
-            Text(
-                text = icon.ifBlank { "📁" },
-                fontSize = 12.sp
-            )
-        } else if (vectorIcon != null) {
-            Icon(
-                imageVector = vectorIcon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                modifier = Modifier.size(12.dp)
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-            maxLines = 1,
-            softWrap = false
-        )
-    }
-}
-
-@Composable
-private fun TransactionsTopBar(isPersian: Boolean) {
-    AppTitleTopBar(title = if (isPersian) "جزئیات تراکنش‌ها" else "Transaction Details")
-}
-
-private fun getRelativeDateHeader(timestamp: Long, isPersian: Boolean): String {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
-    val date = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
-    val diffDays = ChronoUnit.DAYS.between(date, today)
-
-    if (diffDays < 0) {
-        return DateUtils.formatTimestamp(timestamp, isPersian)
-    }
-
-    if (diffDays == 0L) return if (isPersian) "امروز" else "Today"
-    if (diffDays == 1L) return if (isPersian) "دیروز" else "Yesterday"
-
-    if (diffDays in 2..6) {
-        return if (isPersian) {
-            "${toPersianDigits(diffDays.toString())} روز پیش"
-        } else {
-            "$diffDays days ago"
-        }
-    }
-
-    val monthDifference = if (isPersian) {
-        val (todayYear, todayMonth, _) = DateUtils.toJalali(today)
-        val (dateYear, dateMonth, _) = DateUtils.toJalali(date)
-        (todayYear * 12 + (todayMonth - 1)) - (dateYear * 12 + (dateMonth - 1))
-    } else {
-        (today.year * 12 + (today.monthValue - 1)) -
-                (date.year * 12 + (date.monthValue - 1))
-    }
-
-    return when {
-        monthDifference <= 0L -> {
-            if (isPersian) "این ماه" else "This month"
-        }
-
-        monthDifference < 12 -> {
-            if (isPersian) {
-                "${toPersianDigits(monthDifference.toString())} ماه پیش"
-            } else {
-                if (monthDifference == 1) {
-                    "1 month ago"
-                } else {
-                    "$monthDifference months ago"
-                }
-            }
-        }
-
-        else -> {
-            val years = monthDifference / 12L
-            if (isPersian) {
-                if (years == 1L) "یک سال پیش"
-                else "${toPersianDigits(years.toString())} سال پیش"
-            } else {
-                if (years == 1L) "1 year ago" else "$years years ago"
-            }
-        }
-    }
-}
-
-private fun toPersianDigits(value: String): String {
-    val latin = "0123456789"
-    val persian = "۰۱۲۳۴۵۶۷۸۹"
-    return buildString(value.length) {
-        value.forEach { char ->
-            val index = latin.indexOf(char)
-            append(if (index >= 0) persian[index] else char)
-        }
-    }
-}
-
-/** متن شیت موفقیتِ ویرایش تراکنش. */
-internal fun transactionUpdatedContent(
-    title: String,
-    amountToman: Long,
-    currencyUnit: String,
-    isPersian: Boolean
-): SuccessSheetContent {
-    val amount = formatSuccessAmountFromToman(amountToman, currencyUnit, isPersian)
-    return if (isPersian) {
-        SuccessSheetContent(
-            title = "تغییرات ذخیره شد",
-            message = "تراکنش «$title» با مبلغ $amount با موفقیت به‌روزرسانی شد.",
-            hint = "موجودی و گزارش‌های شما به‌روز است."
-        )
-    } else {
-        SuccessSheetContent(
-            title = "Changes saved",
-            message = "Your transaction “$title” of $amount was updated successfully.",
-            hint = "Your balance and reports are up to date."
-        )
     }
 }

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.auth
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,14 +85,15 @@ fun AuthErrorBanner(message: String, modifier: Modifier = Modifier) {
 /** Password strength meter shared by registration and the change-password dialog. */
 @Composable
 fun PasswordStrengthMeter(password: String, isPersian: Boolean, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
     val strength = PasswordPolicy.strength(password)
     if (strength == PasswordPolicy.Strength.EMPTY) return
 
     val (color, label, fraction) = when (strength) {
-        PasswordPolicy.Strength.WEAK -> Triple(Color(0xFFE57373), if (isPersian) "ضعیف" else "Weak", 0.25f)
-        PasswordPolicy.Strength.MEDIUM -> Triple(Color(0xFFFFB74D), if (isPersian) "متوسط" else "Medium", 0.5f)
-        PasswordPolicy.Strength.GOOD -> Triple(Color(0xFFDCE775), if (isPersian) "خوب" else "Good", 0.75f)
-        else -> Triple(Color(0xFF81C784), if (isPersian) "قوی" else "Strong", 1f)
+        PasswordPolicy.Strength.WEAK -> Triple(Color(0xFFE57373), resources.getString(R.string.financial_indicators_section_weak), 0.25f)
+        PasswordPolicy.Strength.MEDIUM -> Triple(Color(0xFFFFB74D), resources.getString(R.string.auth_field_styles_medium), 0.5f)
+        PasswordPolicy.Strength.GOOD -> Triple(Color(0xFFDCE775), resources.getString(R.string.auth_field_styles_good), 0.75f)
+        else -> Triple(Color(0xFF81C784), resources.getString(R.string.auth_field_styles_strong), 1f)
     }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -99,7 +102,7 @@ fun PasswordStrengthMeter(password: String, isPersian: Boolean, modifier: Modifi
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (isPersian) "قدرت گذرواژه" else "Password strength",
+                text = resources.getString(R.string.auth_field_styles_password_strength),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )

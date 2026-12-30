@@ -35,7 +35,7 @@ data class SavingGoalEntity(
      */
     val monthlyAmount: Long = 0L,
 
-    val icon: String = "ðŸŽ¯",
+    val icon: String = "🎯",
 
     /**
      * Last automatic deposit timestamp.

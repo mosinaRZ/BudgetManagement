@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import androidx.annotation.StringRes
+import ir.hamedan.budgetmanagement.R
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
@@ -92,34 +95,29 @@ import kotlinx.coroutines.launch
 data class BottomNavItem(
     val route: MainTabRoute,
     val icon: ImageVector,
-    val labelFa: String,
-    val labelEn: String
+    @StringRes val labelRes: Int
 )
 
 val bottomNavItems = listOf(
     BottomNavItem(
         route = MainTabRoute.Home,
         icon = Icons.Default.Home,
-        labelFa = "خانه",
-        labelEn = "Home"
+        labelRes = R.string.bottom_bar_home
     ),
     BottomNavItem(
         route = MainTabRoute.Transactions,
         icon = Icons.Default.CompareArrows,
-        labelFa = "تراکنش‌ها",
-        labelEn = "Transactions"
+        labelRes = R.string.bottom_bar_transactions
     ),
     BottomNavItem(
         route = MainTabRoute.Analytics,
         icon = Icons.Default.BarChart,
-        labelFa = "آمار",
-        labelEn = "Analytics"
+        labelRes = R.string.bottom_bar_analytics
     ),
     BottomNavItem(
         route = MainTabRoute.Settings,
         icon = Icons.Default.Settings,
-        labelFa = "تنظیمات",
-        labelEn = "Settings"
+        labelRes = R.string.bottom_bar_settings
     )
 )
 
@@ -722,6 +720,7 @@ private fun NavigationBarItemCustom(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -746,7 +745,7 @@ private fun NavigationBarItemCustom(
         label = "iconLift"
     )
 
-    val itemLabel = if (isPersian) item.labelFa else item.labelEn
+    val itemLabel = resources.getString(item.labelRes)
 
     Box(
         modifier = modifier

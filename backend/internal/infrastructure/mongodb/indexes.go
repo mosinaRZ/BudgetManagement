@@ -62,6 +62,9 @@ func EnsureIndexes(ctx context.Context, db *mongo.Database) error {
 	}); err != nil {
 		return fmt.Errorf("otp indexes: %w", err)
 	}
+	if _, err := db.Collection(otpQuotaCollectionName).Indexes().CreateOne(ctx, mongo.IndexModel{Keys: bson.D{{Key: "expireAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0).SetName("ttl_otp_quota")}); err != nil {
+		return fmt.Errorf("otp quota indexes: %w", err)
+	}
 	if _, err := db.Collection(recoverySessionsCollectionName).Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "tokenHash", Value: 1}}, Options: options.Index().SetUnique(true).SetName("uniq_recovery_session_token")},
 		{Keys: bson.D{{Key: "expiresAt", Value: 1}}, Options: options.Index().SetExpireAfterSeconds(0).SetName("ttl_recovery_sessions")},

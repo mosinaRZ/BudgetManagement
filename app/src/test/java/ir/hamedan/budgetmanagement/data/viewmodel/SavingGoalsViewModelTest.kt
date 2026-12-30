@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
+import ir.hamedan.budgetmanagement.domain.ledger.MoneyLedger
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.mockk.Runs
@@ -11,11 +13,8 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
-import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
 import ir.hamedan.budgetmanagement.data.local.models.SavingGoalEntity
-import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.repository.SavingGoalRepository
-import ir.hamedan.budgetmanagement.data.repository.TransactionRepository
 import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
 import ir.hamedan.budgetmanagement.domain.usecase.SavingGoalUseCase
 import ir.hamedan.budgetmanagement.ui.screens.goals.SavingGoalsViewModel
@@ -37,8 +36,7 @@ class SavingGoalsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var repository: SavingGoalRepository
     private lateinit var useCase: SavingGoalUseCase
-    private lateinit var txRepository: TransactionRepository
-    private lateinit var categoryRepository: CategoryRepository
+    private lateinit var ledger: MoneyLedger
     private lateinit var viewModel: SavingGoalsViewModel
     private val goal = SavingGoalEntity(id="g1", title="سفر", targetAmount=50_000L, currentAmount=10_000L)
 
@@ -46,19 +44,16 @@ class SavingGoalsViewModelTest {
         Dispatchers.setMain(dispatcher)
         repository = mockk(relaxed=true)
         useCase = mockk(relaxed=true)
-        txRepository = mockk(relaxed=true)
-        categoryRepository = mockk(relaxed=true)
+        ledger = mockk(relaxed=true)
         every { repository.getAllGoals() } returns flowOf(listOf(goal))
-        every { categoryRepository.getAllCategories() } returns flowOf(listOf(CategoryEntity(id="saving", title="SAVING_GOAL", isExpense=true)))
         mockkObject(NotificationHelper)
         every { NotificationHelper.send(any(), any(), any(), any(), any(), any(), any(), any()) } just Runs
 
         viewModel = SavingGoalsViewModel(
             repository = repository,
-            context = mockk<Context>(relaxed=true),
+            environment = AndroidAppEnvironment(mockk<Context>(relaxed=true)),
             useCase = useCase,
-            transactionRepository = txRepository,
-            categoryRepository = categoryRepository
+            ledger = ledger
         )
     }
 
@@ -82,23 +77,12 @@ class SavingGoalsViewModelTest {
         coVerify { useCase.create("سفر", 100_000L, 10_000L, "✈️") }
     }
 
-    @Test fun deposit_delegatesToUseCase() = runTest(dispatcher) {
-        coEvery { txRepository.getCurrentBalance() } returns 100_000L
-        coEvery { useCase.deposit("g1", 5_000L) } just Runs
-        viewModel.savingGoals.first()
-
+    @Test fun deposit_goesThroughTheLedger() = runTest(dispatcher) {
         viewModel.savingGoals.first { goals -> goals?.any { it.id == "g1" } == true }
 
         viewModel.deposit("g1", 5_000L)
         advanceUntilIdle()
 
-        coVerify { useCase.deposit("g1", 5_000L) }
-    }
-
-    @Test fun zeroDeposit_emitsValidationError() = runTest(dispatcher) {
-        viewModel.deposit("g1", 0L)
-        advanceUntilIdle()
-        // No repository/use-case mutation is allowed for an invalid amount.
-        coVerify(exactly = 0) { useCase.deposit(any(), any()) }
+        coVerify { ledger.deposit("g1", 5_000L, any()) }
     }
 }

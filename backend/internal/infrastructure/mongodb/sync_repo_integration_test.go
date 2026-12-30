@@ -387,15 +387,17 @@ func TestSyncRepository_ReplayLogIsBoundedPerAccount(t *testing.T) {
 	r, done := integrationRepo(t)
 	defer done()
 	ctx := context.Background()
+	var last repository.SyncRequest
 	for i := 0; i < maxRetainedSyncOperationsPerUser+9; i++ {
-		_, err := r.Sync(ctx, syncReq(fmt.Sprintf("req-%d", i), "D", 0))
+		last = syncReq(fmt.Sprintf("req-%d", i), "D", 0, rec(fmt.Sprintf("r-%d", i), 1, time.Unix(100, 0).UTC(), false, "D"))
+		_, err := r.Sync(ctx, last)
 		require.NoError(t, err)
 	}
 	n, err := r.db.Collection(syncOperationsCollectionName).CountDocuments(ctx, bson.M{"userId": "user-test"})
 	require.NoError(t, err)
 	assert.EqualValues(t, maxRetainedSyncOperationsPerUser, n)
 	// The newest request is still replayable.
-	_, err = r.Sync(ctx, syncReq(fmt.Sprintf("req-%d", maxRetainedSyncOperationsPerUser+8), "D", 0))
+	_, err = r.Sync(ctx, last)
 	require.NoError(t, err)
 }
 
@@ -428,4 +430,32 @@ func TestRehashPhonesRecomputesHashesIdempotently(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 0, again.Updated, "second run is a no-op")
 	require.NoError(t, users.Drop(ctx))
+}
+
+func TestSyncRepository_EditFromAnOlderBaseIsAConflictDespiteAHigherVersion(t *testing.T) {
+	r, done := integrationRepo(t)
+	defer done()
+	ctx := context.Background()
+	now := time.Now().UTC()
+	base := func(rev uint64, record *entity.SyncRecord) *entity.SyncRecord {
+		record.BaseRevision = &rev
+		return record
+	}
+	created, err := r.Sync(ctx, syncReq("1", "A", 0, base(0, rec("x", 1, now, false, "A"))))
+	require.NoError(t, err)
+	first := created.Accepted[0].ServerRevision
+	byA, err := r.Sync(ctx, syncReq("2", "A", 0, base(first, rec("x", 2, now.Add(time.Second), false, "A"))))
+	require.NoError(t, err)
+	require.Empty(t, byA.Conflicts)
+
+	// B edited twice offline on top of the first revision: higher version, stale base.
+	byB, err := r.Sync(ctx, syncReq("3", "B", 0, base(first, rec("x", 3, now.Add(2*time.Second), false, "B"))))
+	require.NoError(t, err)
+	require.Len(t, byB.Conflicts, 1)
+	assert.Equal(t, "A", byB.Conflicts[0].DeviceID)
+
+	// A itself may retry with the old base after losing a response.
+	retry, err := r.Sync(ctx, syncReq("4", "A", 0, base(first, rec("x", 3, now.Add(3*time.Second), false, "A"))))
+	require.NoError(t, err)
+	assert.Empty(t, retry.Conflicts)
 }

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.debtCredit
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.AppSpacing
@@ -79,6 +81,7 @@ fun DebtCreditScreen(
     onEditClick: (String) -> Unit = {},
     viewModel: DebtCreditViewModel = appViewModel()
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val isPersian = remember { LocaleHelper.getLanguage(context) == "fa" }
@@ -143,15 +146,14 @@ fun DebtCreditScreen(
                             Icon(painterResource(R.drawable.ic_debtcredit), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
-                                text = if (isPersian) "هیچ بدهی یا طلبی ثبت نشده!" else "No Debts or Credits Yet!",
+                                text = resources.getString(R.string.debt_credit_no_debts_or_credits_yet),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = if (isPersian) "برای تسویه‌حساب‌های بهتر و پیگیری اقساط، موارد جدید اضافه کنید."
-                                else "Start tracking your debts and credits by adding a new record.",
+                                text = resources.getString(R.string.debt_credit_start_tracking_your_debts_and),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -165,7 +167,7 @@ fun DebtCreditScreen(
                                 Icon(Icons.Default.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (isPersian) "افزودن مورد جدید" else "Add New Record",
+                                    text = resources.getString(R.string.debt_credit_add_new_record),
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -195,9 +197,9 @@ fun DebtCreditScreen(
         }
 
         AppBackTopBar(
-            title = if (isPersian) "بدهی‌ها و بستانکاری‌ها" else "Debts & Credits",
+            title = resources.getString(R.string.debt_credit_debts_credits),
             onBack = onBackClick,
-            backContentDescription = if (isPersian) "بازگشت" else "Back",
+            backContentDescription = resources.getString(R.string.add_back),
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -232,7 +234,7 @@ fun DebtCreditScreen(
 
         itemForDeposit?.let { item ->
             AmountActionDialog(
-                title = if (isPersian) "ثبت واریزی/پرداختی برای «${item.personName}»" else "Deposit for '${item.personName}'",
+                title = resources.getString(R.string.debt_credit_deposit_for, item.personName),
                 isPersian = isPersian,
                 currencyUnit = currencyUnit,
                 isDeposit = true,
@@ -267,7 +269,7 @@ fun DebtCreditScreen(
                     )
 
                     Text(
-                        text = if (isPersian) "تسویه «${item.personName}»" else "Settle '${item.personName}'",
+                        text = resources.getString(R.string.debt_credit_settle, item.personName),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -285,7 +287,7 @@ fun DebtCreditScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = if (isPersian) "مانده قابل تسویه" else "Remaining balance",
+                                text = resources.getString(R.string.debt_credit_remaining_balance),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -302,10 +304,7 @@ fun DebtCreditScreen(
                     }
 
                     Text(
-                        text = if (isPersian)
-                            "با تأیید، مبلغ مانده به‌عنوان تراکنش ${if (isDebt) "برداشت" else "واریز"} در تراز حساب ثبت می‌شود."
-                        else
-                            "Confirming will record the remaining amount as a ${if (isDebt) "withdrawal" else "income"} transaction in your account balance.",
+                        text = resources.getString(R.string.debt_credit_confirming_will_record_the_remaining, if (isDebt) "withdrawal" else "income", if (isDebt) "برداشت" else "واریز"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -314,26 +313,26 @@ fun DebtCreditScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedButton(
                             onClick = { itemForSettlement = null },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (isPersian) "انصراف" else "Cancel", maxLines = 1)
+                            Text(resources.getString(R.string.biometric_reminder_sheet_cancel), maxLines = 1)
                         }
                         Button(
                             onClick = {
                                 viewModel.settleWithRemainingBalance(item.id)
                                 itemForSettlement = null
                             },
-                            modifier = Modifier.weight(1f).height(48.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = if (isPersian) "تسویه کن" else "Settle",
+                                text = resources.getString(R.string.debt_credit_settle_2),
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
@@ -345,7 +344,7 @@ fun DebtCreditScreen(
 
         itemForWithdraw?.let { item ->
             AmountActionDialog(
-                title = if (isPersian) "کاهش مبلغ برای «${item.personName}»" else "Withdraw for '${item.personName}'",
+                title = resources.getString(R.string.debt_credit_withdraw_for, item.personName),
                 isPersian = isPersian,
                 currencyUnit = currencyUnit,
                 isDeposit = false,
@@ -404,8 +403,8 @@ fun DebtCreditScreen(
 
                     coroutineScope.launch {
                         val result = snackbarHostState.showSnackbar(
-                            message = if (isPersian) "اطلاعات مربوط به «${targetItem.personName}» حذف شد" else "Record for '${targetItem.personName}' deleted",
-                            actionLabel = if (isPersian) "بازگردانی" else "Undo",
+                            message = resources.getString(R.string.debt_credit_record_for_deleted, targetItem.personName),
+                            actionLabel = resources.getString(R.string.budget_limit_undo),
                             duration = SnackbarDuration.Indefinite
                         )
 
@@ -453,17 +452,14 @@ fun DebtCreditScreen(
                         }
 
                         Text(
-                            text = if (isPersian) "حذف بدهی / طلب" else "Delete Record",
+                            text = resources.getString(R.string.debt_credit_delete_record),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
 
                         Text(
-                            text = if (isPersian)
-                                "آیا از حذف رکورد مربوط به «${item.personName}» اطمینان دارید؟"
-                            else
-                                "Are you sure you want to delete the record for '${item.personName}'?",
+                            text = resources.getString(R.string.debt_credit_are_you_sure_you_want, item.personName),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -478,7 +474,7 @@ fun DebtCreditScreen(
                                     onClick = { itemToDelete = null },
                                     modifier = Modifier
                                         .weight(cancelWeight)
-                                        .height(48.dp)
+                                        .heightIn(min = 48.dp)
                                         .padding(end = (12 * cancelWeight).dp),
                                     shape = RoundedCornerShape(16.dp)
                                 ) {
@@ -493,7 +489,7 @@ fun DebtCreditScreen(
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = if (isPersian) "انصراف" else "Cancel",
+                                            text = resources.getString(R.string.biometric_reminder_sheet_cancel),
                                             maxLines = 1,
                                             overflow = TextOverflow.Clip
                                         )
@@ -541,9 +537,9 @@ fun DebtCreditScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = if (isPressed) {
-                                            if (isPersian) "در حال حذف..." else "Deleting..."
+                                            resources.getString(R.string.budget_limit_deleting)
                                         } else {
-                                            if (isPersian) "حذف" else "Delete"
+                                            resources.getString(R.string.draft_components_delete)
                                         },
                                         color = MaterialTheme.colorScheme.onError,
                                         maxLines = 1
@@ -669,6 +665,7 @@ fun DebtCreditItemCard(
     onDeleteClick: () -> Unit,
     onToggleSettled: () -> Unit
 ) {
+    val resources = LocalResources.current
     val cardShape = RoundedCornerShape(20.dp)
     val isDebt = item.type == "DEBT"
     val remainingAmount = (item.totalAmount - item.paidAmount).coerceAtLeast(0L)
@@ -704,7 +701,7 @@ fun DebtCreditItemCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (isDebt) (if (isPersian) "بدهی به" else "Debt to") else (if (isPersian) "طلب از" else "Credit from"),
+                            text = if (isDebt) (resources.getString(R.string.debt_credit_debt_to)) else (resources.getString(R.string.debt_credit_credit_from)),
                             color = if (isDebt) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -723,10 +720,10 @@ fun DebtCreditItemCard(
                 }
 
                 Row {
-                    IconButton(onClick = onEditClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onEditClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = onDeleteClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                     }
                 }
@@ -735,17 +732,17 @@ fun DebtCreditItemCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = if (isPersian) "مبلغ کل:" else "Total Amount:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = resources.getString(R.string.debt_credit_total_amount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CountUpText(target = item.totalAmount, key = "debt.${item.id}.total.$currencyUnit", format = { formatDebtCreditAmount(it, currencyUnit, isPersian) }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = if (isPersian) "پرداخت/دریافت شده:" else "Paid/Received:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = resources.getString(R.string.debt_credit_paid_received), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CountUpText(target = item.paidAmount, key = "debt.${item.id}.paid.$currencyUnit", format = { formatDebtCreditAmount(it, currencyUnit, isPersian) }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = if (isPersian) "باقی‌مانده:" else "Remaining:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(text = resources.getString(R.string.debt_credit_remaining), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 CountUpText(
                     target = remainingAmount,
                     key = "debt.${item.id}.remaining.$currencyUnit",
@@ -758,7 +755,7 @@ fun DebtCreditItemCard(
 
             if (item.dueDateMillis > 0) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = if (isPersian) "مهلت تسویه / سررسید:" else "Expiration Date:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text = resources.getString(R.string.debt_credit_expiration_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = DateUtils.formatTimestamp(item.dueDateMillis, isPersian),
                         style = MaterialTheme.typography.bodyMedium,
@@ -780,7 +777,7 @@ fun DebtCreditItemCard(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isPersian) "واریز / دریافت" else "Deposit", style = MaterialTheme.typography.bodySmall)
+                    Text(resources.getString(R.string.debt_credit_deposit), style = MaterialTheme.typography.bodySmall)
                 }
 
                 OutlinedButton(
@@ -790,7 +787,7 @@ fun DebtCreditItemCard(
                 ) {
                     Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isPersian) "برداشت / اصلاح" else "Withdraw", style = MaterialTheme.typography.bodySmall)
+                    Text(resources.getString(R.string.debt_credit_withdraw), style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -811,7 +808,7 @@ fun DebtCreditItemCard(
                     }
                 )
                 Text(
-                    text = if (isPersian) "تسویه شده / منقضی شده" else "Settled / Expired",
+                    text = resources.getString(R.string.debt_credit_settled_expired),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = if (item.isSettled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface

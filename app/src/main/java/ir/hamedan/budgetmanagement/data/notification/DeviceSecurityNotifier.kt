@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.data.notification
 
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
+import ir.hamedan.budgetmanagement.platform.locale.localizedResources
 import android.content.Context
 import ir.hamedan.budgetmanagement.BudgetApp
 import ir.hamedan.budgetmanagement.data.network.DeviceApi
@@ -65,8 +68,8 @@ object DeviceSecurityNotifier {
     private fun notifyEvent(context: Context, event: DeviceApi.DeviceEvent) {
         val nameFa = event.deviceName.ifBlank { "دستگاه ناشناس" }
         val nameEn = event.deviceName.ifBlank { "Unknown device" }
-        val whenFa = whenPhrase(event.createdAtMillis, isPersian = true)
-        val whenEn = whenPhrase(event.createdAtMillis, isPersian = false)
+        val whenFa = whenPhrase(context.localizedResources("fa"), event.createdAtMillis, isPersian = true)
+        val whenEn = whenPhrase(context.localizedResources("en"), event.createdAtMillis, isPersian = false)
 
         when (event.type) {
             DeviceApi.TYPE_SIGNED_IN -> NotificationHelper.send(
@@ -101,11 +104,11 @@ object DeviceSecurityNotifier {
     }
 
     /** " در تاریخ 1405/07/15 ساعت 14:32" / " on 2026/10/07 at 14:32", or "" when the time is unknown. */
-    private fun whenPhrase(millis: Long, isPersian: Boolean): String {
+    private fun whenPhrase(resources: Resources, millis: Long, isPersian: Boolean): String {
         if (millis <= 0L) return ""
         val time = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("HH:mm"))
         val date = DateUtils.formatTimestamp(millis, isPersian)
-        return if (isPersian) " در تاریخ $date ساعت $time" else " on $date at $time"
+        return resources.getString(R.string.device_security_notifier_on_at, date, time)
     }
 }

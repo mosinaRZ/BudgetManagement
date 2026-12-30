@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -213,6 +215,7 @@ private fun ClearPill(label: String, onClick: () -> Unit) {
 
 @Composable
 private fun FilterButton(active: Boolean, isPersian: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -236,11 +239,7 @@ private fun FilterButton(active: Boolean, isPersian: Boolean, onClick: () -> Uni
         animationSpec = tween(250),
         label = "filterButtonBorder"
     )
-    val description = if (isPersian) {
-        if (active) "فیلتر پیشرفته (فعال)" else "فیلتر پیشرفته"
-    } else {
-        if (active) "Advanced filter (active)" else "Advanced filter"
-    }
+    val description = if (active) (resources.getString(R.string.time_filter_bar_advanced_filter_active)) else (resources.getString(R.string.time_filter_bar_advanced_filter))
 
     Box(
         modifier = modifier

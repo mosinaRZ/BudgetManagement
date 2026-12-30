@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.settings
 
+import androidx.annotation.StringRes
+import android.content.res.Resources
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.AppLogoIcon
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
@@ -9,7 +12,6 @@ import ir.hamedan.budgetmanagement.ui.theme.topBarClearance
 
 import ir.hamedan.budgetmanagement.ui.theme.AppSpacing
 
-import ir.hamedan.budgetmanagement.ui.theme.AppShapes
 
 import ir.hamedan.budgetmanagement.ui.theme.AppDimens
 
@@ -18,28 +20,16 @@ import ir.hamedan.budgetmanagement.ui.components.showError
 import ir.hamedan.budgetmanagement.ui.components.AppSnackbarHost
 import ir.hamedan.budgetmanagement.ui.components.AppSnackbarDefaults
 import androidx.compose.material3.SnackbarHostState
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
 
 
 
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -48,14 +38,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import ir.hamedan.budgetmanagement.ui.tour.TourController
 import ir.hamedan.budgetmanagement.ui.tour.TourTarget
 import ir.hamedan.budgetmanagement.ui.tour.tourTarget
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -63,35 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.res.painterResource
-import androidx.annotation.DrawableRes
 import ir.hamedan.budgetmanagement.R
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import ir.hamedan.budgetmanagement.BudgetApp
 import ir.hamedan.budgetmanagement.data.preferences.CurrencySharedPreferences
-import ir.hamedan.budgetmanagement.ui.screens.auth.AuthContext
-import ir.hamedan.budgetmanagement.ui.screens.auth.AuthErrorBanner
-import ir.hamedan.budgetmanagement.ui.screens.auth.PasswordPolicy
-import ir.hamedan.budgetmanagement.ui.screens.auth.PasswordStrengthMeter
-import ir.hamedan.budgetmanagement.ui.screens.auth.authErrorMessage
-import ir.hamedan.budgetmanagement.ui.screens.auth.credentialTextStyle
 import ir.hamedan.budgetmanagement.data.security.RememberedLoginStore
 import ir.hamedan.budgetmanagement.data.guest.GuestModeStore
 import ir.hamedan.budgetmanagement.ui.screens.guest.GuestDeleteWorkspaceDialog
@@ -103,7 +69,6 @@ import ir.hamedan.budgetmanagement.data.security.ScreenSecurity
 import ir.hamedan.budgetmanagement.data.preferences.ThemePreferences
 import ir.hamedan.budgetmanagement.data.preferences.ThemePreferences.saveThemeMode
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
-import ir.hamedan.budgetmanagement.ui.components.VoiceInputButton
 import ir.hamedan.budgetmanagement.ui.theme.isPersianLocale
 import ir.hamedan.budgetmanagement.platform.biometric.BiometricPromptManager
 import ir.hamedan.budgetmanagement.data.export.ExportFormat
@@ -117,7 +82,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import ir.hamedan.budgetmanagement.BuildConfig
 import ir.hamedan.budgetmanagement.data.local.models.UserEntity
 import ir.hamedan.budgetmanagement.data.share.TransactionShareFormatter
-import ir.hamedan.budgetmanagement.ui.components.AppConfirmDialog
 import ir.hamedan.budgetmanagement.ui.screens.profile.ProfileCompletion
 import kotlinx.coroutines.flow.flowOf
 
@@ -126,63 +90,64 @@ enum class SettingsMenu {
 }
 
 /** یک مورد قابل‌جستجوی تنظیمات؛ همان متن در ردیف نمایش داده می‌شود تا جستجو و نمایش هرگز ناهماهنگ نشوند. */
-private data class SettingsEntry(
+internal data class SettingsEntry(
     val id: String,
-    val titleFa: String,
-    val titleEn: String,
-    val subtitleFa: String,
-    val subtitleEn: String
+    @StringRes val titleRes: Int,
+    @StringRes val subtitleRes: Int
 ) {
-    fun title(isPersian: Boolean) = if (isPersian) titleFa else titleEn
-    fun subtitle(isPersian: Boolean) = if (isPersian) subtitleFa else subtitleEn
+    fun title(resources: Resources) = resources.getString(titleRes)
+    fun subtitle(resources: Resources) = resources.getString(subtitleRes)
 }
 
-private val ALL_SETTINGS_ITEMS = listOf(
-    SettingsEntry("profile", "پروفایل من", "My Profile", "اطلاعات شخصی و امنیت حساب", "Personal information and account security"),
-    SettingsEntry("theme", "ظاهر برنامه", "App Theme", "تغییر حالت تاریک و روشن", "Switch between Dark and Light mode"),
-    SettingsEntry("language", "زبان برنامه", "App Language", "انتخاب زبان کاربری (فارسی / انگلیسی)", "Choose UI language (Persian / English)"),
-    SettingsEntry("currency", "واحد پولی", "Currency", "نمایش مبالغ بر اساس تومان یا ریال", "Display amounts in Toman or Rial"),
-    SettingsEntry("notifications", "تنظیمات اعلان‌ها", "Notification Settings", "کنترل نحوه دریافت اعلان‌های برنامه", "Control how you receive app notifications"),
-    SettingsEntry("categories", "مدیریت دسته‌بندی‌ها", "Manage Categories", "ویرایش، حذف یا ایجاد دسته‌های خرید و فروش", "Edit, delete, or create transaction categories"),
-    SettingsEntry("devices", "دستگاه‌های حساب", "Account Devices", "مدیریت دستگاه‌های متصل به حساب", "Manage devices connected to your account"),
-    SettingsEntry("biometric", "ورود با اثر انگشت", "Biometric Login", "باز کردن برنامه با اثر انگشت", "Unlock the app with your fingerprint"),
-    SettingsEntry("screenProtection", "محافظت از محتوای صفحه", "Screen content protection", "جلوگیری از اسکرین‌شات و نمایش محتوا در برنامه‌های اخیر", "Block screenshots and hide content in Recents"),
-    SettingsEntry("password", "تغییر گذرواژه", "Change Password", "گذرواژه ورود به حساب را عوض کنید", "Update your sign-in password"),
-    SettingsEntry("exportExcel", "خروجی Excel", "Excel export", "جدول قابل‌ویرایش از تراکنش‌ها (XLSX)", "An editable spreadsheet of your transactions (XLSX)"),
-    SettingsEntry("exportPdf", "خروجی PDF", "PDF report", "گزارش خوانا برای چاپ و اشتراک‌گذاری", "A readable report to print or share"),
-    SettingsEntry("backup", "پشتیبان‌گیری", "Backup", "نسخه‌ی رمزنگاری‌شده از تمام اطلاعات شما", "An encrypted copy of all your data"),
-    SettingsEntry("website", "وب‌سایت رسمی سیدنا", "Official Website", "cidna.ir", "cidna.ir"),
-    SettingsEntry("email", "ارسال ایمیل به پشتیبانی", "Email Support", "cidna.app@gmail.com", "cidna.app@gmail.com"),
-    SettingsEntry("whatsapp", "واتس‌اپ توسعه‌دهنده", "WhatsApp Contact", "گفتگوی مستقیم با توسعه‌دهنده", "Chat with the developer"),
-    SettingsEntry("twitter", "ایکس (توییتر)", "X (Twitter)", "@CidnaApp", "@CidnaApp"),
-    SettingsEntry("instagram", "اینستاگرام", "Instagram", "@cidnaapp", "@cidnaapp"),
-    SettingsEntry("privacy", "حریم خصوصی", "Privacy Policy", "نحوه‌ی نگهداری و استفاده از اطلاعات شما", "How your information is handled"),
-    SettingsEntry("securityPage", "امنیت و رمزنگاری", "Security & Encryption", "جزئیات رمزنگاری و امنیت داده‌ها", "Encryption and data-security details"),
-    SettingsEntry("terms", "قوانین و مقررات", "Terms of Service", "شرایط استفاده از برنامه", "Terms for using the app"),
-    SettingsEntry("licenses", "مجوزهای متن‌باز", "Open-source licenses", "کتابخانه‌های استفاده‌شده در برنامه", "Libraries used in the app"),
-    SettingsEntry("logout", "خروج از حساب کاربری", "Log Out", "خروج از این دستگاه", "Sign out of this device"),
-    SettingsEntry("deleteAccount", "حذف حساب کاربری", "Delete Account", "پاک‌کردن دائمی حساب و داده‌ها", "Permanently erase your account and data")
+internal val ALL_SETTINGS_ITEMS = listOf(
+    SettingsEntry("profile", R.string.settings_my_profile, R.string.settings_personal_information_and_account_security),
+    SettingsEntry("theme", R.string.settings_app_theme, R.string.settings_switch_between_dark_and_light),
+    SettingsEntry("language", R.string.settings_app_language_2, R.string.settings_choose_ui_language_persian_english),
+    SettingsEntry("currency", R.string.settings_currency_2, R.string.settings_display_amounts_in_toman_or),
+    SettingsEntry("notifications", R.string.settings_notification_settings_2, R.string.settings_control_how_you_receive_app),
+    SettingsEntry("categories", R.string.settings_manage_categories, R.string.settings_edit_delete_or_create_transaction),
+    SettingsEntry("devices", R.string.settings_account_devices, R.string.settings_manage_devices_connected_to_your),
+    SettingsEntry("biometric", R.string.settings_biometric_login, R.string.settings_unlock_the_app_with_your),
+    SettingsEntry("screenProtection", R.string.settings_screen_content_protection, R.string.settings_block_screenshots_and_hide_content),
+    SettingsEntry("password", R.string.settings_change_password_2, R.string.settings_update_your_sign_in_password),
+    SettingsEntry("exportExcel", R.string.settings_excel_export, R.string.settings_an_editable_spreadsheet_of_your),
+    SettingsEntry("exportPdf", R.string.settings_pdf_report, R.string.settings_a_readable_report_to_print),
+    SettingsEntry("backup", R.string.settings_backup, R.string.settings_an_encrypted_copy_of_all),
+    SettingsEntry("website", R.string.settings_official_website, R.string.settings_cidna_ir),
+    SettingsEntry("email", R.string.settings_email_support, R.string.settings_cidna_app_gmail_com),
+    SettingsEntry("whatsapp", R.string.settings_whatsapp_contact, R.string.settings_chat_with_the_developer),
+    SettingsEntry("twitter", R.string.settings_x_twitter, R.string.settings_cidnaapp),
+    SettingsEntry("instagram", R.string.settings_instagram, R.string.settings_cidnaapp_2),
+    SettingsEntry("privacy", R.string.settings_privacy_policy, R.string.settings_how_your_information_is_handled),
+    SettingsEntry("securityPage", R.string.settings_security_encryption, R.string.settings_encryption_and_data_security_details),
+    SettingsEntry("terms", R.string.settings_terms_of_service, R.string.settings_terms_for_using_the_app),
+    SettingsEntry("licenses", R.string.settings_open_source_licenses, R.string.settings_libraries_used_in_the_app),
+    SettingsEntry("logout", R.string.settings_log_out_3, R.string.settings_sign_out_of_this_device),
+    SettingsEntry("deleteAccount", R.string.settings_delete_account_3, R.string.settings_permanently_erase_your_account_and)
 )
 
-private val SETTINGS_ENTRY_BY_ID = ALL_SETTINGS_ITEMS.associateBy { it.id }
+internal val SETTINGS_ENTRY_BY_ID = ALL_SETTINGS_ITEMS.associateBy { it.id }
 
-private const val SHEET_THEME = "theme"
-private const val SHEET_LANGUAGE = "language"
-private const val SHEET_CURRENCY = "currency"
-private const val SHEET_NOTIFICATIONS = "notifications"
+internal const val SHEET_THEME = "theme"
+
+internal const val SHEET_LANGUAGE = "language"
+
+internal const val SHEET_CURRENCY = "currency"
+
+internal const val SHEET_NOTIFICATIONS = "notifications"
 
 /** فهرست ردیف‌هایی که جستجو نشانشان می‌دهد؛ جفت‌های `(قابل‌نمایش؟, ردیف)`. */
-private fun settingsRows(vararg entries: Pair<Boolean, @Composable () -> Unit>): List<@Composable () -> Unit> =
+internal fun settingsRows(vararg entries: Pair<Boolean, @Composable () -> Unit>): List<@Composable () -> Unit> =
     entries.filter { it.first }.map { it.second }
 
-private fun initialsOf(first: String, last: String, isPersian: Boolean): String {
+internal fun initialsOf(resources: Resources, first: String, last: String, isPersian: Boolean): String {
     val a = first.trim().firstOrNull { it.isLetter() }
     val b = last.trim().firstOrNull { it.isLetter() }
     // نیم‌فاصله مانع چسبیدن دو حرف فارسی به هم می‌شود.
-    return listOfNotNull(a, b).joinToString(if (isPersian) "\u200C" else "") { it.uppercase() }
+    return listOfNotNull(a, b).joinToString(resources.getString(R.string.profile_text)) { it.uppercase() }
 }
 
-private fun maskedPhone(phone: String, isPersian: Boolean): String {
+internal fun maskedPhone(phone: String, isPersian: Boolean): String {
     if (phone.length < 7) return phone
     val masked = phone.take(4) + " ••• " + phone.takeLast(3)
     // LRM: ارقام و نقطه‌ها در چیدمان راست‌به‌چپ هم به ترتیب درست نمایش داده می‌شوند.
@@ -203,6 +168,7 @@ fun SettingsScreen(
     /** Called after the account was deleted and this device was signed out of it. */
     onAccountDeleted: () -> Unit = {}
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = isPersianLocale()
 
@@ -291,8 +257,8 @@ fun SettingsScreen(
         if (searchQuery.isBlank()) return true
         val entry = SETTINGS_ENTRY_BY_ID[id] ?: return false
         val query = normalizeForSearch(searchQuery)
-        return normalizeForSearch(entry.title(isPersian)).contains(query) ||
-                normalizeForSearch(entry.subtitle(isPersian)).contains(query)
+        return normalizeForSearch(entry.title(resources)).contains(query) ||
+                normalizeForSearch(entry.subtitle(resources)).contains(query)
     }
 
     fun visible(id: String): Boolean = matchesSearch(id)
@@ -303,18 +269,18 @@ fun SettingsScreen(
         else {
             val query = normalizeForSearch(searchQuery)
             ALL_SETTINGS_ITEMS.any { item ->
-                normalizeForSearch(item.title(isPersian)).contains(query) ||
-                        normalizeForSearch(item.subtitle(isPersian)).contains(query)
+                normalizeForSearch(item.title(resources)).contains(query) ||
+                        normalizeForSearch(item.subtitle(resources)).contains(query)
             }
         }
     }
 
     val suggestion = remember(searchQuery, isPersian, hasAnyMatch) {
-        if (!hasAnyMatch) findSuggestion(searchQuery, isPersian) else null
+        if (!hasAnyMatch) findSuggestion(resources, searchQuery, isPersian) else null
     }
 
-    fun title(id: String) = SETTINGS_ENTRY_BY_ID.getValue(id).title(isPersian)
-    fun subtitle(id: String) = SETTINGS_ENTRY_BY_ID.getValue(id).subtitle(isPersian)
+    fun title(id: String) = SETTINGS_ENTRY_BY_ID.getValue(id).title(resources)
+    fun subtitle(id: String) = SETTINGS_ENTRY_BY_ID.getValue(id).subtitle(resources)
 
     // ─── منطق روشن/خاموش‌کردن اثر انگشت (بدون تغییر نسبت به قبل) ───
     val onBiometricToggle: (Boolean) -> Unit = { targetChecked ->
@@ -323,8 +289,9 @@ fun SettingsScreen(
         if (isGuest) {
             biometricSetupError = null
             when {
-                activity == null -> biometricSetupError = if (isPersian) "امکان احراز هویت در این صفحه وجود ندارد." else "Biometric authentication is unavailable on this screen."
+                activity == null -> biometricSetupError = resources.getString(R.string.settings_biometric_authentication_is_unavailable_on)
                 !targetChecked -> BiometricPromptManager.showBiometricPrompt(
+                    resources,
                     activity = activity,
                     onSuccess = {
                         guestStore.disableBiometric()
@@ -333,19 +300,20 @@ fun SettingsScreen(
                 )
                 !guestStore.hasPasscode() -> {
                     // Fingerprint needs a passcode to fall back on, so set that first.
-                    biometricSetupError = if (isPersian) "ابتدا گذرواژه مهمان را تعیین کنید؛ سپس اثر انگشت را فعال کنید." else "Set a guest passcode first, then enable fingerprint."
+                    biometricSetupError = resources.getString(R.string.settings_set_a_guest_passcode_first)
                     showChangePasswordDialog = true
                 }
-                else -> enrollGuestBiometric(activity, guestStore, isPersian) { ok, error ->
+                else -> enrollGuestBiometric(resources, activity, guestStore) { ok, error ->
                     isBiometricEnabled = guestStore.isBiometricEnabled()
                     biometricSetupError = error
                 }
             }
         } else if (activity == null) {
-            biometricSetupError = if (isPersian) "امکان احراز هویت در این صفحه وجود ندارد." else "Biometric authentication is unavailable on this screen."
+            biometricSetupError = resources.getString(R.string.settings_biometric_authentication_is_unavailable_on)
         } else if (!targetChecked) {
             // خاموش کردن فقط پس از احراز هویت انجام می‌شود تا تغییر تنظیم امنیتی بدون تأیید کاربر ممکن نباشد.
             BiometricPromptManager.showBiometricPrompt(
+                resources,
                 activity = activity,
                 onSuccess = {
                     isBiometricEnabled = false
@@ -368,6 +336,7 @@ fun SettingsScreen(
             biometricSetupError = null
             if (rememberedLoginStore.hasBiometricCredential() && rememberedLoginStore.canUseStrongBiometric()) {
                 BiometricPromptManager.showBiometricPrompt(
+                    resources,
                     activity = activity,
                     onSuccess = {
                         isBiometricEnabled = true
@@ -399,7 +368,7 @@ fun SettingsScreen(
                 icon = if (effectiveDark) Icons.Default.DarkMode else Icons.Default.WbSunny,
                 accent = SettingsAccent.VIOLET,
                 onClick = { activeSheet = SHEET_THEME },
-                trailing = { SettingsValueTrailing(if (effectiveDark) (if (isPersian) "تاریک" else "Dark") else (if (isPersian) "روشن" else "Light")) }
+                trailing = { SettingsValueTrailing(if (effectiveDark) (resources.getString(R.string.settings_dark)) else (resources.getString(R.string.settings_light))) }
             )
         },
         visible("language") to @Composable {
@@ -409,7 +378,7 @@ fun SettingsScreen(
                 icon = Icons.Default.Language,
                 accent = SettingsAccent.SKY,
                 onClick = { activeSheet = SHEET_LANGUAGE },
-                trailing = { SettingsValueTrailing(if (isPersian) "فارسی" else "English") }
+                trailing = { SettingsValueTrailing(resources.getString(R.string.settings_english)) }
             )
         },
         visible("currency") to @Composable {
@@ -421,7 +390,7 @@ fun SettingsScreen(
                 onClick = { activeSheet = SHEET_CURRENCY },
                 trailing = {
                     SettingsValueTrailing(
-                        if (currentCurrencyCode == "IRR") (if (isPersian) "ریال" else "Rial") else (if (isPersian) "تومان" else "Toman")
+                        if (currentCurrencyCode == "IRR") (resources.getString(R.string.xlsx_exporter_rial)) else (resources.getString(R.string.xlsx_exporter_toman))
                     )
                 }
             )
@@ -435,8 +404,8 @@ fun SettingsScreen(
                 onClick = { activeSheet = SHEET_NOTIFICATIONS },
                 trailing = {
                     SettingsValueTrailing(
-                        if (notifMode == NotificationPreferences.MODE_IN_APP) (if (isPersian) "درون‌برنامه" else "In-app")
-                        else (if (isPersian) "برنامه + سیستم" else "App + system")
+                        if (notifMode == NotificationPreferences.MODE_IN_APP) (resources.getString(R.string.settings_in_app))
+                        else (resources.getString(R.string.settings_app_system))
                     )
                 }
             )
@@ -492,8 +461,8 @@ fun SettingsScreen(
         },
         visible("password") to @Composable {
             SettingsRow(
-                title = if (isGuest) (if (isPersian) "گذرواژه مهمان" else "Guest passcode") else title("password"),
-                subtitle = if (isGuest) (if (isPersian) "تعیین یا تغییر گذرواژه‌ی حالت مهمان" else "Set or change the guest passcode") else subtitle("password"),
+                title = if (isGuest) (resources.getString(R.string.login_guest_passcode)) else title("password"),
+                subtitle = if (isGuest) (resources.getString(R.string.settings_set_or_change_the_guest)) else subtitle("password"),
                 icon = Icons.Default.Password,
                 accent = SettingsAccent.AMBER,
                 onClick = { showChangePasswordDialog = true },
@@ -579,12 +548,11 @@ fun SettingsScreen(
                             data = Uri.parse("mailto:$email")
                         }
                         try {
-                            context.startActivity(Intent.createChooser(fallbackIntent, if (isPersian) "ارسال ایمیل" else "Send Email"))
+                            context.startActivity(Intent.createChooser(fallbackIntent, resources.getString(R.string.settings_send_email)))
                         } catch (e2: Exception) {
                             exportScope.launch {
                                 settingsSnackbarHostState.showError(
-                                    if (isPersian) "برنامه‌ای برای ارسال ایمیل پیدا نشد."
-                                    else "No app found to send an email."
+                                    resources.getString(R.string.settings_no_app_found_to_send)
                                 )
                             }
                         }
@@ -673,8 +641,8 @@ fun SettingsScreen(
     val dangerRows = settingsRows(
         visible("logout") to @Composable {
             SettingsRow(
-                title = if (isGuest) (if (isPersian) "خروج از حالت مهمان" else "Leave guest mode") else title("logout"),
-                subtitle = if (isGuest) (if (isPersian) "بازگشت به صفحه‌ی ورود" else "Return to the sign-in screen") else subtitle("logout"),
+                title = if (isGuest) (resources.getString(R.string.settings_leave_guest_mode)) else title("logout"),
+                subtitle = if (isGuest) (resources.getString(R.string.settings_return_to_the_sign_in)) else subtitle("logout"),
                 icon = Icons.Default.Logout,
                 accent = SettingsAccent.DANGER,
                 titleColor = MaterialTheme.colorScheme.error,
@@ -683,8 +651,8 @@ fun SettingsScreen(
         },
         visible("deleteAccount") to @Composable {
             SettingsRow(
-                title = if (isGuest) (if (isPersian) "حذف داده‌های مهمان" else "Delete guest data") else title("deleteAccount"),
-                subtitle = if (isGuest) (if (isPersian) "پاک‌کردن دائمی همه‌ی اطلاعات این گوشی" else "Permanently erase everything on this phone") else subtitle("deleteAccount"),
+                title = if (isGuest) (resources.getString(R.string.guest_auth_components_delete_guest_data)) else title("deleteAccount"),
+                subtitle = if (isGuest) (resources.getString(R.string.settings_permanently_erase_everything_on_this)) else subtitle("deleteAccount"),
                 icon = Icons.Default.DeleteForever,
                 accent = SettingsAccent.DANGER,
                 titleColor = MaterialTheme.colorScheme.error,
@@ -736,10 +704,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = if (isPersian)
-                                "منظورت «$suggestion» بود؟"
-                            else
-                                "Did you mean \"$suggestion\"?",
+                            text = resources.getString(R.string.settings_did_you_mean, suggestion),
                             style = MaterialTheme.typography.bodyMedium,
                             color = settingsBrandText(),
                             fontWeight = FontWeight.Medium
@@ -774,24 +739,21 @@ fun SettingsScreen(
                         }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (isPersian) "نتیجه‌ای پیدا نشد" else "No results found",
+                            text = resources.getString(R.string.settings_no_results_found),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (isPersian)
-                                "برای «$searchQuery» موردی در تنظیمات پیدا نشد. عبارت دیگری را امتحان کنید."
-                            else
-                                "Nothing in Settings matches «$searchQuery». Try another search term.",
+                            text = resources.getString(R.string.settings_nothing_in_settings_matches_try, searchQuery),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(14.dp))
                         TextButton(onClick = { searchQuery = "" }) {
-                            Text(if (isPersian) "نمایش همه تنظیمات" else "Show all settings")
+                            Text(resources.getString(R.string.settings_show_all_settings))
                         }
                     }
                 }
@@ -804,8 +766,8 @@ fun SettingsScreen(
                     val displayName = user?.let {
                         it.fullName.ifBlank { "${it.firstName} ${it.lastName}".trim() }
                     }.orEmpty().ifBlank {
-                        if (isGuest) (if (isPersian) "کاربر مهمان" else "Guest user")
-                        else (if (isPersian) "کاربر سیدنا" else "Cidna user")
+                        if (isGuest) (resources.getString(R.string.settings_guest_user))
+                        else (resources.getString(R.string.settings_cidna_user))
                     }
                     Box(modifier = Modifier.tourTarget(TourTarget.SET_PROFILE)) {
                         SettingsProfileHero(
@@ -813,12 +775,12 @@ fun SettingsScreen(
                             isGuest = isGuest,
                             name = displayName,
                             subtitle = if (isGuest) {
-                                if (isPersian) "داده‌ها فقط روی همین گوشی ذخیره می‌شوند" else "Your data stays on this phone only"
+                                resources.getString(R.string.settings_your_data_stays_on_this)
                             } else {
                                 user?.phoneNumber?.takeIf { it.isNotBlank() }?.let { maskedPhone(it, isPersian) }
                                     ?: subtitle("profile")
                             },
-                            initials = user?.let { initialsOf(it.firstName, it.lastName, isPersian) }.orEmpty(),
+                            initials = user?.let { initialsOf(resources, it.firstName, it.lastName, isPersian) }.orEmpty(),
                             completionPercent = if (isGuest) null else user?.let { ProfileCompletion.of(it).percent },
                             onClick = onProfileClick
                         )
@@ -826,11 +788,15 @@ fun SettingsScreen(
                 }
             }
 
+            if (!isGuest && visible("profile")) {
+                item(key = "sync") { SyncStatusSection(isPersian) }
+            }
+
             if (prefRows.isNotEmpty()) {
                 item(key = "prefs") {
                     SettingsGroup(
                         rows = prefRows,
-                        title = if (isPersian) "شخصی‌سازی" else "Personalization"
+                        title = resources.getString(R.string.settings_personalization)
                     )
                 }
             }
@@ -838,7 +804,7 @@ fun SettingsScreen(
                 item(key = "manage") {
                     SettingsGroup(
                         rows = manageRows,
-                        title = if (isPersian) "مدیریت" else "Manage"
+                        title = resources.getString(R.string.settings_manage)
                     )
                 }
             }
@@ -846,7 +812,7 @@ fun SettingsScreen(
                 item(key = "security") {
                     SettingsGroup(
                         rows = securityRows,
-                        title = if (isPersian) "امنیت و حریم خصوصی" else "Security & Privacy"
+                        title = resources.getString(R.string.settings_security_privacy)
                     )
                 }
             }
@@ -855,7 +821,7 @@ fun SettingsScreen(
                     SettingsGroup(
                         modifier = Modifier.tourTarget(TourTarget.SET_EXPORT),
                         rows = dataRows,
-                        title = if (isPersian) "داده‌ها و گزارش‌ها" else "Data & Reports"
+                        title = resources.getString(R.string.settings_data_reports)
                     )
                 }
             }
@@ -863,7 +829,7 @@ fun SettingsScreen(
                 item(key = "support") {
                     SettingsGroup(
                         rows = supportRows,
-                        title = if (isPersian) "پشتیبانی و ارتباط با ما" else "Support & Contact"
+                        title = resources.getString(R.string.settings_support_contact)
                     )
                 }
             }
@@ -871,7 +837,7 @@ fun SettingsScreen(
                 item(key = "legal") {
                     SettingsGroup(
                         rows = legalRows,
-                        title = if (isPersian) "قوانین و شفافیت" else "Legal & Transparency"
+                        title = resources.getString(R.string.settings_legal_transparency)
                     )
                 }
             }
@@ -879,7 +845,7 @@ fun SettingsScreen(
                 item(key = "danger") {
                     SettingsGroup(
                         rows = dangerRows,
-                        title = if (isPersian) "حساب کاربری" else "Account",
+                        title = resources.getString(R.string.settings_account),
                         danger = true
                     )
                 }
@@ -957,12 +923,12 @@ fun SettingsScreen(
                 },
                 onConfirm = { currentPassword ->
                     if (!rememberedLoginStore.verifyPassword(currentPassword)) {
-                        biometricSetupError = if (isPersian) "رمز عبور فعلی نادرست است." else "The current password is incorrect."
+                        biometricSetupError = resources.getString(R.string.biometric_reminder_sheet_the_current_password_is_incorrect)
                     } else {
                         val activity = context as? FragmentActivity
                         val cipher = rememberedLoginStore.prepareEncryptionCipher()
                         if (activity == null || cipher == null) {
-                            biometricSetupError = if (isPersian) "بیومتریک دستگاه آماده استفاده نیست." else "Biometric authentication is not available on this device."
+                            biometricSetupError = resources.getString(R.string.biometric_reminder_sheet_biometric_authentication_is_not_ava)
                         } else {
                             val prompt = BiometricPrompt(
                                 activity,
@@ -987,10 +953,10 @@ fun SettingsScreen(
                                                     tag = "SETTINGS_CHANGED_${System.currentTimeMillis()}"
                                                 )
                                             } else {
-                                                biometricSetupError = if (isPersian) "فعال‌سازی ورود با اثر انگشت انجام نشد." else "Biometric login could not be enabled."
+                                                biometricSetupError = resources.getString(R.string.settings_biometric_login_could_not_be)
                                             }
                                         } ?: run {
-                                            biometricSetupError = if (isPersian) "احراز هویت بیومتریک کامل نشد." else "Biometric authentication could not be completed."
+                                            biometricSetupError = resources.getString(R.string.settings_biometric_authentication_could_not_be)
                                         }
                                     }
 
@@ -1002,9 +968,9 @@ fun SettingsScreen(
 
                             prompt.authenticate(
                                 BiometricPrompt.PromptInfo.Builder()
-                                    .setTitle(if (isPersian) "فعال‌سازی ورود با اثر انگشت" else "Enable biometric login")
-                                    .setSubtitle(if (isPersian) "برای فعال‌سازی، بیومتریک خود را تأیید کنید" else "Confirm your biometric to enable login")
-                                    .setNegativeButtonText(if (isPersian) "انصراف" else "Cancel")
+                                    .setTitle(resources.getString(R.string.biometric_reminder_sheet_enable_biometric_login))
+                                    .setSubtitle(resources.getString(R.string.settings_confirm_your_biometric_to_enable))
+                                    .setNegativeButtonText(resources.getString(R.string.biometric_reminder_sheet_cancel))
                                     .build(),
                                 BiometricPrompt.CryptoObject(cipher)
                             )
@@ -1066,21 +1032,21 @@ fun SettingsScreen(
         // ─── شیت‌های انتخاب ───
         if (activeSheet == SHEET_THEME) {
             SettingsOptionSheet(
-                title = if (isPersian) "انتخاب ظاهر برنامه" else "Select App Theme",
-                subtitle = if (isPersian) "ظاهر مناسب خودت را انتخاب کن" else "Pick the look that suits you",
+                title = resources.getString(R.string.settings_select_app_theme),
+                subtitle = resources.getString(R.string.settings_pick_the_look_that_suits),
                 icon = Icons.Default.DarkMode,
                 accent = SettingsAccent.VIOLET,
                 options = listOf(
                     SettingsOption(
                         id = "light",
-                        title = if (isPersian) "روشن" else "Light",
-                        description = if (isPersian) "مناسب روز و نور محیط" else "Best in daylight and bright rooms",
+                        title = resources.getString(R.string.settings_light),
+                        description = resources.getString(R.string.settings_best_in_daylight_and_bright),
                         icon = Icons.Default.WbSunny
                     ),
                     SettingsOption(
                         id = "dark",
-                        title = if (isPersian) "تاریک" else "Dark",
-                        description = if (isPersian) "راحت‌تر برای چشم در شب" else "Easier on the eyes at night",
+                        title = resources.getString(R.string.settings_dark),
+                        description = resources.getString(R.string.settings_easier_on_the_eyes_at),
                         icon = Icons.Default.NightsStay
                     )
                 ),
@@ -1104,21 +1070,21 @@ fun SettingsScreen(
 
         if (activeSheet == SHEET_LANGUAGE) {
             SettingsOptionSheet(
-                title = if (isPersian) "زبان برنامه" else "App Language",
-                subtitle = if (isPersian) "زبان رابط کاربری را انتخاب کن" else "Choose the interface language",
+                title = resources.getString(R.string.settings_app_language),
+                subtitle = resources.getString(R.string.settings_choose_the_interface_language),
                 icon = Icons.Default.Language,
                 accent = SettingsAccent.SKY,
                 options = listOf(
                     SettingsOption(
                         id = "fa",
                         title = "پارسی (FA)",
-                        description = if (isPersian) "رابط راست‌به‌چپ و تقویم شمسی" else "Right-to-left layout, Persian calendar",
+                        description = resources.getString(R.string.settings_right_to_left_layout_persian),
                         icon = Icons.Default.Translate
                     ),
                     SettingsOption(
                         id = "en",
                         title = "English (EN)",
-                        description = if (isPersian) "رابط چپ‌به‌راست" else "Left-to-right layout",
+                        description = resources.getString(R.string.settings_left_to_right_layout),
                         icon = Icons.Default.Language
                     )
                 ),
@@ -1142,22 +1108,22 @@ fun SettingsScreen(
 
         if (activeSheet == SHEET_CURRENCY) {
             SettingsOptionSheet(
-                title = if (isPersian) "واحد پولی" else "Currency",
-                subtitle = if (isPersian) "مبالغ در کل برنامه با این واحد نمایش داده می‌شوند" else "Amounts across the app use this unit",
+                title = resources.getString(R.string.settings_currency),
+                subtitle = resources.getString(R.string.settings_amounts_across_the_app_use),
                 icon = null,
                 iconRes = R.drawable.ic_currency,
                 accent = SettingsAccent.AMBER,
                 options = listOf(
                     SettingsOption(
                         id = "IRT",
-                        title = if (isPersian) "تومان" else "Toman (IRT)",
-                        description = if (isPersian) "پیش‌فرض؛ ۱ تومان = ۱۰ ریال" else "Default; 1 Toman = 10 Rials",
+                        title = resources.getString(R.string.settings_toman_irt),
+                        description = resources.getString(R.string.settings_default_1_toman_10_rials),
                         icon = Icons.Default.Payments
                     ),
                     SettingsOption(
                         id = "IRR",
-                        title = if (isPersian) "ریال" else "Rial (IRR)",
-                        description = if (isPersian) "نمایش مبالغ به ریال" else "Show amounts in Rials",
+                        title = resources.getString(R.string.settings_rial_irr),
+                        description = resources.getString(R.string.settings_show_amounts_in_rials),
                         icon = Icons.Default.Payments
                     )
                 ),
@@ -1191,23 +1157,21 @@ fun SettingsScreen(
 
         if (activeSheet == SHEET_NOTIFICATIONS) {
             SettingsOptionSheet(
-                title = if (isPersian) "تنظیمات اعلان‌ها" else "Notification Settings",
-                subtitle = if (isPersian) "اعلان‌ها کجا نمایش داده شوند؟" else "Where should notifications appear?",
+                title = resources.getString(R.string.settings_notification_settings),
+                subtitle = resources.getString(R.string.settings_where_should_notifications_appear),
                 icon = Icons.Default.Notifications,
                 accent = SettingsAccent.ROSE,
                 options = listOf(
                     SettingsOption(
                         id = NotificationPreferences.MODE_IN_APP,
-                        title = if (isPersian) "فقط درون برنامه‌ای" else "In-App Only",
-                        description = if (isPersian) "اعلان‌ها فقط داخل برنامه و در بخش اعلان‌ها نمایش داده می‌شوند"
-                        else "Notifications appear only inside the app",
+                        title = resources.getString(R.string.settings_in_app_only),
+                        description = resources.getString(R.string.settings_notifications_appear_only_inside_the),
                         icon = Icons.Default.PhoneAndroid
                     ),
                     SettingsOption(
                         id = NotificationPreferences.MODE_BOTH,
-                        title = if (isPersian) "درون برنامه + سیستمی" else "In-App + System",
-                        description = if (isPersian) "علاوه بر برنامه، اعلان در نوار وضعیت گوشی هم نمایش داده می‌شود"
-                        else "Also shows alerts in your phone's notification shade",
+                        title = resources.getString(R.string.settings_in_app_system),
+                        description = resources.getString(R.string.settings_also_shows_alerts_in_your),
                         icon = Icons.Default.NotificationsActive
                     )
                 ),
@@ -1234,9 +1198,8 @@ fun SettingsScreen(
                     // ورود به یک صفحهٔ جدید ← کارت جداگانه با فلش، متفاوت از گزینه‌های بالا
                     Spacer(Modifier.height(4.dp))
                     SettingsNavigationCard(
-                        title = if (isPersian) "شخصی‌سازی و مدیریت دقیق اعلان‌ها" else "Customize Notifications",
-                        description = if (isPersian) "هر نوع اعلان را جداگانه روشن یا خاموش کنید"
-                        else "Turn each notification type on or off",
+                        title = resources.getString(R.string.settings_customize_notifications),
+                        description = resources.getString(R.string.settings_turn_each_notification_type_on),
                         icon = Icons.Default.Tune,
                         onClick = {
                             activeSheet = null
@@ -1252,7 +1215,7 @@ fun SettingsScreen(
             SettingsFloatingSheet(onDismiss = { showExportSheet = false }) {
                 run {
                     SettingsSheetHeader(
-                        title = if (isPersian) "بازه زمانی گزارش را انتخاب کنید" else "Select report period",
+                        title = resources.getString(R.string.settings_select_report_period),
                         subtitle = if (isExcel) title("exportExcel") else title("exportPdf"),
                         icon = if (isExcel) Icons.Default.TableChart else Icons.Default.PictureAsPdf,
                         accent = if (isExcel) SettingsAccent.TEAL else SettingsAccent.ROSE
@@ -1262,7 +1225,7 @@ fun SettingsScreen(
                         rows = ExportPeriod.entries.map { period ->
                             @Composable {
                                 SettingsRow(
-                                    title = if (isPersian) period.titleFa else period.titleEn,
+                                    title = resources.getString(period.titleRes),
                                     icon = Icons.Default.CalendarMonth,
                                     accent = SettingsAccent.TEAL,
                                     onClick = {
@@ -1282,8 +1245,7 @@ fun SettingsScreen(
                                             } catch (e: Exception) {
                                                 android.util.Log.e("SettingsScreen", "Export failed", e)
                                                 settingsSnackbarHostState.showError(
-                                                    if (isPersian) "ساخت گزارش ناموفق بود. دوباره تلاش کنید."
-                                                    else "Creating the report failed. Please try again."
+                                                    resources.getString(R.string.settings_creating_the_report_failed_please)
                                                 )
                                             }
                                         }
@@ -1306,684 +1268,4 @@ fun SettingsScreen(
                 .padding(bottom = AppSnackbarDefaults.AboveBottomBar, start = AppDimens.SnackbarHorizontal, end = AppDimens.SnackbarHorizontal)
         )
     }
-}
-
-@Composable
-fun LogoutConfirmationDialog(
-    isPersian: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    AppConfirmDialog(
-        title = if (isPersian) "خروج از حساب" else "Log Out",
-        message = if (isPersian)
-            "آیا مطمئن هستید که می‌خواهید از حساب کاربری خود خارج شوید؟ برای ورود مجدد به رمز عبور نیاز خواهید داشت."
-        else
-            "Are you sure you want to log out? You will need your passcode to sign in again.",
-        confirmText = if (isPersian) "خروج" else "Log Out",
-        cancelText = if (isPersian) "انصراف" else "Cancel",
-        destructive = true,
-        icon = Icons.Default.Logout,
-        confirmIcon = Icons.Default.Logout,
-        onConfirm = onConfirm,
-        onDismiss = onDismiss
-    )
-}
-
-@Composable
-internal fun EnableBiometricLoginDialog(
-    isPersian: Boolean,
-    errorMessage: String?,
-    onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
-) {
-    var password by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.Fingerprint,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
-            )
-        },
-        title = {
-            Text(
-                text = if (isPersian) "فعال‌سازی ورود با اثر انگشت" else "Enable biometric login",
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = if (isPersian)
-                        "برای فعال‌سازی ورود بیومتریک، یک‌بار رمز عبور فعلی خود را وارد کنید. رمز عبور به‌صورت متن ساده ذخیره نمی‌شود."
-                    else
-                        "Enter your current password once to enable biometric login. Your password is not stored in plaintext.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
-                )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(if (isPersian) "رمز عبور فعلی" else "Current password") },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                    trailingIcon = {
-                        IconButton(onClick = { visible = !visible }) {
-                            Icon(
-                                imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = null
-                            )
-                        }
-                    },
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(16.dp),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    )
-                )
-                if (!errorMessage.isNullOrBlank()) {
-                    Text(
-                        text = errorMessage,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(password) },
-                enabled = password.isNotBlank()
-            ) {
-                Text(if (isPersian) "ادامه" else "Continue")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(if (isPersian) "انصراف" else "Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-fun ChangePasswordDialog(
-    isPersian: Boolean,
-    onDismiss: () -> Unit,
-    onSubmit: suspend (currentPassword: String, newPassword: String) -> Result<Unit>,
-    onSuccess: () -> Unit,
-    onForgotPassword: (() -> Unit)? = null
-) {
-    val scope = rememberCoroutineScope()
-    var currentPassword by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var isCurrentVisible by remember { mutableStateOf(false) }
-    var isNewVisible by remember { mutableStateOf(false) }
-    var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    val englishKeyboardOptions = KeyboardOptions(
-        keyboardType = KeyboardType.Password,
-        hintLocales = LocaleList(Locale("en"))
-    )
-
-    fun submit() {
-        if (isSubmitting) return
-        val problem = when {
-            currentPassword.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty() ->
-                if (isPersian) "لطفاً تمام فیلدها را پر کنید" else "Please fill all fields"
-            newPassword != confirmPassword ->
-                if (isPersian) "گذرواژه جدید و تکرار آن مطابقت ندارند" else "New passwords do not match"
-            newPassword == currentPassword ->
-                if (isPersian) "گذرواژه جدید باید با گذرواژه فعلی متفاوت باشد" else "The new password must differ from the current one"
-            else -> PasswordPolicy.validate(newPassword, isPersian)
-        }
-        if (problem != null) {
-            errorMessage = problem
-            return
-        }
-        isSubmitting = true
-        errorMessage = null
-        scope.launch {
-            onSubmit(currentPassword, newPassword)
-                .onSuccess { onSuccess() }
-                .onFailure { errorMessage = authErrorMessage(it, isPersian, AuthContext.CHANGE_PASSWORD) }
-            isSubmitting = false
-        }
-    }
-
-    AlertDialog(
-        // The request cannot be cancelled half-way, so the dialog stays until it finishes.
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.LockReset,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(36.dp)
-            )
-        },
-        title = {
-            Text(
-                text = if (isPersian) "تغییر گذرواژه حساب" else "Change account password",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = if (isPersian)
-                        "با تغییر گذرواژه، سایر دستگاه‌های متصل از حساب خارج می‌شوند و باید دوباره وارد شوند."
-                    else
-                        "Changing your password signs every other device out of your account.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                )
-
-                OutlinedTextField(
-                    value = currentPassword,
-                    onValueChange = { currentPassword = it.take(256); errorMessage = null },
-                    enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "گذرواژه فعلی" else "Current password") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = credentialTextStyle(),
-                    keyboardOptions = englishKeyboardOptions,
-                    visualTransformation = if (isCurrentVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { isCurrentVisible = !isCurrentVisible }) {
-                            Icon(
-                                imageVector = if (isCurrentVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = { newPassword = it.take(PasswordPolicy.MAX_LENGTH + 1); errorMessage = null },
-                    enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "گذرواژه جدید" else "New password") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = credentialTextStyle(),
-                    keyboardOptions = englishKeyboardOptions,
-                    visualTransformation = if (isNewVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { isNewVisible = !isNewVisible }) {
-                            Icon(
-                                imageVector = if (isNewVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                PasswordStrengthMeter(password = newPassword, isPersian = isPersian)
-
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it.take(PasswordPolicy.MAX_LENGTH + 1); errorMessage = null },
-                    enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "تکرار گذرواژه جدید" else "Confirm new password") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = credentialTextStyle(),
-                    isError = confirmPassword.isNotEmpty() && confirmPassword != newPassword,
-                    keyboardOptions = englishKeyboardOptions.copy(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    visualTransformation = if (isNewVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = if (isPersian) "حداقل ${PasswordPolicy.MIN_LENGTH} کاراکتر؛ فقط حروف انگلیسی، عدد و نماد (بدون فاصله)."
-                    else "At least ${PasswordPolicy.MIN_LENGTH} characters; English letters, digits and symbols only (no spaces).",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                )
-
-                AnimatedVisibility(visible = errorMessage != null) {
-                    errorMessage?.let { AuthErrorBanner(message = it) }
-                }
-                if (onForgotPassword != null) {
-                    TextButton(
-                        onClick = onForgotPassword,
-                        enabled = !isSubmitting,
-                        modifier = Modifier.align(Alignment.Start)
-                    ) {
-                        Text(if (isPersian) "رمز عبورم را فراموش کرده‌ام" else "I forgot my password")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { submit() },
-                enabled = !isSubmitting,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(if (isPersian) "تغییر گذرواژه" else "Change password")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(if (isPersian) "انصراف" else "Cancel")
-            }
-        }
-    )
-}
-
-/**
- * Confirms and performs account deletion. The password is required so a stolen unlocked phone
- * cannot delete the account; the server re-verifies it. Deletion is a soft delete: the account can
- * be restored by signing in again during the grace period.
- */
-@Composable
-fun DeleteAccountDialog(
-    isPersian: Boolean,
-    onDismiss: () -> Unit,
-    onSubmit: suspend (password: String) -> Result<Unit>,
-    onSuccess: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var password by remember { mutableStateOf("") }
-    var isPasswordVisible by remember { mutableStateOf(false) }
-    var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    fun submit() {
-        if (isSubmitting) return
-        if (password.isEmpty()) {
-            errorMessage = if (isPersian) "گذرواژه را وارد کنید" else "Enter your password"
-            return
-        }
-        isSubmitting = true
-        errorMessage = null
-        scope.launch {
-            onSubmit(password)
-                .onSuccess { onSuccess() }
-                .onFailure { errorMessage = authErrorMessage(it, isPersian, AuthContext.DELETE_ACCOUNT) }
-            isSubmitting = false
-        }
-    }
-
-    AlertDialog(
-        // The request cannot be cancelled half-way, so the dialog stays until it finishes.
-        onDismissRequest = { if (!isSubmitting) onDismiss() },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surface,
-        icon = {
-            Icon(
-                imageVector = Icons.Default.DeleteForever,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(36.dp)
-            )
-        },
-        title = {
-            Text(
-                text = if (isPersian) "حذف حساب کاربری" else "Delete account",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = if (isPersian)
-                        "با حذف حساب، از همه‌ی دستگاه‌ها خارج می‌شوید و اطلاعات این دستگاه پاک می‌شود. اطلاعات همگام‌شده‌ی شما تا ۳۰ روز روی سرور نگه داشته می‌شود؛ اگر در این مدت دوباره وارد شوید می‌توانید حساب را بازیابی کنید، وگرنه برای همیشه پاک می‌شود."
-                    else
-                        "Deleting your account signs you out of every device and erases the data on this device. Your synced data is kept on the server for 30 days: sign in again within that time to restore the account, otherwise it is erased permanently.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    textAlign = if (isPersian) TextAlign.Right else TextAlign.Left,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it.take(256); errorMessage = null },
-                    enabled = !isSubmitting,
-                    label = { Text(if (isPersian) "گذرواژه حساب" else "Account password") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    textStyle = credentialTextStyle(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        hintLocales = LocaleList(Locale("en")),
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
-                    visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
-                            Icon(
-                                imageVector = if (isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (isPersian) "نمایش یا پنهان کردن گذرواژه" else "Toggle password visibility"
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                AnimatedVisibility(visible = errorMessage != null) {
-                    errorMessage?.let { AuthErrorBanner(message = it) }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { submit() },
-                enabled = !isSubmitting,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                ),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onError
-                    )
-                } else {
-                    Text(if (isPersian) "حذف حساب" else "Delete account")
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
-                Text(if (isPersian) "انصراف" else "Cancel")
-            }
-        }
-    )
-}
-
-@Composable
-private fun SettingsTopBar(
-    isPersian: Boolean,
-    searchQuery: String,
-    isSearchExpanded: Boolean,
-    onSearchQueryChange: (String) -> Unit,
-    onSearchToggle: () -> Unit
-) {
-    val barShape = AppShapes.TopBar
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(
-                horizontal = AppDimens.ScreenHorizontal,
-                vertical = AppDimens.TopBarVerticalPadding
-            )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(AppDimens.TopBarHeight),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f), barShape)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), barShape)
-                    .clip(barShape)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isSearchExpanded) {
-                    val focusManager = LocalFocusManager.current
-
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = { newValue ->
-                            if (newValue.length <= 40) {          // مثلاً حداکثر ۴۰ کاراکتر
-                                onSearchQueryChange(newValue)
-                            }
-                        },
-                        placeholder = {
-                            Text(
-                                text = if (isPersian) "جستجو در تنظیمات..." else "Search settings...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                            )
-                        },
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChange("") }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = if (isPersian) "پاک کردن" else "Clear",
-                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                        )
-                                    }
-                                }
-                                VoiceInputButton(
-                                    onResult = { spokenText ->
-                                        val query = spokenText.take(40)
-                                        onSearchQueryChange(query)
-                                    },
-                                    language = if (isPersian) "fa-IR" else "en-US"
-                                )
-                            }
-                        },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.primary
-                        ),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            imeAction = ImeAction.Search
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onSearch = {
-                                focusManager.clearFocus()
-                            }
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Text(
-                        text = if (isPersian) "تنظیمات" else "Settings",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f), barShape)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), barShape)
-                    .clip(barShape),
-                contentAlignment = Alignment.Center
-            ) {
-                IconButton(onClick = onSearchToggle) {
-                    Icon(
-                        imageVector = if (isSearchExpanded) Icons.Default.Close else Icons.Default.Search,
-                        contentDescription = if (isPersian) "جستجو" else "Search",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun openUrl(context: Context, url: String) {
-    try {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        android.util.Log.w("SettingsScreen", "Could not open $url", e)
-        val isFa = ir.hamedan.budgetmanagement.platform.locale.LocaleHelper.getLanguage(context) == "fa"
-        android.widget.Toast.makeText(
-            context,
-            if (isFa) "برنامه‌ای برای باز کردن این لینک پیدا نشد" else "No app found to open this link",
-            android.widget.Toast.LENGTH_SHORT
-        ).show()
-    }
-}
-
-private fun levenshtein(a: String, b: String): Int {
-    if (a == b) return 0
-    if (a.isEmpty()) return b.length
-    if (b.isEmpty()) return a.length
-
-    val prev = IntArray(b.length + 1) { it }
-    val curr = IntArray(b.length + 1)
-
-    for (i in a.indices) {
-        curr[0] = i + 1
-        for (j in b.indices) {
-            val cost = if (a[i].equals(b[j], ignoreCase = true)) 0 else 1
-            curr[j + 1] = minOf(
-                curr[j] + 1,
-                prev[j + 1] + 1,
-                prev[j] + cost
-            )
-        }
-        for (j in prev.indices) prev[j] = curr[j]
-    }
-    return curr[b.length]
-}
-
-/**
- * نزدیک‌ترین عنوان را برمی‌گرداند؛ اگر شباهت کافی نباشد null
- */
-private fun normalizeForSearch(s: String): String {
-    return s.trim()
-        .lowercase()
-        .replace("\u200c", " ") // نیم‌فاصله -> فاصله
-        .replace('ي', 'ی')
-        .replace('ك', 'ک')
-        .replace(Regex("\\s+"), " ")
-}
-
-/**
- * نزدیک‌ترین عنوان را برمی‌گرداند؛ اگر شباهت کافی نباشد null
- * مقایسه در سطح کلمه انجام می‌شود، نه کل عبارت، تا typo روی یک کلمه هم تشخیص داده شود.
- */
-private fun findSuggestion(query: String, isPersian: Boolean): String? {
-    val normalizedQuery = normalizeForSearch(query)
-    if (normalizedQuery.length < 2) return null
-
-    var bestLabel: String? = null
-    var bestDistance = Int.MAX_VALUE
-
-    for (item in ALL_SETTINGS_ITEMS) {
-        val title = if (isPersian) item.titleFa else item.titleEn
-        val subtitle = if (isPersian) item.subtitleFa else item.subtitleEn
-
-        // کلمات عنوان + زیرنویس را با هم بررسی می‌کنیم تا حتی typo توی توضیحات هم پیدا شود
-        val words = normalizeForSearch("$title $subtitle")
-            .split(Regex("[\\s/,،]+"))
-            .filter { it.length >= 2 }
-
-        for (word in words) {
-            // مقایسه‌ی طول‌ها: اگر خیلی با هم فرق دارند، اصلاً بررسی نکن (بهینه‌سازی + جلوگیری از match های بی‌معنی)
-            if (kotlin.math.abs(word.length - normalizedQuery.length) > 3) continue
-
-            val distance = levenshtein(normalizedQuery, word)
-            // آستانه: حداکثر ۴۰٪ طول کلمه، حداقل ۱، حداکثر ۳
-            val threshold = maxOf(1, (word.length * 0.4).toInt()).coerceAtMost(3)
-
-            if (distance in 1..threshold && distance < bestDistance) {
-                bestDistance = distance
-                bestLabel = title
-            }
-        }
-    }
-    return bestLabel
-}
-
-/**
- * Enrolls the fingerprint for guest mode: the Keystore key is created here and the guest marker is
- * encrypted with it once the user verified the fingerprint.
- */
-internal fun enrollGuestBiometric(
-    activity: FragmentActivity,
-    store: GuestModeStore,
-    isPersian: Boolean,
-    onResult: (Boolean, String?) -> Unit
-) {
-    val cipher = store.prepareEnrollCipher()
-    if (cipher == null) {
-        onResult(false, if (isPersian) "بیومتریک دستگاه آماده استفاده نیست." else "Biometric authentication is not available on this device.")
-        return
-    }
-    val prompt = BiometricPrompt(
-        activity,
-        ContextCompat.getMainExecutor(activity),
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                val enabled = result.cryptoObject?.cipher?.let { store.completeBiometricEnrollment(it) } == true
-                onResult(
-                    enabled,
-                    if (enabled) null
-                    else if (isPersian) "فعال‌سازی ورود با اثر انگشت انجام نشد." else "Biometric login could not be enabled."
-                )
-            }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                val userStopped = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
-                        errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
-                        errorCode == BiometricPrompt.ERROR_CANCELED
-                onResult(false, if (userStopped) null else errString.toString().takeIf { it.isNotBlank() })
-            }
-        }
-    )
-    prompt.authenticate(
-        BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (isPersian) "فعال‌سازی ورود با اثر انگشت" else "Enable biometric login")
-            .setSubtitle(if (isPersian) "برای فعال‌سازی، اثر انگشت خود را تأیید کنید" else "Confirm your fingerprint to enable login")
-            .setNegativeButtonText(if (isPersian) "انصراف" else "Cancel")
-            .build(),
-        BiometricPrompt.CryptoObject(cipher)
-    )
 }

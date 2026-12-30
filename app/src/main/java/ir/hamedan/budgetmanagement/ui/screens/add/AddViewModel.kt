@@ -1,6 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.add
 
-import android.content.Context
+import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
+import ir.hamedan.budgetmanagement.R
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -8,8 +9,6 @@ import kotlinx.coroutines.CancellationException
 import ir.hamedan.budgetmanagement.utils.viewModelErrorHandler
 import ir.hamedan.budgetmanagement.utils.rethrowIfCancelled
 import ir.hamedan.budgetmanagement.utils.ErrorMessages
-import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
-import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
@@ -18,9 +17,7 @@ import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.data.repository.BudgetLimitRepository
 import ir.hamedan.budgetmanagement.data.repository.CategoryRepository
 import ir.hamedan.budgetmanagement.data.repository.TransactionRepository
-import ir.hamedan.budgetmanagement.ui.components.BalanceWidget
 import ir.hamedan.budgetmanagement.data.preferences.NotificationType
-import ir.hamedan.budgetmanagement.data.notification.NotificationHelper
 import kotlinx.coroutines.flow.SharingStarted
 import ir.hamedan.budgetmanagement.utils.CategoryRules
 import kotlinx.coroutines.flow.catch
@@ -47,7 +44,7 @@ data class SaveInsight(
 class AddViewModel(
     private val transactionRepository: TransactionRepository,
     private val categoryRepository: CategoryRepository,
-    private val context: Context,
+    private val environment: AppEnvironment,
     // اختیاری تا سازنده‌ی قبلی (و تست‌ها) سالم بماند؛ بدون آن، فقط درصد بودجه نمایش داده نمی‌شود.
     private val budgetLimitRepository: BudgetLimitRepository? = null
 ) : ViewModel() {
@@ -82,9 +79,9 @@ class AddViewModel(
     val errorMessage: SharedFlow<String> = _errorMessage.asSharedFlow()
 
     /** Last line of defence: an unexpected failure becomes a localized message, never a crash. */
-    private val errorHandler = viewModelErrorHandler(context, "AddVM") { _errorMessage.tryEmit(it) }
+    private val errorHandler = viewModelErrorHandler({ environment.isPersian }, "AddVM") { _errorMessage.tryEmit(it) }
 
-    private val isPersian: Boolean get() = LocaleHelper.getLanguage(context) == "fa"
+    private val isPersian: Boolean get() = environment.isPersian
 
     /**
      * Saves the transaction. [onResult] is called on the main thread with `true` only when the
@@ -113,8 +110,7 @@ class AddViewModel(
             // دسته‌ی قلک فقط توسط سیستم استفاده می‌شود؛ حتی اگر UI دور زده شود ثبت نمی‌کنیم.
             if (category == null || !CategoryRules.isUserSelectable(category)) {
                 _errorMessage.emit(
-                    if (isPersian) "دسته‌بندی انتخاب‌شده معتبر نیست؛ دسته‌بندی دیگری انتخاب کنید."
-                    else "The selected category is not valid. Please choose another one."
+                    environment.text(R.string.add_view_model_the_selected_category_is_not)
                 )
                 onResult(false)
                 return@launch
@@ -139,10 +135,9 @@ class AddViewModel(
 
             // The transaction is stored at this point: a widget or notification problem must not
             // turn a successful save into a reported failure.
-            runCatching { BalanceWidget().updateAll(context) }.onFailure { it.rethrowIfCancelled() }
+            runCatching { environment.refreshBalanceWidget() }.onFailure { it.rethrowIfCancelled() }
             runCatching {
-                NotificationHelper.send(
-                    context = context,
+                environment.notify(
                     notificationType = NotificationType.TRANSACTION_ADD,
                     type = "SUCCESS",
                     titleFa = "تراکنش ثبت شد",

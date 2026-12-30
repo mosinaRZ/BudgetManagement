@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -115,6 +118,7 @@ fun ForceUpdateBottomSheet(
     checking: Boolean,
     onUpdateClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
     val context = LocalContext.current
@@ -145,12 +149,8 @@ fun ForceUpdateBottomSheet(
     fun digits(text: String): String =
         if (isPersian) TransactionShareFormatter.toPersianDigits(text) else text
 
-    val title = if (isPersian) "به‌روزرسانی ضروری است" else "An update is required"
-    val message = if (isPersian) {
-        "این نسخه از سیدنا دیگر پشتیبانی نمی‌شود. برای ادامه و امنیت اطلاعاتتان، برنامه را به آخرین نسخه به‌روز کنید. اطلاعات شما سر جایش می‌ماند."
-    } else {
-        "This version of Cidna is no longer supported. Update to the latest version to continue and keep your data safe. Your data stays exactly where it is."
-    }
+    val title = resources.getString(R.string.force_update_bottom_sheet_an_update_is_required)
+    val message = resources.getString(R.string.force_update_bottom_sheet_this_version_of_cidna_is)
     val buttonLabel = when {
         latestVersion != null && isPersian -> "به‌روزرسانی به نسخه‌ی ${digits(latestVersion)}"
         latestVersion != null -> "Update to version $latestVersion"
@@ -245,7 +245,7 @@ fun ForceUpdateBottomSheet(
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             VersionLabel(
-                                caption = if (isPersian) "نسخه‌ی شما" else "Your version",
+                                caption = resources.getString(R.string.force_update_bottom_sheet_your_version),
                                 value = digits(installedVersion)
                             )
                             if (latestVersion != null) {
@@ -256,7 +256,7 @@ fun ForceUpdateBottomSheet(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 VersionLabel(
-                                    caption = if (isPersian) "نسخه‌ی جدید" else "New version",
+                                    caption = resources.getString(R.string.force_update_bottom_sheet_new_version),
                                     value = digits(latestVersion),
                                     emphasized = true
                                 )
@@ -277,7 +277,7 @@ fun ForceUpdateBottomSheet(
                             onClick = onUpdateClick,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(56.dp),
+                                .heightIn(min = 56.dp),
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Icon(

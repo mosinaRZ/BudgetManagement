@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.screens.goals
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.draft.DraftType
 import ir.hamedan.budgetmanagement.ui.components.DraftExitSheet
 import ir.hamedan.budgetmanagement.ui.components.DraftResumeSheet
@@ -8,16 +11,10 @@ import ir.hamedan.budgetmanagement.ui.screens.draft.DraftCodecs
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,17 +31,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,75 +63,65 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.hamedan.budgetmanagement.data.local.models.SavingGoalEntity
 import ir.hamedan.budgetmanagement.data.preferences.CurrencySharedPreferences
-import ir.hamedan.budgetmanagement.data.share.TransactionShareFormatter
 import ir.hamedan.budgetmanagement.di.appViewModel
 import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 import ir.hamedan.budgetmanagement.ui.components.AppSnackbarHost
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
 import ir.hamedan.budgetmanagement.ui.components.SuccessBottomSheet
 import ir.hamedan.budgetmanagement.ui.components.SuccessSheetContent
-import ir.hamedan.budgetmanagement.ui.components.SwipeToConfirmButton
 import ir.hamedan.budgetmanagement.ui.components.VoiceInputButton
-import ir.hamedan.budgetmanagement.ui.components.formatSuccessAmount
 import ir.hamedan.budgetmanagement.ui.components.showError
-import ir.hamedan.budgetmanagement.ui.screens.add.NumericKeypad
 import ir.hamedan.budgetmanagement.ui.screens.add.PrimaryActionButton
-import ir.hamedan.budgetmanagement.ui.screens.add.addToAmount
-import ir.hamedan.budgetmanagement.ui.screens.add.amountInWords
-import ir.hamedan.budgetmanagement.ui.screens.add.appendDigits
-import ir.hamedan.budgetmanagement.ui.screens.add.formatNumber
-import ir.hamedan.budgetmanagement.ui.screens.add.tr
-import ir.hamedan.budgetmanagement.ui.screens.add.unitLabel
-import java.util.Calendar
-import kotlin.math.ceil
 
-private const val STEP_TITLE = 0
-private const val STEP_ICON = 1
-private const val STEP_AMOUNT = 2
-private const val STEP_REVIEW = 3
-private const val STEP_COUNT = 4
+internal const val STEP_TITLE = 0
 
-private const val FIELD_TARGET = 0
-private const val FIELD_MONTHLY = 1
+internal const val STEP_ICON = 1
 
-private const val MAX_GOAL_TITLE_LENGTH = 25
+internal const val STEP_AMOUNT = 2
+
+internal const val STEP_REVIEW = 3
+
+internal const val STEP_COUNT = 4
+
+internal const val FIELD_TARGET = 0
+
+internal const val FIELD_MONTHLY = 1
+
+internal const val MAX_GOAL_TITLE_LENGTH = 25
 
 // -----------------------------------------------------------------------------
 // عنوان‌های پیشنهادی
 // -----------------------------------------------------------------------------
 
-private class GoalSuggestion(val fa: String, val en: String, val emoji: String)
+internal class GoalSuggestion(@StringRes val labelRes: Int, val emoji: String)
 
 /** هر پیشنهاد، آیکون مناسب خودش را هم همراه دارد (همه روی کره موجودند). */
-private val GOAL_SUGGESTIONS = listOf(
-    GoalSuggestion("خرید خودرو", "Buy a car", "🚗"),
-    GoalSuggestion("خرید خانه", "Buy a home", "🏠"),
-    GoalSuggestion("ازدواج", "Wedding", "💍"),
-    GoalSuggestion("سفر خارجی", "Trip abroad", "✈️"),
-    GoalSuggestion("سفر زیارتی", "Pilgrimage", "🕋"),
-    GoalSuggestion("خرید لپ‌تاپ", "Buy a laptop", "💻"),
-    GoalSuggestion("خرید گوشی", "Buy a phone", "📱"),
-    GoalSuggestion("هزینه تحصیل", "Tuition", "🎓"),
-    GoalSuggestion("خرید موتور", "Buy a scooter", "🛵"),
-    GoalSuggestion("صندوق اضطراری", "Emergency fund", "🏦"),
-    GoalSuggestion("خرید طلا", "Buy gold", "🪙"),
-    GoalSuggestion("بازسازی خانه", "Home renovation", "🛠️"),
-    GoalSuggestion("لوازم خانگی", "Home appliances", "🧺"),
-    GoalSuggestion("شروع کسب‌وکار", "Start a business", "💼"),
-    GoalSuggestion("هزینه فرزند", "Baby fund", "👶"),
-    GoalSuggestion("خرید هدیه", "Buy a gift", "🎁")
+internal val GOAL_SUGGESTIONS = listOf(
+    GoalSuggestion(R.string.goal_editor_buy_a_car, "🚗"),
+    GoalSuggestion(R.string.goal_editor_buy_a_home, "🏠"),
+    GoalSuggestion(R.string.goal_editor_wedding, "💍"),
+    GoalSuggestion(R.string.goal_editor_trip_abroad, "✈️"),
+    GoalSuggestion(R.string.goal_editor_pilgrimage, "🕋"),
+    GoalSuggestion(R.string.goal_editor_buy_a_laptop, "💻"),
+    GoalSuggestion(R.string.goal_editor_buy_a_phone, "📱"),
+    GoalSuggestion(R.string.goal_editor_tuition, "🎓"),
+    GoalSuggestion(R.string.goal_editor_buy_a_scooter, "🛵"),
+    GoalSuggestion(R.string.goal_editor_emergency_fund, "🏦"),
+    GoalSuggestion(R.string.goal_editor_buy_gold, "🪙"),
+    GoalSuggestion(R.string.goal_editor_home_renovation, "🛠️"),
+    GoalSuggestion(R.string.goal_editor_home_appliances, "🧺"),
+    GoalSuggestion(R.string.goal_editor_start_a_business, "💼"),
+    GoalSuggestion(R.string.goal_editor_baby_fund, "👶"),
+    GoalSuggestion(R.string.goal_editor_buy_a_gift, "🎁")
 )
 
 // -----------------------------------------------------------------------------
@@ -202,13 +186,13 @@ internal class GoalFormState(
     }
 }
 
-private fun displayRaw(storedToman: Long, currencyUnit: String): String =
+internal fun displayRaw(storedToman: Long, currencyUnit: String): String =
     (if (currencyUnit == "IRR") storedToman * 10L else storedToman).toString()
 
-private fun toStoredToman(displayValue: Long, currencyUnit: String): Long =
+internal fun toStoredToman(displayValue: Long, currencyUnit: String): Long =
     if (currencyUnit == "IRR") displayValue / 10L else displayValue
 
-private enum class TitleError { None, Blank, Duplicate }
+internal enum class TitleError { None, Blank, Duplicate }
 
 // -----------------------------------------------------------------------------
 // صفحه‌ی اصلی
@@ -269,7 +253,7 @@ fun GoalEditorScreen(
 }
 
 @Composable
-private fun GoalEditorContent(
+internal fun GoalEditorContent(
     goalId: String?,
     original: SavingGoalEntity?,
     goals: List<SavingGoalEntity>,
@@ -320,7 +304,7 @@ private fun GoalEditorContent(
         if (own.isNullOrBlank() || GOAL_ICON_OPTIONS.any { sameEmoji(it.emoji, own) }) {
             GOAL_ICON_OPTIONS
         } else {
-            GOAL_ICON_OPTIONS + GoalIconOption(own, "فعلی", "Current")
+            GOAL_ICON_OPTIONS + GoalIconOption(own, R.string.goal_editor_current)
         }
     }
 
@@ -510,13 +494,14 @@ private fun GoalEditorContent(
 // -----------------------------------------------------------------------------
 
 @Composable
-private fun GoalTopBar(
+internal fun GoalTopBar(
     step: Int,
     showClose: Boolean,
     accent: Color,
     isPersian: Boolean,
     onBack: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -528,13 +513,13 @@ private fun GoalTopBar(
             if (showClose) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = tr(isPersian, "بستن", "Close"),
+                    contentDescription = resources.getString(R.string.add_transaction_close),
                     tint = scheme.onSurface
                 )
             } else {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = tr(isPersian, "مرحله‌ی قبل", "Previous step"),
+                    contentDescription = resources.getString(R.string.add_transaction_previous_step),
                     tint = scheme.onSurface
                 )
             }
@@ -570,7 +555,7 @@ private fun GoalTopBar(
 // -----------------------------------------------------------------------------
 
 @Composable
-private fun GoalTitleStep(
+internal fun GoalTitleStep(
     form: GoalFormState,
     goals: List<SavingGoalEntity>,
     ownId: String?,
@@ -579,6 +564,7 @@ private fun GoalTitleStep(
     isPersian: Boolean,
     onContinue: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val titleFocus = remember { FocusRequester() }
@@ -591,7 +577,7 @@ private fun GoalTitleStep(
 
     fun applySuggestion(suggestion: GoalSuggestion) {
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        updateTitle(if (isPersian) suggestion.fa else suggestion.en)
+        updateTitle(resources.getString(suggestion.labelRes))
         // آیکونی که کاربر خودش انتخاب کرده با پیشنهاد عوض نمی‌شود.
         if (!form.iconManual || !form.hasIcon) {
             form.icon = suggestion.emoji
@@ -605,7 +591,7 @@ private fun GoalTitleStep(
             .padding(horizontal = 24.dp)
     ) {
         Text(
-            text = tr(isPersian, "برای چی پس‌انداز می‌کنی؟", "What are you saving for?"),
+            text = resources.getString(R.string.goal_editor_what_are_you_saving_for),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = scheme.onSurface
@@ -615,7 +601,7 @@ private fun GoalTitleStep(
         OutlinedTextField(
             value = form.title,
             onValueChange = ::updateTitle,
-            label = { Text(tr(isPersian, "عنوان قلک (مثلاً: خرید لپ‌تاپ)", "Goal title")) },
+            label = { Text(resources.getString(R.string.goal_editor_goal_title)) },
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(titleFocus),
@@ -624,11 +610,11 @@ private fun GoalTitleStep(
             isError = error != TitleError.None,
             supportingText = when (error) {
                 TitleError.Blank -> {
-                    { Text(tr(isPersian, "یه اسم کوتاه برای قلک بنویس یا یکی از پیشنهادها رو بزن", "Add a short name or tap a suggestion")) }
+                    { Text(resources.getString(R.string.goal_editor_add_a_short_name_or)) }
                 }
 
                 TitleError.Duplicate -> {
-                    { Text(tr(isPersian, "قلکی با همین نام از قبل وجود دارد", "A goal with this name already exists")) }
+                    { Text(resources.getString(R.string.goal_editor_a_goal_with_this_name)) }
                 }
 
                 TitleError.None -> null
@@ -649,7 +635,7 @@ private fun GoalTitleStep(
         Spacer(Modifier.height(16.dp))
 
         Text(
-            text = tr(isPersian, "پیشنهادها", "Suggestions"),
+            text = resources.getString(R.string.goal_editor_suggestions),
             style = MaterialTheme.typography.labelLarge,
             color = scheme.onSurfaceVariant
         )
@@ -667,7 +653,7 @@ private fun GoalTitleStep(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 GOAL_SUGGESTIONS.forEach { suggestion ->
-                    val label = if (isPersian) suggestion.fa else suggestion.en
+                    val label = resources.getString(suggestion.labelRes)
                     GoalSuggestionChip(
                         emoji = suggestion.emoji,
                         label = label,
@@ -683,7 +669,7 @@ private fun GoalTitleStep(
         Spacer(Modifier.height(8.dp))
 
         PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
+            text = resources.getString(R.string.add_transaction_continue),
             enabled = true,
             accent = accent,
             onAccent = onAccent,
@@ -711,7 +697,7 @@ private fun GoalTitleStep(
 }
 
 @Composable
-private fun GoalSuggestionChip(
+internal fun GoalSuggestionChip(
     emoji: String,
     label: String,
     selected: Boolean,
@@ -743,689 +729,5 @@ private fun GoalSuggestionChip(
             color = if (selected) accent else scheme.onSurface,
             maxLines = 1
         )
-    }
-}
-
-// -----------------------------------------------------------------------------
-// مرحله ۲: آیکون روی کره‌ی سه‌بعدی
-// -----------------------------------------------------------------------------
-
-@Composable
-private fun GoalIconStep(
-    form: GoalFormState,
-    options: List<GoalIconOption>,
-    accent: Color,
-    onAccent: Color,
-    isPersian: Boolean,
-    onContinue: () -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
-    var showError by remember { mutableStateOf(false) }
-    val current = options.firstOrNull { sameEmoji(it.emoji, form.icon) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp)
-    ) {
-        Text(
-            text = tr(isPersian, "یه آیکون برای قلکت انتخاب کن", "Pick an icon for your goal"),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurface
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = tr(
-                isPersian,
-                "کره رو به هر طرف بچرخون و آیکون دلخواهت رو لمس کن",
-                "Spin the sphere in any direction and tap the icon you like"
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            GoalIconSphere(
-                options = options,
-                selected = form.icon.ifBlank { null },
-                onSelect = { emoji ->
-                    form.icon = emoji
-                    form.iconManual = true
-                    showError = false
-                },
-                accent = accent,
-                isPersian = isPersian,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        // وضعیت انتخاب: نام آیکون، نشان «پیشنهادی» یا راهنما
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            when {
-                showError && current == null -> Text(
-                    text = tr(isPersian, "یک آیکون انتخاب کن", "Pick an icon"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.error
-                )
-
-                current != null -> {
-                    val shape = RoundedCornerShape(16.dp)
-                    Row(
-                        modifier = Modifier
-                            .clip(shape)
-                            .background(accent.copy(alpha = 0.12f))
-                            .border(1.dp, accent.copy(alpha = 0.3f), shape)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = current.emoji, fontSize = 18.sp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = current.label(isPersian),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = accent
-                        )
-                        if (!form.iconManual) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = tr(isPersian, "✨ پیشنهاد بر اساس عنوان", "✨ Suggested from title"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                else -> Text(
-                    text = tr(isPersian, "هنوز آیکونی انتخاب نشده", "No icon selected yet"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = scheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
-            enabled = true,
-            accent = accent,
-            onAccent = onAccent,
-            onClick = {
-                if (!form.hasIcon) {
-                    showError = true
-                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                } else {
-                    onContinue()
-                }
-            }
-        )
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-// -----------------------------------------------------------------------------
-// مرحله ۳: مبلغ هدف و واریز ماهانه
-// -----------------------------------------------------------------------------
-
-@Composable
-private fun GoalAmountStep(
-    form: GoalFormState,
-    original: SavingGoalEntity?,
-    accent: Color,
-    onAccent: Color,
-    currencyUnit: String,
-    isPersian: Boolean,
-    onContinue: () -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
-    var showTargetError by remember { mutableStateOf(false) }
-    val isTarget = form.field == FIELD_TARGET
-    val rawValue = if (isTarget) form.target else form.monthly
-
-    // در ریال، میانبرها ده برابر می‌شوند تا همان ارزش را داشته باشند.
-    val unitFactor = if (currencyUnit == "IRR") 10L else 1L
-    val quickDeltas = remember(isTarget, unitFactor) {
-        (if (isTarget) listOf(1_000_000L, 10_000_000L, 100_000_000L) else listOf(100_000L, 500_000L, 1_000_000L))
-            .map { it * unitFactor }
-    }
-
-    fun setRaw(value: String) {
-        if (isTarget) form.target = value else form.monthly = value
-        if (form.targetValue > 0L) showTargetError = false
-    }
-
-    // برآورد زمان رسیدن به هدف؛ در ویرایش، موجودی فعلیِ قلک از مبلغ باقی‌مانده کم می‌شود.
-    val ownedDisplay = original?.let { it.currentAmount * unitFactor } ?: 0L
-    val remaining = form.targetValue - ownedDisplay
-    val months = if (form.monthlyValue > 0L && remaining > 0L) {
-        ceil(remaining.toDouble() / form.monthlyValue.toDouble()).toInt()
-    } else {
-        0
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp)
-    ) {
-        GoalFieldToggle(
-            field = form.field,
-            isPersian = isPersian,
-            onSelect = { field ->
-                if (field != form.field) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                    form.field = field
-                }
-            }
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        Text(
-            text = if (isTarget) {
-                tr(isPersian, "هدفت چقدر پول می‌خواد؟", "How much do you need?")
-            } else {
-                tr(isPersian, "هر ماه چقدر کنار بذاری؟ (اختیاری)", "How much per month? (optional)")
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            GoalAmountHero(
-                raw = rawValue,
-                accent = accent,
-                currencyUnit = currencyUnit,
-                isPersian = isPersian,
-                note = when {
-                    showTargetError -> tr(isPersian, "اول مبلغ هدف رو وارد کن", "Enter the target amount first")
-                    !isTarget && months > 0 -> estimateText(months, isPersian)
-                    !isTarget -> tr(
-                        isPersian,
-                        "هر ماه این مبلغ از موجودی کم و به قلک اضافه می‌شود",
-                        "This amount moves from your balance into the goal every month"
-                    )
-
-                    else -> null
-                },
-                noteIsError = showTargetError
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            quickDeltas.forEach { delta ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accent.copy(alpha = 0.10f))
-                        .border(1.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                        .clickable {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            setRaw(addToAmount(rawValue, delta))
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "+" + formatNumber(delta, isPersian),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        NumericKeypad(
-            isPersian = isPersian,
-            onDigits = { digits -> setRaw(appendDigits(rawValue, digits)) },
-            onBackspace = { setRaw(rawValue.dropLast(1)) },
-            onClear = { setRaw("") }
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        PrimaryActionButton(
-            text = tr(isPersian, "ادامه", "Continue"),
-            enabled = true,
-            accent = accent,
-            onAccent = onAccent,
-            onClick = {
-                when {
-                    form.targetValue <= 0L || (currencyUnit == "IRR" && form.targetValue < 10L) -> {
-                        // مبلغ هدف اجباری است؛ اگر روی تب ماهانه هستیم برمی‌گردیم به هدف.
-                        showTargetError = true
-                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                        form.field = FIELD_TARGET
-                    }
-
-                    isTarget && !form.returnToReview -> {
-                        // بعد از هدف، یک‌بار هم واریز ماهانه را نشان بده؛ خالی گذاشتنش مجاز است.
-                        form.field = FIELD_MONTHLY
-                    }
-
-                    else -> onContinue()
-                }
-            }
-        )
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-private fun estimateText(months: Int, isPersian: Boolean): String {
-    fun n(v: Int) = if (isPersian) TransactionShareFormatter.toPersianDigits(v.toString()) else v.toString()
-    val years = months / 12
-    val rest = months % 12
-    return when {
-        months > 1200 -> tr(isPersian, "رسیدن به هدف با این مبلغ خیلی طول می‌کشد", "At this pace the goal is very far away")
-        years == 0 -> tr(isPersian, "حدود ${n(months)} ماه تا رسیدن به هدف", "About ${n(months)} months to reach your goal")
-        rest == 0 -> tr(isPersian, "حدود ${n(years)} سال تا رسیدن به هدف", "About ${n(years)} years to reach your goal")
-        else -> tr(
-            isPersian,
-            "حدود ${n(years)} سال و ${n(rest)} ماه تا رسیدن به هدف",
-            "About ${n(years)} years and ${n(rest)} months to reach your goal"
-        )
-    }
-}
-
-/** دو بخش «مبلغ هدف | واریز ماهانه»؛ هم‌سبک سوییچ هزینه/درآمد در ثبت تراکنش. */
-@Composable
-private fun GoalFieldToggle(field: Int, isPersian: Boolean, onSelect: (Int) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.surfaceVariant.copy(alpha = 0.5f))
-            .border(1.dp, scheme.outline.copy(alpha = 0.15f), shape)
-            .padding(4.dp)
-    ) {
-        FieldSegment(
-            label = tr(isPersian, "مبلغ هدف", "Target"),
-            selected = field == FIELD_TARGET,
-            onClick = { onSelect(FIELD_TARGET) },
-            modifier = Modifier.weight(1f)
-        )
-        FieldSegment(
-            label = tr(isPersian, "واریز ماهانه", "Monthly"),
-            selected = field == FIELD_MONTHLY,
-            onClick = { onSelect(FIELD_MONTHLY) },
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun FieldSegment(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val scheme = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        targetValue = if (selected) scheme.primary else Color.Transparent,
-        animationSpec = tween(250),
-        label = "fieldSegmentBg"
-    )
-    val content by animateColorAsState(
-        targetValue = if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
-        animationSpec = tween(250),
-        label = "fieldSegmentFg"
-    )
-    Box(
-        modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(background)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text = label, color = content, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** عدد بزرگ مبلغ، واحد، مبلغ به حروف و یک یادداشت اختیاری زیر آن. */
-@Composable
-private fun GoalAmountHero(
-    raw: String,
-    accent: Color,
-    currencyUnit: String,
-    isPersian: Boolean,
-    note: String?,
-    noteIsError: Boolean
-) {
-    val scheme = MaterialTheme.colorScheme
-    val value = raw.toLongOrNull() ?: 0L
-    val isEmpty = raw.isEmpty()
-    val display = formatNumber(value, isPersian)
-    // اندازه‌ی فونت با طول عدد کم می‌شود تا ۱۲ رقم هم در یک خط جا شود.
-    val fontSize = when {
-        display.length <= 8 -> 56.sp
-        display.length <= 11 -> 46.sp
-        display.length <= 14 -> 38.sp
-        else -> 32.sp
-    }
-
-    val pop = remember { Animatable(1f) }
-    LaunchedEffect(raw) {
-        if (raw.isNotEmpty()) {
-            pop.snapTo(1.05f)
-            pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-        }
-    }
-
-    val words = amountInWords(value, currencyUnit, isPersian)
-
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = display,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Bold,
-                color = if (isEmpty) scheme.onSurface.copy(alpha = 0.25f) else accent,
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    }
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = unitLabel(currencyUnit, isPersian),
-                style = MaterialTheme.typography.titleMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 10.dp)
-            )
-        }
-        AnimatedVisibility(
-            visible = words.isNotEmpty(),
-            enter = fadeIn(tween(200)) + slideInVertically { it / 2 },
-            exit = fadeOut(tween(120)) + slideOutVertically { it / 2 }
-        ) {
-            Text(
-                text = words,
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(top = 8.dp)
-                    .padding(horizontal = 8.dp)
-            )
-        }
-        if (note != null) {
-            Text(
-                text = note,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (noteIsError) scheme.error else accent,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .padding(horizontal = 16.dp)
-            )
-        }
-    }
-}
-
-// -----------------------------------------------------------------------------
-// مرحله ۴: مرور و ثبت
-// -----------------------------------------------------------------------------
-
-@Composable
-private fun GoalReviewStep(
-    form: GoalFormState,
-    original: SavingGoalEntity?,
-    accent: Color,
-    currencyUnit: String,
-    isPersian: Boolean,
-    isEdit: Boolean,
-    canSave: Boolean,
-    onEditTitle: () -> Unit,
-    onEditIcon: () -> Unit,
-    onEditTarget: () -> Unit,
-    onEditMonthly: () -> Unit,
-    onConfirm: () -> Unit
-) {
-    val scheme = MaterialTheme.colorScheme
-    val words = amountInWords(form.targetValue, currencyUnit, isPersian)
-    val iconLabel = GOAL_ICON_OPTIONS.firstOrNull { sameEmoji(it.emoji, form.icon) }?.label(isPersian).orEmpty()
-    val unitFactor = if (currencyUnit == "IRR") 10L else 1L
-
-    // روز واریز ماهانه همان روزِ ساخت قلک است (مثل کارت قلک)؛ برای قلک جدید یعنی امروز.
-    val depositDay = remember(original?.createdAt) {
-        Calendar.getInstance().apply { if (original != null) timeInMillis = original.createdAt }
-            .get(Calendar.DAY_OF_MONTH)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = if (isEdit) {
-                    tr(isPersian, "ویرایش قلک", "Edit goal")
-                } else {
-                    tr(isPersian, "همه‌چی درسته؟", "Look good?")
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface
-            )
-            Spacer(Modifier.height(16.dp))
-
-            // کارت خلاصه؛ لمس آن به ویرایش مبلغ هدف می‌رود.
-            val cardShape = RoundedCornerShape(24.dp)
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(accent.copy(alpha = 0.10f))
-                    .border(1.dp, accent.copy(alpha = 0.25f), cardShape)
-                    .clickable(onClick = onEditTarget)
-                    .padding(vertical = 22.dp, horizontal = 16.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(accent.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = form.icon, fontSize = 32.sp)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = form.title.trim(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = formatSuccessAmount(form.targetValue, currencyUnit, isPersian),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    textAlign = TextAlign.Center
-                )
-                if (words.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = words,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            GoalReviewRow(
-                label = tr(isPersian, "عنوان", "Title"),
-                value = form.title.trim(),
-                onClick = onEditTitle
-            )
-            GoalReviewRow(
-                label = tr(isPersian, "آیکون", "Icon"),
-                value = iconLabel,
-                leading = form.icon,
-                onClick = onEditIcon
-            )
-            GoalReviewRow(
-                label = tr(isPersian, "مبلغ هدف", "Target"),
-                value = formatSuccessAmount(form.targetValue, currencyUnit, isPersian),
-                onClick = onEditTarget
-            )
-            GoalReviewRow(
-                label = tr(isPersian, "واریز ماهانه", "Monthly"),
-                value = if (form.monthlyValue > 0L) {
-                    formatSuccessAmount(form.monthlyValue, currencyUnit, isPersian)
-                } else {
-                    tr(isPersian, "ندارد", "None")
-                },
-                dimmed = form.monthlyValue <= 0L,
-                onClick = onEditMonthly
-            )
-            if (original != null) {
-                GoalReviewRow(
-                    label = tr(isPersian, "موجودی فعلی", "Saved so far"),
-                    value = formatSuccessAmount(original.currentAmount * unitFactor, currencyUnit, isPersian),
-                    dimmed = true,
-                    onClick = null
-                )
-            }
-
-            if (form.monthlyValue > 0L) {
-                Spacer(Modifier.height(10.dp))
-                val dayText = if (isPersian) formatNumber(depositDay.toLong(), true) else depositDay.toString()
-                Text(
-                    text = tr(
-                        isPersian,
-                        "روز واریز ماهانه: $dayText هر ماه (در ماه‌های کوتاه، روز آخر ماه)",
-                        "Monthly deposit day: $dayText of each month (last day in shorter months)"
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.secondary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        SwipeToConfirmButton(
-            text = if (isEdit) {
-                tr(isPersian, "برای ذخیره بکشید", "Swipe to save")
-            } else {
-                tr(isPersian, "برای ساخت قلک بکشید", "Swipe to create")
-            },
-            isPersian = isPersian,
-            resetTrigger = canSave,
-            onConfirm = onConfirm,
-            modifier = Modifier.fillMaxWidth(),
-            enabled = canSave,
-            accentColor = accent
-        )
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun GoalReviewRow(
-    label: String,
-    value: String,
-    onClick: (() -> Unit)?,
-    leading: String? = null,
-    dimmed: Boolean = false
-) {
-    val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.width(96.dp)
-            )
-            if (leading != null) {
-                Text(text = leading, fontSize = 20.sp)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
-                color = if (dimmed) scheme.onSurfaceVariant.copy(alpha = 0.6f) else scheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.5f))
     }
 }

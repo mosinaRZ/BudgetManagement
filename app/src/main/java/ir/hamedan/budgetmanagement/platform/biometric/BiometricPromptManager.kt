@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.platform.biometric
 
+import ir.hamedan.budgetmanagement.R
+import android.content.res.Resources
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -7,6 +9,7 @@ import ir.hamedan.budgetmanagement.platform.locale.LocaleHelper
 
 object BiometricPromptManager {
     fun showBiometricPrompt(
+        resources: Resources,
         activity: FragmentActivity,
         title: String? = null,
         onSuccess: () -> Unit
@@ -15,8 +18,8 @@ object BiometricPromptManager {
         val isPersian = LocaleHelper.getLanguage(activity) == "fa"
 
         // تعیین متون پیش‌فرض دوزبانه در صورت ورودی نداشتن
-        val promptTitle = title ?: if (isPersian) "احراز هویت" else "Authentication"
-        val negativeButtonText = if (isPersian) "انصراف" else "Cancel"
+        val promptTitle = title ?: resources.getString(R.string.biometric_prompt_manager_authentication)
+        val negativeButtonText = resources.getString(R.string.biometric_prompt_manager_cancel)
 
         val executor = ContextCompat.getMainExecutor(activity)
         val biometricPrompt = BiometricPrompt(

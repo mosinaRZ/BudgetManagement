@@ -1,5 +1,8 @@
 package ir.hamedan.budgetmanagement.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -77,6 +80,7 @@ fun WheelDatePickerDialog(
     minDate: LocalDate = LocalDate.now(),
     maxDate: LocalDate = LocalDate.now().plusYears(20)
 ) {
+    val resources = LocalResources.current
     val jalali = isPersian
     val minF = remember(minDate, jalali) { wdFieldsOf(minDate, jalali) }
     val maxF = remember(maxDate, jalali) { wdFieldsOf(maxDate, jalali) }
@@ -114,21 +118,21 @@ fun WheelDatePickerDialog(
     val monthNames = if (jalali) DateUtils.PERSIAN_MONTH_NAMES else DateUtils.ENGLISH_MONTH_NAMES
 
     val dayWheel = WdWheelSpec(
-        label = if (isPersian) "روز" else "Day",
+        label = resources.getString(R.string.wheel_date_picker_day),
         items = (dayLo..dayHi).map(::num),
         selectedIndex = picked.d - dayLo,
         weight = 1f,
         onSelect = { picked = clamp(picked.copy(d = dayLo + it)) }
     )
     val monthWheel = WdWheelSpec(
-        label = if (isPersian) "ماه" else "Month",
+        label = resources.getString(R.string.wheel_date_picker_month),
         items = (monthLo..monthHi).map { monthNames[it - 1] },
         selectedIndex = picked.m - monthLo,
         weight = 1.5f,
         onSelect = { picked = clamp(picked.copy(m = monthLo + it)) }
     )
     val yearWheel = WdWheelSpec(
-        label = if (isPersian) "سال" else "Year",
+        label = resources.getString(R.string.wheel_date_picker_year),
         items = (minF.y..maxF.y).map(::num),
         selectedIndex = picked.y - minF.y,
         weight = 1.2f,
@@ -206,17 +210,17 @@ fun WheelDatePickerDialog(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f).height(52.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
                     ) {
-                        Text(if (isPersian) "انصراف" else "Cancel")
+                        Text(resources.getString(R.string.biometric_reminder_sheet_cancel))
                     }
                     Button(
                         onClick = { pickedMillis?.let(onConfirm) },
                         enabled = pickedMillis != null,
-                        modifier = Modifier.weight(1f).height(52.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text(if (isPersian) "تأیید" else "Confirm", fontWeight = FontWeight.SemiBold)
+                        Text(resources.getString(R.string.wheel_date_picker_confirm), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

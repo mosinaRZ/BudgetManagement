@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.viewmodel
 
+import ir.hamedan.budgetmanagement.platform.environment.AndroidAppEnvironment
 import android.content.Context
 import com.google.common.truth.Truth.assertThat
 import io.mockk.Runs
@@ -66,7 +67,7 @@ class NotificationViewModelTest {
             AppNotificationManager.sendPushIfAllowed(any(), any(), any(), any(), any())
         } just Runs
 
-        viewModel = NotificationViewModel(repository, context)
+        viewModel = NotificationViewModel(repository, AndroidAppEnvironment(context))
     }
 
     @After

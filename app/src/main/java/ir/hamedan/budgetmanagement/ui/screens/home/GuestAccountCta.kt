@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.home
 
+import androidx.compose.ui.platform.LocalResources
+import ir.hamedan.budgetmanagement.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -71,6 +73,7 @@ fun GuestAccountCtaCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val resources = LocalResources.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -111,18 +114,10 @@ fun GuestAccountCtaCard(
     val onGradient = colors.onPrimary
 
     val headline = when {
-        entryCount > 0 -> if (isPersian) {
-            "${numberFormatter.format(entryCount.toLong())} تراکنش تو فقط روی همین گوشیه!"
-        } else {
-            "${numberFormatter.format(entryCount.toLong())} of your entries live only on this phone!"
-        }
-        else -> if (isPersian) "حسابت رو بساز و دادهٔ مالی‌ات رو بیمه کن" else "Create an account and insure your data"
+        entryCount > 0 -> resources.getString(R.string.guest_account_cta_of_your_entries_live_only, numberFormatter.format(entryCount.toLong()))
+        else -> resources.getString(R.string.guest_account_cta_create_an_account_and_insure)
     }
-    val subline = if (isPersian) {
-        "گوشی گم شه یا برنامه پاک شه، همه‌چیز می‌پره. با یک حساب، دادهٔ فعلی‌ات منتقل و امن می‌مونه."
-    } else {
-        "Lose the phone or reinstall the app and it is all gone. With an account, your current data moves over and stays safe."
-    }
+    val subline = resources.getString(R.string.guest_account_cta_lose_the_phone_or_reinstall)
 
     Box(
         modifier = modifier
@@ -212,19 +207,19 @@ fun GuestAccountCtaCard(
             ) {
                 BenefitChip(
                     icon = Icons.Filled.CloudDone,
-                    text = if (isPersian) "نسخهٔ ابری" else "Cloud copy",
+                    text = resources.getString(R.string.guest_account_cta_cloud_copy),
                     tint = onGradient,
                     modifier = Modifier.weight(1f)
                 )
                 BenefitChip(
                     icon = Icons.Filled.PhoneAndroid,
-                    text = if (isPersian) "چند دستگاه" else "Any device",
+                    text = resources.getString(R.string.guest_account_cta_any_device),
                     tint = onGradient,
                     modifier = Modifier.weight(1f)
                 )
                 BenefitChip(
                     icon = Icons.Filled.Shield,
-                    text = if (isPersian) "امن و رمزنگاری‌شده" else "Encrypted",
+                    text = resources.getString(R.string.guest_account_cta_encrypted),
                     tint = onGradient,
                     modifier = Modifier.weight(1f)
                 )
@@ -244,7 +239,7 @@ fun GuestAccountCtaCard(
                 horizontalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = if (isPersian) "ساخت حساب کاربری و انتقال دادهٔ من" else "Create my account & keep my data",
+                    text = resources.getString(R.string.guest_account_cta_create_my_account_keep_my),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = colors.primary,

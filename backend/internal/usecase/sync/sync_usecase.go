@@ -46,7 +46,7 @@ func (u *SyncUsecase) Execute(ctx context.Context, userID string, req SyncInput)
 			return SyncOutput{}, err
 		}
 		if !ok {
-			return SyncOutput{}, apperror.ErrForbidden("device is not registered")
+			return SyncOutput{}, apperror.ErrDeviceRemoved("device is not registered")
 		}
 		if err := u.devices.Touch(ctx, userID, req.DeviceID); err != nil {
 			return SyncOutput{}, err
@@ -64,18 +64,28 @@ func (u *SyncUsecase) Execute(ctx context.Context, userID string, req SyncInput)
 
 	records := make([]*entity.SyncRecord, 0, len(req.Changes))
 	totalCiphertextSize := 0
+	rejected := make([]SyncRejection, 0)
 	for _, change := range req.Changes {
-		totalCiphertextSize += len(change.Ciphertext) + len(change.Nonce)
-		if totalCiphertextSize > MaxRequestCiphertextSize || len(change.EntityType) > MaxEntityTypeLength || len(change.EntityID) > MaxEntityIDLength || len(change.Ciphertext) > MaxCiphertextSize || len(change.Nonce) > MaxNonceSize {
-			return SyncOutput{}, apperror.ErrValidation("sync change exceeds size limits")
+		reject := func(code string) {
+			rejected = append(rejected, SyncRejection{EntityType: change.EntityType, EntityID: change.EntityID, Code: code})
 		}
-		rec := &entity.SyncRecord{UserID: userID, EntityType: entity.EntityType(change.EntityType), EntityID: change.EntityID, Ciphertext: append([]byte(nil), change.Ciphertext...), Nonce: append([]byte(nil), change.Nonce...), Version: change.Version, IsDeleted: change.IsDeleted, UpdatedAt: change.UpdatedAt, DeviceID: req.DeviceID, EncryptionKeyVersion: change.EncryptionKeyVersion}
+		// The total is a property of the request; everything else concerns one record only.
+		totalCiphertextSize += len(change.Ciphertext) + len(change.Nonce)
+		if totalCiphertextSize > MaxRequestCiphertextSize {
+			return SyncOutput{}, apperror.ErrValidation("sync request exceeds size limits")
+		}
+		if len(change.EntityType) > MaxEntityTypeLength || len(change.EntityID) > MaxEntityIDLength ||
+			len(change.Ciphertext) > MaxCiphertextSize || len(change.Nonce) > MaxNonceSize {
+			reject("TOO_LARGE")
+			continue
+		}
+		rec := &entity.SyncRecord{UserID: userID, EntityType: entity.EntityType(change.EntityType), EntityID: change.EntityID, Ciphertext: append([]byte(nil), change.Ciphertext...), Nonce: append([]byte(nil), change.Nonce...), Version: change.Version, IsDeleted: change.IsDeleted, UpdatedAt: change.UpdatedAt, DeviceID: req.DeviceID, EncryptionKeyVersion: change.EncryptionKeyVersion, BaseRevision: change.BaseRevision}
 		if err := rec.Validate(); err != nil {
-			return SyncOutput{}, apperror.ErrValidation(err.Error())
+			reject("INVALID_RECORD")
+			continue
 		}
 		records = append(records, rec)
 	}
-
 	result, err := u.repo.Sync(ctx, repository.SyncRequest{RequestID: req.RequestID, UserID: userID, DeviceID: req.DeviceID, Cursor: repository.SyncCursor(req.Cursor), Records: records})
 	if err != nil {
 		var appErr *apperror.AppError
@@ -85,7 +95,7 @@ func (u *SyncUsecase) Execute(ctx context.Context, userID string, req SyncInput)
 		return SyncOutput{}, apperror.ErrInternal("failed to synchronize records", err)
 	}
 
-	out := SyncOutput{ServerChanges: make([]SyncChange, 0, len(result.ServerChanges)), Conflicts: make([]SyncChange, 0, len(result.Conflicts)), NextCursor: uint64(result.NextCursor), HasMore: result.HasMore, SyncedAt: time.Now().UTC()}
+	out := SyncOutput{Rejected: rejected, ServerChanges: make([]SyncChange, 0, len(result.ServerChanges)), Conflicts: make([]SyncChange, 0, len(result.Conflicts)), NextCursor: uint64(result.NextCursor), HasMore: result.HasMore, Remaining: result.Remaining, SyncedAt: time.Now().UTC()}
 	out.Accepted = make([]SyncAck, 0, len(result.Accepted))
 	for _, a := range result.Accepted {
 		out.Accepted = append(out.Accepted, SyncAck{EntityType: string(a.EntityType), EntityID: a.EntityID, Version: a.Version, ServerRevision: a.ServerRevision})

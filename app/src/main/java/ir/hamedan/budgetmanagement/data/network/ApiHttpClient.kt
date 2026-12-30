@@ -18,7 +18,9 @@ class ApiHttpClient(
     private val connectTimeoutMs: Int = BackendConfig.CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = BackendConfig.READ_TIMEOUT_MS,
     /** Called when the server answers 426: this app version is no longer accepted. */
-    private val onUpdateRequired: () -> Unit = {}
+    private val onUpdateRequired: () -> Unit = {},
+    /** Lets the server give each device its own budget behind a shared carrier address. */
+    private val deviceId: () -> String? = { null }
 ) {
     fun request(
         method: String,
@@ -39,6 +41,8 @@ class ApiHttpClient(
                 setRequestProperty("X-Request-ID", UUID.randomUUID().toString())
                 // Lets the server refuse a build that is too old (HTTP 426).
                 setRequestProperty("X-App-Version", BuildConfig.VERSION_NAME)
+                runCatching { deviceId() }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?.let { setRequestProperty("X-Device-ID", it) }
                 if (!bearerToken.isNullOrBlank()) {
                     setRequestProperty("Authorization", "Bearer $bearerToken")
                 }
@@ -59,7 +63,7 @@ class ApiHttpClient(
                 BufferedReader(InputStreamReader(input, Charsets.UTF_8)).readText()
             }.orEmpty()
 
-            ApiResponse(status, responseText)
+            ApiResponse(status, responseText, retryAfterSeconds(conn.getHeaderField("Retry-After")))
         } catch (e: SocketTimeoutException) {
             throw ApiException(0, "NETWORK_ERROR", "Connection timed out.", e)
         } catch (e: UnknownHostException) {
@@ -79,7 +83,7 @@ class ApiHttpClient(
         }
     }
 
-    data class ApiResponse(val statusCode: Int, val body: String) {
+    data class ApiResponse(val statusCode: Int, val body: String, val retryAfterSeconds: Long? = null) {
         fun json(): JSONObject = try {
             if (body.isBlank()) JSONObject() else JSONObject(body)
         } catch (e: org.json.JSONException) {
@@ -102,6 +106,10 @@ class ApiHttpClient(
     }
 }
 
+/** Only the delay-in-seconds form, which is what the Cidna server sends; capped at one day. */
+internal fun retryAfterSeconds(header: String?): Long? =
+    header?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.coerceAtMost(86_400L)
+
 private fun Int.toErrorCode(): String = when (this) {
     400 -> "BAD_REQUEST"
     401 -> "UNAUTHORIZED"
@@ -122,7 +130,9 @@ class ApiException(
     val statusCode: Int,
     val code: String? = null,
     override val message: String,
-    cause: Throwable? = null
+    cause: Throwable? = null,
+    /** How long the server asked to wait (429). */
+    val retryAfterSeconds: Long? = null
 ) : RuntimeException(message, cause) {
     fun userMessage(isPersian: Boolean): String = when (code ?: statusCode.toErrorCode()) {
         "NETWORK_ERROR" -> if (isPersian) "اتصال به سرور برقرار نشد. اینترنت و اتصال سرور را بررسی کنید." else "Could not connect to the server. Check your internet connection."

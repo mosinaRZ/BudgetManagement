@@ -78,8 +78,10 @@ class AuthApi(private val client: ApiHttpClient) {
         return parseLoginResponse(response.json())
     }
 
-    fun refresh(refreshToken: String): RefreshResponse {
+    /** [deviceId] lets the server forgive one lost rotation response of this same device. */
+    fun refresh(refreshToken: String, deviceId: String? = null): RefreshResponse {
         val body = JSONObject().put("refresh_token", refreshToken)
+        deviceId?.takeIf { it.isNotBlank() }?.let { body.put("device_id", it) }
         val response = client.request("POST", "/auth/refresh", body)
         ensureSuccess(response, "نشست منقضی شده است.")
         val json = response.json()
@@ -167,7 +169,10 @@ class AuthApi(private val client: ApiHttpClient) {
 
     private fun ensureSuccess(response: ApiHttpClient.ApiResponse, defaultMessage: String) {
         if (response.statusCode !in 200..299) {
-            throw ApiException(response.statusCode, response.errorCode(), response.errorMessage(defaultMessage))
+            throw ApiException(
+                response.statusCode, response.errorCode(), response.errorMessage(defaultMessage),
+                retryAfterSeconds = response.retryAfterSeconds
+            )
         }
     }
 

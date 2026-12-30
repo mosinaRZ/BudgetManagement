@@ -44,14 +44,35 @@
 
 ## بکاپ و بازیابی
 
-بکاپ‌ها هر ۲۴ ساعت در `deployments/backups/` ذخیره می‌شوند (نگهداری ۱۴ روز). چون روی همان سرور هستند، حتماً یک کپی بیرون از سرور هم بگیرید (مثلاً `rsync`/`rclone` در cron).
+بکاپ‌ها هر ۲۴ ساعت **رمزنگاری‌شده** (age) ساخته و علاوه بر `deployments/backups/` به مقصدی **بیرون از سرور** (rclone) کپی می‌شوند. سرور فقط کلید عمومی را دارد.
 
-```bash
-# بازیابی
-docker compose stop api
-docker compose exec -T mongo sh -c 'mongorestore --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < backups/cidna-YYYYMMDDTHHMMSSZ.archive.gz
-docker compose start api
+راه‌اندازی (یک بار):
+
+```sh
+# روی رایانه‌ی خودتان، نه روی سرور
+age-keygen -pq=false -o cidna-backup-key.txt   # در age قدیمی‌تر از 1.3 بدون -pq=false؛ کلید عمومی باید با age1 (نه age1pq1) شروع شود. کلید خصوصی: دو نسخه‌ی امن نگه دارید؛ گم شود بکاپ‌ها باز نمی‌شوند
+age-keygen -y cidna-backup-key.txt      # کلید عمومی age1...
+# روی سرور، در backend/deployments
+mkdir -p rclone backups
+docker compose run --rm --entrypoint rclone backup config --config /config/rclone/rclone.conf
 ```
+
+در `.env`:
+
+```sh
+BACKUP_AGE_RECIPIENT=age1...
+BACKUP_REMOTE=offsite:cidna-backups
+```
+
+سپس `docker compose up -d --build`. بدون این دو متغیر سرویس بکاپ عمداً اجرا نمی‌شود. یک بکاپ فوری: `docker compose run --rm -e BACKUP_ONCE=true backup`. بکاپ‌های **بدون رمز قدیمی** (`*.archive.gz`) را پس از اطمینان از بکاپ جدید حذف کنید؛ پاک‌سازی خودکار به آن‌ها دست نمی‌زند.
+
+بازیابی (فایل `.age` را از مقصد دریافت کنید و روی دستگاهی که کلید خصوصی دارد اجرا کنید):
+
+```sh
+MONGO_URI='mongodb://...' ./restore.sh cidna-YYYYMMDDTHHMMSSZ.archive.gz.age cidna-backup-key.txt --drop
+```
+
+تست کامل بکاپ و بازیابی روی یک MongoDB **یک‌بارمصرف**: `MONGO_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0' ./test-restore.sh`
 
 ## به‌روزرسانی
 

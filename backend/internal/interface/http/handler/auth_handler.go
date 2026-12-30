@@ -150,7 +150,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, err)
 		return
 	}
-	out, err := h.usecase.Refresh(r.Context(), auth.RefreshInput{RefreshToken: q.RefreshToken})
+	out, err := h.usecase.Refresh(r.Context(), auth.RefreshInput{RefreshToken: q.RefreshToken, DeviceID: q.DeviceID})
 	if err != nil {
 		response.Error(w, err)
 		return

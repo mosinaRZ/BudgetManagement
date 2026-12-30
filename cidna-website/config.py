@@ -30,10 +30,10 @@ X_URL      = "https://twitter.com/CidnaApp"
 INSTAGRAM  = "https://www.instagram.com/cidnaapp"
 
 # ── ۴) متن‌های حقوقی (باید با legal_handler.go بک‌اند یکی باشد) ───────────
-LEGAL_VERSION     = "1.1"
-LEGAL_UPDATED_FA  = "۱۳ آبان ۱۴۰۵"
-LEGAL_UPDATED_EN  = "4 November 2026"
-LEGAL_UPDATED_ISO = "2026-11-04"
+LEGAL_VERSION     = "1.2"
+LEGAL_UPDATED_FA  = "۹ دی ۱۴۰۵"
+LEGAL_UPDATED_EN  = "30 December 2026"
+LEGAL_UPDATED_ISO = "2026-12-30"
 
 PROVIDER_FA = "محمدسینا رمضانی عهدیه"
 PROVIDER_EN = "Muhammed Cenna Ramezani Ahdieh"

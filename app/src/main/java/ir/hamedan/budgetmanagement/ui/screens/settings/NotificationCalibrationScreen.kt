@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.screens.settings
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -162,6 +163,7 @@ fun NotificationCalibrationScreen(
 
 @Composable
 private fun CalibrationTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -179,7 +181,7 @@ private fun CalibrationTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = if (isPersian) "بازگشت" else "Back",
+                contentDescription = resources.getString(R.string.add_back),
                 tint = scheme.onSurface
             )
         }
@@ -188,7 +190,7 @@ private fun CalibrationTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (isPersian) "شخصی‌سازی اعلان‌ها" else "Customize Notifications",
+                text = resources.getString(R.string.notification_calibration_customize_notifications),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onBackground,
@@ -196,8 +198,7 @@ private fun CalibrationTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (isPersian) "برای هر رویداد تعیین کنید خبر بگیرید یا نه"
-                else "Choose which events you want to hear about",
+                text = resources.getString(R.string.notification_calibration_choose_which_events_you_want),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -210,6 +211,7 @@ private fun CalibrationTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
 /** خلاصهٔ وضعیت: «۱۲ از ۱۸ اعلان فعال است» + نوار پیشرفت. */
 @Composable
 private fun SummaryCard(enabled: Int, total: Int, isPersian: Boolean) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val fraction by animateFloatAsState(
@@ -241,16 +243,14 @@ private fun SummaryCard(enabled: Int, total: Int, isPersian: Boolean) {
             .padding(20.dp)
     ) {
         Text(
-            text = if (isPersian) "${nf.format(enabled)} از ${nf.format(total)} اعلان فعال است"
-            else "$enabled of $total notifications on",
+            text = resources.getString(R.string.notification_calibration_of_notifications_on, enabled, total, nf.format(enabled), nf.format(total)),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = scheme.onPrimaryContainer
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (isPersian) "تغییرها بلافاصله اعمال می‌شوند."
-            else "Changes apply immediately.",
+            text = resources.getString(R.string.notification_calibration_changes_apply_immediately),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
         )
@@ -283,6 +283,7 @@ private fun CategoryCard(
     onToggleAll: (Boolean) -> Unit,
     onToggleType: (NotificationType, Boolean) -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val allEnabled = types.all { typeStates[it] == true }
@@ -347,21 +348,20 @@ private fun CategoryCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (isPersian) category.titleFa else category.titleEn,
+                    text = resources.getString(category.titleRes),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface
                 )
                 Text(
-                    text = if (isPersian) "${nf.format(enabledCount)} از ${nf.format(types.size)} فعال"
-                    else "$enabledCount of ${types.size} on",
+                    text = resources.getString(R.string.notification_calibration_of_on, enabledCount, types.size, nf.format(enabledCount), nf.format(types.size)),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant
                 )
             }
 
             Text(
-                text = if (isPersian) "همه" else "All",
+                text = resources.getString(R.string.notification_calibration_all),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp)
@@ -397,6 +397,7 @@ private fun TypeRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -407,14 +408,14 @@ private fun TypeRow(
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
-                text = if (isPersian) type.titleFa else type.titleEn,
+                text = resources.getString(type.titleRes),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (checked) scheme.onSurface else scheme.onSurface.copy(alpha = 0.7f)
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isPersian) type.descriptionFa else type.descriptionEn,
+                text = resources.getString(type.descriptionRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant
             )

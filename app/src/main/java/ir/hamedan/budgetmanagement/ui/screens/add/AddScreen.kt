@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.add
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
 import ir.hamedan.budgetmanagement.ui.theme.plainBottomClearance
@@ -100,11 +102,9 @@ import kotlinx.coroutines.delay
 
 data class AddOptionItem(
     val id: String,
-    val titleFa: String,
-    val titleEn: String,
+    @StringRes val titleRes: Int,
     @DrawableRes val iconRes: Int,
-    val descriptionFa: String,
-    val descriptionEn: String,
+    @StringRes val descriptionRes: Int,
     val route: String
 )
 
@@ -165,6 +165,7 @@ fun AddScreen(
     onAddTransactionClick: (isExpense: Boolean) -> Unit = {},
     onResumeDraft: (DraftType) -> Unit = {}
 ) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val isPersian = remember { LocaleHelper.getLanguage(context) == "fa" }
     val scheme = MaterialTheme.colorScheme
@@ -186,10 +187,9 @@ fun AddScreen(
 
     val transactionOption = remember {
         AddOptionItem(
-            "transaction", "ثبت تراکنش", "Add Transaction",
+            "transaction", R.string.add_add_transaction,
             R.drawable.ic_transaction,
-            "هزینه یا درآمد جدید را در چند ثانیه ثبت کنید",
-            "Record an expense or income in seconds",
+            R.string.add_record_an_expense_or_income,
             "add_transaction"
         )
     }
@@ -197,20 +197,20 @@ fun AddScreen(
     val manageOptions = remember {
         listOf(
             AddOptionItem(
-                "piggy", "مدیریت قلک‌ها", "Manage Goals",
-                R.drawable.ic_goal, "ایجاد یا ویرایش اهداف پس‌انداز", "Create or edit savings targets", "add_goal"
+                "piggy", R.string.add_manage_goals,
+                R.drawable.ic_goal, R.string.add_create_or_edit_savings_targets, "add_goal"
             ),
             AddOptionItem(
-                "category", "مدیریت دسته‌بندی‌ها", "Manage Categories",
-                R.drawable.ic_category, "دسته‌های هزینه و درآمد خود را بسازید", "Organize your expense and income categories", "add_category"
+                "category", R.string.add_manage_categories,
+                R.drawable.ic_category, R.string.add_organize_your_expense_and_income, "add_category"
             ),
             AddOptionItem(
-                "limit", "مدیریت محدودیت‌های مالی", "Manage Budget Limits",
-                R.drawable.ic_limit, "برای خرج‌کردن سقف تعیین کنید", "Set spending ceilings that keep you on track", "add_limit"
+                "limit", R.string.add_manage_budget_limits,
+                R.drawable.ic_limit, R.string.add_set_spending_ceilings_that_keep, "add_limit"
             ),
             AddOptionItem(
-                "debtcredit", "بدهی و طلب", "Debts & Credits",
-                R.drawable.ic_debtcredit, "بدهی‌ها و طلب‌های خود را پیگیری کنید", "Keep track of what you owe and are owed", "add_debtcredit"
+                "debtcredit", R.string.add_debts_credits,
+                R.drawable.ic_debtcredit, R.string.add_keep_track_of_what_you, "add_debtcredit"
             )
         )
     }
@@ -285,7 +285,7 @@ fun AddScreen(
 
                 item(key = "section_title") {
                     SectionTitle(
-                        text = if (isPersian) "مدیریت مالی" else "Manage your finances",
+                        text = resources.getString(R.string.add_manage_your_finances),
                         modifier = Modifier.padding(top = 10.dp, bottom = 2.dp)
                     )
                 }
@@ -332,10 +332,11 @@ fun AddScreen(
 
 @Composable
 private fun AddTopBar(isPersian: Boolean, onBackClick: () -> Unit) {
+    val resources = LocalResources.current
     AppBackTopBar(
-        title = if (isPersian) "افزودن و مدیریت" else "Add & Manage",
+        title = resources.getString(R.string.add_add_manage),
         onBack = onBackClick,
-        backContentDescription = if (isPersian) "بازگشت" else "Back"
+        backContentDescription = resources.getString(R.string.add_back)
     )
 }
 
@@ -401,6 +402,7 @@ private fun TransactionHeroCard(
     highlighted: Boolean,
     onAdd: (isExpense: Boolean) -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(28.dp)
     val pulse = rememberHighlightPulse(highlighted)
@@ -457,14 +459,14 @@ private fun TransactionHeroCard(
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isPersian) option.titleFa else option.titleEn,
+                        text = resources.getString(option.titleRes),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = scheme.onPrimaryContainer
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (isPersian) option.descriptionFa else option.descriptionEn,
+                        text = resources.getString(option.descriptionRes),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onPrimaryContainer.copy(alpha = 0.75f)
                     )
@@ -475,7 +477,7 @@ private fun TransactionHeroCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HeroPill(
-                    label = if (isPersian) "هزینه جدید" else "New expense",
+                    label = resources.getString(R.string.add_new_expense),
                     icon = Icons.Filled.ArrowUpward,
                     container = scheme.error,
                     content = scheme.onError,
@@ -483,7 +485,7 @@ private fun TransactionHeroCard(
                     modifier = Modifier.weight(1f)
                 )
                 HeroPill(
-                    label = if (isPersian) "درآمد جدید" else "New income",
+                    label = resources.getString(R.string.add_new_income),
                     icon = Icons.Filled.ArrowDownward,
                     container = scheme.primary,
                     content = scheme.onPrimary,
@@ -549,6 +551,7 @@ private fun OptionRow(
     highlighted: Boolean,
     onClick: () -> Unit
 ) {
+    val resources = LocalResources.current
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val pulse = rememberHighlightPulse(highlighted)
@@ -598,7 +601,7 @@ private fun OptionRow(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = if (isPersian) option.titleFa else option.titleEn,
+                text = resources.getString(option.titleRes),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
@@ -607,7 +610,7 @@ private fun OptionRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (isPersian) option.descriptionFa else option.descriptionEn,
+                text = resources.getString(option.descriptionRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 2,

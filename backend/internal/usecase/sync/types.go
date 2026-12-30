@@ -12,6 +12,14 @@ type SyncChange struct {
 	UpdatedAt            time.Time
 	ServerRevision       uint64
 	EncryptionKeyVersion int
+	BaseRevision         *uint64
+}
+
+// SyncRejection is one change that was not processed; the rest of the request still is.
+type SyncRejection struct {
+	EntityType string
+	EntityID   string
+	Code       string
 }
 
 type SyncInput struct {
@@ -31,10 +39,12 @@ type SyncAck struct {
 }
 
 type SyncOutput struct {
+	Rejected      []SyncRejection
 	Accepted      []SyncAck
 	ServerChanges []SyncChange
 	Conflicts     []SyncChange
 	NextCursor    uint64
 	HasMore       bool
+	Remaining     int64
 	SyncedAt      time.Time
 }
