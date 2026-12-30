@@ -217,7 +217,7 @@ fun rememberDraftSession(
     restore: (JsonObject) -> Unit
 ): DraftSession {
     val context = LocalContext.current
-    remember(context) { DraftStore.init(context) }
+    remember(context) { DraftStore.init(context); true }
 
     val snapshotState = rememberUpdatedState(snapshot)
     val restoreState = rememberUpdatedState(restore)

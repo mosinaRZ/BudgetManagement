@@ -125,6 +125,12 @@ android {
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
+    lint {
+        // strings_ui.xml is bilingual on purpose: each language picks its own positional
+        // arguments (%1$s in English, %2$s in Persian), so lint sees "unused" arguments.
+        warning += listOf("StringFormatMatches", "StringFormatInvalid")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

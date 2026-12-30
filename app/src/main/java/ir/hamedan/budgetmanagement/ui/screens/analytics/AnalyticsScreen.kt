@@ -92,6 +92,7 @@ fun AnalyticsScreen(
     // انجام می‌شود تا پیام «فیلتر زمانی تغییر کرد» برای این بازنشانیِ خودکار نمایش داده نشود.
     remember(analyticsViewModel) {
         analyticsViewModel.onTimeFilterChanged(TimeFilter.WEEKLY)
+        true
     }
 
     val uiStateLive by analyticsViewModel.uiState.collectAsState()
