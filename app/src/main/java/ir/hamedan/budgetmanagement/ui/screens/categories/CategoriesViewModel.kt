@@ -3,6 +3,7 @@ package ir.hamedan.budgetmanagement.ui.screens.categories
 import ir.hamedan.budgetmanagement.platform.environment.AppEnvironment
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.utils.viewModelErrorHandler
+import ir.hamedan.budgetmanagement.utils.StringMapper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamedan.budgetmanagement.data.local.models.CategoryEntity
@@ -115,7 +116,8 @@ class CategoriesViewModel(
     ) {
         viewModelScope.launch(Dispatchers.IO + errorHandler) {
             val normalizedTitle = newTitle.trim()
-            if (categories.value.orEmpty().any { it.id != category.id && it.title.trim().equals(normalizedTitle, ignoreCase = true) }) {
+            val renamed = normalizedTitle != category.title.trim()
+            if (renamed && categories.value.orEmpty().any { it.id != category.id && it.title.trim().equals(normalizedTitle, ignoreCase = true) }) {
                 _errorMessage.emit(environment.text(R.string.categories_name_in_use))
                 onResult(false)
                 return@launch
@@ -128,8 +130,10 @@ class CategoriesViewModel(
                 type = "WARNING",
                 titleFa = "دسته بندی ویرایش شد",
                 titleEn = "Category Updated",
-                descFa = "دسته‌بندی «${category.title}» به «$normalizedTitle» تغییر یافت.",
-                descEn = "Category \"${category.title}\" was updated to \"$normalizedTitle\".",
+                descFa = if (renamed) "دسته‌بندی «${StringMapper.getCategoryName(category.title, true)}» به «$normalizedTitle» تغییر یافت."
+                else "دسته‌بندی «${StringMapper.getCategoryName(category.title, true)}» ویرایش شد.",
+                descEn = if (renamed) "Category \"${StringMapper.getCategoryName(category.title, false)}\" was updated to \"$normalizedTitle\"."
+                else "Category \"${StringMapper.getCategoryName(category.title, false)}\" was updated.",
                 tag = "CATEGORY_UPDATE_${newTitle}_${System.currentTimeMillis()}"
             )
         }

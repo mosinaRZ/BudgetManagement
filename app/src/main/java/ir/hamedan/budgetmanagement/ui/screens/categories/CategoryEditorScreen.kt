@@ -93,6 +93,7 @@ import ir.hamedan.budgetmanagement.ui.screens.categories.sphere.IconSphere
 import ir.hamedan.budgetmanagement.ui.screens.categories.sphere.IconSphereLabels
 import ir.hamedan.budgetmanagement.utils.CategoryIconCatalog
 import ir.hamedan.budgetmanagement.utils.CategoryNameRules
+import ir.hamedan.budgetmanagement.utils.StringMapper
 import ir.hamedan.budgetmanagement.utils.CategorySuggestion
 import ir.hamedan.budgetmanagement.utils.CategoryTitleSuggestions
 
@@ -191,7 +192,7 @@ fun CategoryEditorScreen(
         if (current == null) {
             onClose()
         } else if (!form.loaded) {
-            form.title = current.title
+            form.title = StringMapper.getCategoryName(current.title, isPersian)
             form.emoji = current.iconEmoji
             form.iconManual = true
             form.loaded = true
@@ -203,7 +204,10 @@ fun CategoryEditorScreen(
     val onAccent = if (expense) scheme.onTertiary else scheme.onPrimary
 
     val trimmedTitle = form.title.trim()
-    val duplicate = CategoryNameRules.isDuplicate(trimmedTitle, all, editing?.id, isPersian)
+    // Keeping its own name is always allowed, so the icon can be changed on its own.
+    val storedTitle = editing?.let { CategoryNameRules.editedTitle(it.title, trimmedTitle, isPersian) }
+    val keepsName = editing != null && storedTitle == editing.title
+    val duplicate = !keepsName && CategoryNameRules.isDuplicate(trimmedTitle, all, editing?.id, isPersian)
     val suggestions = remember(all, expense, isPersian, isEditMode) {
         if (isEditMode) emptyList() else CategoryTitleSuggestions.forType(expense, isPersian, all)
     }
@@ -228,7 +232,7 @@ fun CategoryEditorScreen(
         val savedEmoji = form.emoji
         isSaving = true
         if (editing != null) {
-            viewModel.updateCategory(editing, savedTitle, savedEmoji) { saved ->
+            viewModel.updateCategory(editing, storedTitle ?: savedTitle, savedEmoji) { saved ->
                 if (saved) successSheet = categoryUpdatedContent(savedTitle, savedEmoji, isPersian)
                 else isSaving = false
             }

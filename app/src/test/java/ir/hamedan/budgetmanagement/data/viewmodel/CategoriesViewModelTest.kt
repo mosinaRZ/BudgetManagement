@@ -176,7 +176,7 @@ class CategoriesViewModelTest {
     fun updateCategory_sendsWarningNotification() = runTest(testDispatcher) {
         coEvery { categoryRepository.updateCategory(any(), any(), any()) } just Runs
 
-        viewModel.updateCategory(sampleCategory, newTitle = "خوراکی", newEmoji = "🍔")
+        viewModel.updateCategory(sampleCategory, newTitle = "غذا", newEmoji = "🍔")
 
         verify(timeout = 3_000) {
             NotificationHelper.send(
@@ -185,7 +185,8 @@ class CategoriesViewModelTest {
                 type = "WARNING",
                 titleFa = any(),
                 titleEn = any(),
-                descFa = match { it.contains("FOOD") && it.contains("خوراکی") },
+                // The built-in key is shown by its localized name, never as "FOOD".
+                descFa = match { it.contains("«خوراکی و رستوران»") && it.contains("«غذا»") },
                 descEn = any(),
                 tag = match { it.startsWith("CATEGORY_UPDATE_") }
             )

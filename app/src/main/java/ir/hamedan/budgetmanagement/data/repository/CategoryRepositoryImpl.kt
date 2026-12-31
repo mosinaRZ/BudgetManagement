@@ -23,7 +23,12 @@ class CategoryRepositoryImpl(
         syncLocalDataSource.mutate(SyncEntityType.CATEGORY, updated.id, now) { categoryDao.insert(updated) }
     }
 
+    override suspend fun insertCategories(categories: List<CategoryEntity>) =
+        syncLocalDataSource.transaction { categories.forEach { insertCategory(it) } }
+
     override suspend fun updateCategory(category: CategoryEntity, newTitle: String, newEmoji: String) {
+        // Nothing changed: do not create a new version that has to be synchronized.
+        if (category.title == newTitle && category.iconEmoji == newEmoji) return
         val now = System.currentTimeMillis()
         val updated = category.copy(title = newTitle, iconEmoji = newEmoji, updatedAt = now)
         syncLocalDataSource.mutate(SyncEntityType.CATEGORY, updated.id, now) { categoryDao.update(updated) }

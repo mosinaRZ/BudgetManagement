@@ -11,6 +11,9 @@ interface CategoryRepository {
         category: CategoryEntity
     )
 
+    /** Inserts all of [categories] or none of them. */
+    suspend fun insertCategories(categories: List<CategoryEntity>)
+
     suspend fun updateCategory(
         category: CategoryEntity,
         newTitle: String,

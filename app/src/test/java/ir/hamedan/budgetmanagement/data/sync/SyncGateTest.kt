@@ -85,7 +85,9 @@ class SyncGateTest {
 
     @Test fun `concurrent seeding creates every default category once`() = runBlocking {
         val categories = FakeCategoryRepository()
-        val seeder = DefaultCategorySeeder(gate, categories, isAuthenticated = { false }, sync = {})
+        val seeder = DefaultCategorySeeder(
+            gate, categories, isAuthenticated = { false }, sync = { false }, accountHasHistory = { false }
+        )
         List(3) { launch { seeder.seedIfNeeded() } }.forEach { it.join() }
         assertEquals(9, categories.inserted.size)
         assertEquals(9, categories.inserted.map { it.id }.toSet().size)

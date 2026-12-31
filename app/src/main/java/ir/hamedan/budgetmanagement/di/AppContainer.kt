@@ -110,7 +110,8 @@ class AppContainer(context: Context) {
             gate = syncGate,
             categoryRepository = categoryRepository,
             isAuthenticated = { authSessionStore.isAuthenticated() },
-            sync = { syncEngine.sync() }
+            sync = { syncEngine.sync() is SyncEngine.SyncResult.Success },
+            accountHasHistory = { (database.syncStateDao().get()?.lastServerRevision ?: 0L) > 0L }
         )
     }
 

@@ -48,8 +48,8 @@ class BudgetApp : Application() {
         if (container.authRepository.isAuthenticated() && !container.appUpdateManager.isBlocked()) {
             CoroutineScope(Dispatchers.IO).launch {
                 runCatching {
+                    // Synchronizes first, then seeds only a brand-new account.
                     seedDefaultCategoriesIfNeeded()
-                    container.syncEngine.sync()
                 }.onFailure { e ->
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     // Offline or a transient server problem is normal at startup; the periodic sync retries.
@@ -96,7 +96,7 @@ class BudgetApp : Application() {
         }
     }
 
-    /** Creates missing built-in categories, after pulling the account's own data. */
+    /** Pulls the account's data, then creates the built-in categories if it never had any. */
     suspend fun seedDefaultCategoriesIfNeeded() = withContext(Dispatchers.IO) {
         container.defaultCategorySeeder.seedIfNeeded()
         // Guests never synchronize, so the duplicate-category repair also runs here.

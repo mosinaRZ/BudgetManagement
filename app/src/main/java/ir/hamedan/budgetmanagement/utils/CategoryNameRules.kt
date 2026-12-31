@@ -24,6 +24,17 @@ object CategoryNameRules {
             .replace(Regex("\\s+"), " ")
             .lowercase()
 
+    /**
+     * The title to store after editing. The form shows a built-in category by its localized
+     * name, so leaving that untouched must keep the key (and with it both translations).
+     */
+    fun editedTitle(storedTitle: String, input: String, isPersian: Boolean): String {
+        val typed = input.trim()
+        val unchanged = typed == storedTitle.trim() ||
+                typed == StringMapper.getCategoryName(storedTitle, isPersian)
+        return if (unchanged) storedTitle else typed
+    }
+
     fun isDuplicate(
         candidate: String,
         existing: List<CategoryEntity>,

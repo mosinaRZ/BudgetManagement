@@ -27,6 +27,9 @@ class FakeCategoryRepository(vararg initial: CategoryEntity) : CategoryRepositor
         inserted += category
     }
 
+    override suspend fun insertCategories(categories: List<CategoryEntity>) =
+        categories.forEach { insertCategory(it) }
+
     override suspend fun updateCategory(category: CategoryEntity, newTitle: String, newEmoji: String) = Unit
     override fun getCategoriesByExpenseStatus(isExpense: Boolean): Flow<List<CategoryEntity>> = flowOf(emptyList())
     override suspend fun getTransactionCount(categoryId: String) = 0

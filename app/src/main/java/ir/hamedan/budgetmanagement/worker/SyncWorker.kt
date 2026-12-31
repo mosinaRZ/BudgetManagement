@@ -25,6 +25,8 @@ class SyncWorker(
                 SyncEngine.SyncResult.ReauthenticationRequired -> Result.success()
                 is SyncEngine.SyncResult.Incomplete -> resumeLater(result.retryAfterMs)
                 is SyncEngine.SyncResult.Success -> {
+                    // A new account whose first sync failed gets its categories now.
+                    app.container.defaultCategorySeeder.seedAfterSync()
                     // Device alerts are best-effort and must never change the sync outcome.
                     runCatching {
                         withContext(Dispatchers.IO) { DeviceSecurityNotifier.pollAndNotify(applicationContext) }
