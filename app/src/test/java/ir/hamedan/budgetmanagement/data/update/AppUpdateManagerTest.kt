@@ -149,4 +149,29 @@ class AppUpdateManagerTest {
         manager.refresh()
         manager.awaitStartupCheck() // must not hang
     }
+
+    @Test
+    fun newerVersion_isOfferedWithoutBlocking_andLaterPostponesIt() {
+        store.save(policy(min = "1.0.0", latest = "1.3.0"))
+        val first = manager("1.2.0")
+        assertThat(first.isBlocked()).isFalse()
+        assertThat(first.state.value.available?.latestVersion).isEqualTo("1.3.0")
+
+        first.postponeUpdate()
+        assertThat(manager("1.2.0").state.value.available).isNull()
+
+        now += 4 * 24 * 60 * 60_000L
+        assertThat(manager("1.2.0").state.value.available).isNotNull()
+    }
+
+    @Test
+    fun skippedVersion_staysHidden_untilANewerOne() {
+        store.save(policy(min = null, latest = "1.3.0"))
+        manager("1.2.0").skipUpdate()
+        now += 365 * 24 * 60 * 60_000L
+        assertThat(manager("1.2.0").state.value.available).isNull()
+
+        store.save(policy(min = null, latest = "1.4.0"))
+        assertThat(manager("1.2.0").state.value.available).isNotNull()
+    }
 }

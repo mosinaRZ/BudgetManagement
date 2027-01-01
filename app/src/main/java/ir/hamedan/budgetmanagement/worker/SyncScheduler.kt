@@ -6,12 +6,23 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
 class SyncScheduler(context: Context) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
 
     private val constraints = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -26,11 +37,14 @@ class SyncScheduler(context: Context) {
                 TimeUnit.SECONDS
             )
             .build()
-        workManager.enqueueUniqueWork(
-            UNIQUE_ONE_TIME,
-            ExistingWorkPolicy.KEEP,
-            request
-        )
+        // KEEP alone let a sync that was backing off (up to hours) swallow every new request.
+        scope.launch {
+            lock.withLock {
+                val infos = runCatching { workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_ONE_TIME).first() }
+                    .getOrDefault(emptyList())
+                workManager.enqueueUniqueWork(UNIQUE_ONE_TIME, policyFor(infos.map { it.state to it.runAttemptCount }), request)
+            }
+        }
     }
 
     /** Continues a sync the server asked to wait for. */
@@ -48,12 +62,23 @@ class SyncScheduler(context: Context) {
             .build()
         workManager.enqueueUniquePeriodicWork(
             UNIQUE_PERIODIC,
-            ExistingPeriodicWorkPolicy.KEEP,
+            ExistingPeriodicWorkPolicy.UPDATE,
             request
         )
     }
 
     companion object {
+        /**
+         * Waiting for a retry: start over now. Running: queue one follow-up, because the run may
+         * already be past the change that asked for this sync. Otherwise one request is enough.
+         */
+        internal fun policyFor(unique: List<Pair<WorkInfo.State, Int>>): ExistingWorkPolicy = when {
+            unique.any { it.first == WorkInfo.State.ENQUEUED && it.second > 0 } -> ExistingWorkPolicy.REPLACE
+            unique.any { it.first == WorkInfo.State.BLOCKED } -> ExistingWorkPolicy.KEEP
+            unique.any { it.first == WorkInfo.State.RUNNING } -> ExistingWorkPolicy.APPEND_OR_REPLACE
+            else -> ExistingWorkPolicy.KEEP
+        }
+
         private const val UNIQUE_ONE_TIME = "account_sync_now"
         private const val UNIQUE_RESUME = "account_sync_resume"
         private const val UNIQUE_PERIODIC = "account_sync_periodic"

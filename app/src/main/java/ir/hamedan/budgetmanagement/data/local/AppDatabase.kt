@@ -51,7 +51,7 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         SyncStateEntity::class,
         ir.hamedan.budgetmanagement.data.local.models.SyncIssueEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -97,6 +97,11 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) = Schema4.STATEMENTS.forEach(db::execSQL)
         }
 
+        /** v5: a saving goal carries its own automatic-deposit day and time (additive only). */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) = Schema5.STATEMENTS.forEach(db::execSQL)
+        }
+
         /** v2 removed the device-local bank-SMS inbox; its table is dropped, nothing else changes. */
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -135,7 +140,7 @@ abstract class AppDatabase : RoomDatabase() {
                 DATABASE_NAME
             )
                 .openHelperFactory(factory)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
         }
 

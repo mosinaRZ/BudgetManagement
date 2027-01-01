@@ -20,6 +20,10 @@ interface DebtPaymentDao {
     @Query("SELECT * FROM debt_payments WHERE debtCreditId = :debtCreditId ORDER BY createdAt ASC, id ASC")
     suspend fun getByDebtCreditId(debtCreditId: String): List<DebtPaymentEntity>
 
+    /** Payment history of one record, oldest first, kept up to date. */
+    @Query("SELECT * FROM debt_payments WHERE debtCreditId = :debtCreditId ORDER BY createdAt ASC, id ASC")
+    fun observeByDebtCreditId(debtCreditId: String): kotlinx.coroutines.flow.Flow<List<DebtPaymentEntity>>
+
     @Query("DELETE FROM debt_payments")
     suspend fun clearAll(): Int
 

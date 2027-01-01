@@ -48,7 +48,7 @@ class MonthlyGoalDepositWorker(
                 continue
             }
             val due = result.dueDate ?: continue
-            val period = GoalSchedule.period(due)
+            val period = GoalSchedule.period(due, goal.depositDay)
             when (result.status) {
                 MoneyLedger.AutoDeposit.INSUFFICIENT_BALANCE -> notifyQuietly {
                     NotificationHelper.sendAndAwait(
@@ -78,6 +78,21 @@ class MonthlyGoalDepositWorker(
             }
         }
 
+        // Arm the alarm for the following deposit (after this run the goals carry new timestamps).
+        try {
+            val goals = app.container.savingGoalRepository.getAllGoals().first()
+            val zone = java.time.ZoneId.systemDefault()
+            val now = java.time.Instant.now()
+            // Waiting deposits are left to the daily run, so a low balance cannot cause a loop.
+            GoalDepositScheduler.schedule(context, goals.filter { goal ->
+                GoalSchedule.nextDue(goal, now, zone)?.atZone(zone)?.toInstant()?.isAfter(now) == true
+            })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not schedule the next goal deposit", e)
+        }
+
         return if (failed) Result.retry() else Result.success()
     }
 
@@ -91,17 +106,6 @@ class MonthlyGoalDepositWorker(
         }
     }
 
-    /**
-     * Returns the single canonical SAVING_GOAL category.
-     *
-     * - If one or more rows with this key exist (e.g. legacy duplicates), the canonical
-     *   one is chosen deterministically (stable id first, then oldest), so every caller
-     *   agrees on the same row.
-     * - If none exists, it is created with the SAME stable id that
-     *   BudgetApp.seedDefaultCategoriesIfNeeded() uses. The insert is a REPLACE on that
-     *   id, so it converges with seeding and with other devices instead of creating a
-     *   second category with a random UUID (the cause of the duplicated "قلک" category).
-     */
     private companion object {
         const val TAG = "MonthlyGoalDepositWorker"
     }

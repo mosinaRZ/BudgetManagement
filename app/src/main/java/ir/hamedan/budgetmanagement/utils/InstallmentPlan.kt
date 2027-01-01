@@ -62,7 +62,7 @@ object InstallmentPlan {
         Math.toIntExact(amount / monthly + if (amount % monthly == 0L) 0L else 1L)
 
     /** Calendar months from [from] to [to], counted in the calendar of [dueDay]. */
-    private fun monthsBetween(dueDay: Int, from: LocalDate, to: LocalDate): Int {
+    internal fun monthsBetween(dueDay: Int, from: LocalDate, to: LocalDate): Int {
         fun index(date: LocalDate): Int =
             if (DueDay.isJalali(dueDay)) DateUtils.toJalali(date).let { it.first * 12 + it.second }
             else date.year * 12 + date.monthValue

@@ -20,6 +20,8 @@ class ProfileOccasionWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as BudgetApp
         if (!app.container.authRepository.isAuthenticated()) return Result.success()
+        // No greetings at night; a later run the same day delivers them.
+        if (java.time.LocalTime.now().hour !in 8..21) return Result.success()
 
         // Occasion greetings are optional: a failure is logged and the next daily run simply tries again.
         return try {

@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.data.local.models
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -52,5 +53,23 @@ data class SavingGoalEntity(
     /**
      * Last modification time.
      */
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+
+    /**
+     * Day of month of the automatic deposit, encoded like a debt's due day (see
+     * [ir.hamedan.budgetmanagement.utils.DueDay]: 1..31 Gregorian, 101..131 Jalali).
+     *
+     * 0 means no schedule was ever chosen: the goal keeps the behaviour of releases up to 1.2.1
+     * (the Gregorian day of month on which it was created).
+     */
+    @ColumnInfo(defaultValue = "0")
+    val depositDay: Int = 0,
+
+    /** Local time of day of the automatic deposit, in minutes after midnight (0..1439). */
+    @ColumnInfo(defaultValue = "0")
+    val depositMinute: Int = 0,
+
+    /** When the schedule was chosen; due dates before this moment are never executed. */
+    @ColumnInfo(defaultValue = "0")
+    val depositScheduledAt: Long = 0L
 )

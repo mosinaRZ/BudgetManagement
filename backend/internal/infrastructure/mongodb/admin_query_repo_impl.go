@@ -97,6 +97,21 @@ func (r *adminQueryRepo) userQuery(ctx context.Context, f repository.AdminUserFi
 		}
 		and = append(and, bson.M{"$or": or})
 	}
+	switch f.Gender {
+	case "":
+	case "unknown":
+		and = append(and, bson.M{"gender": bson.M{"$nin": []entity.Gender{entity.GenderMale, entity.GenderFemale, entity.GenderPreferNotToSay}}})
+	default:
+		q["gender"] = f.Gender
+	}
+	now := time.Now().UTC()
+	if after, upTo, ok := entity.BirthRange(f.AgeGroup, now); ok {
+		and = append(and, bson.M{"birthDate": bson.M{"$gt": after, "$lte": upTo}})
+	} else if f.AgeGroup == "unknown" {
+		// Missing, in the future or impossibly old: everything outside the known range.
+		oldest := now.AddDate(-121, 0, 0).Format("2006-01-02")
+		and = append(and, bson.M{"birthDate": bson.M{"$not": bson.M{"$gt": oldest, "$lte": now.Format("2006-01-02")}}})
+	}
 	if f.Presence == "online" || f.Presence == "offline" {
 		ids, err := r.onlineUserIDs(ctx, f.OnlineWindow)
 		if err != nil {
@@ -304,6 +319,41 @@ func (r *adminQueryRepo) Labels(ctx context.Context, ids []string) (map[string]s
 	return out, cur.Err()
 }
 
+// demographics counts gender and age buckets; only those two fields are read.
+func (r *adminQueryRepo) demographics(ctx context.Context, o *repository.AdminOverview, now time.Time) error {
+	cur, err := r.db.Collection(usersCollectionName).Find(ctx, bson.M{"isDeleted": bson.M{"$ne": true}},
+		options.Find().SetProjection(bson.M{"_id": 0, "gender": 1, "birthDate": 1}))
+	if err != nil {
+		return apperror.ErrInternal("failed to read demographics", err)
+	}
+	defer cur.Close(ctx)
+	genders, ages := map[string]int64{}, map[string]int64{}
+	for cur.Next(ctx) {
+		var d struct {
+			Gender    entity.Gender `bson:"gender"`
+			BirthDate string        `bson:"birthDate"`
+		}
+		if err := cur.Decode(&d); err != nil {
+			return apperror.ErrInternal("failed to decode demographics", err)
+		}
+		if !d.Gender.Valid() {
+			d.Gender = "unknown"
+		}
+		genders[string(d.Gender)]++
+		ages[entity.AgeGroup(d.BirthDate, now)]++
+	}
+	for _, k := range []string{"male", "female", "prefer_not_to_say", "unknown"} {
+		o.Genders = append(o.Genders, repository.Bucket{Key: k, Count: genders[k]})
+	}
+	for _, k := range entity.AgeGroupKeys {
+		o.AgeGroups = append(o.AgeGroups, repository.Bucket{Key: k, Count: ages[k]})
+	}
+	if err := cur.Err(); err != nil {
+		return apperror.ErrInternal("failed to read demographics", err)
+	}
+	return nil
+}
+
 func tzString(min int) string {
 	if min < -720 {
 		min = -720
@@ -415,6 +465,19 @@ func (r *adminQueryRepo) Overview(ctx context.Context, from, to time.Time, tzOff
 		stage("$limit", 8),
 	}); err != nil {
 		return o, err
+	}
+
+	if err := r.demographics(ctx, &o, now); err != nil {
+		return o, err
+	}
+	for window, target := range map[time.Duration]*int64{
+		24 * time.Hour: &o.ActiveDay, 7 * 24 * time.Hour: &o.ActiveWeek, 30 * 24 * time.Hour: &o.ActiveMonth,
+	} {
+		ids, err := r.onlineUserIDs(ctx, window)
+		if err != nil {
+			return o, err
+		}
+		*target = int64(len(ids))
 	}
 
 	// Sync totals come from the per-account counters that are kept up to date on every push.

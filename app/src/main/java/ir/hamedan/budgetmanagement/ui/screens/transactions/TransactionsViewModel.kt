@@ -74,6 +74,10 @@ class TransactionViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    /** Whether anything at all is recorded, regardless of the active search and filters. */
+    private val _hasAnyTransaction = MutableStateFlow(false)
+    val hasAnyTransaction: StateFlow<Boolean> = _hasAnyTransaction
+
     private val _errorMessage = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val errorMessage: SharedFlow<String> = _errorMessage.asSharedFlow()
 
@@ -118,7 +122,10 @@ class TransactionViewModel(
                 _errorMessage.tryEmit(ErrorMessages.of(e, isPersian))
                 emit(emptyList())
             }
-            .onEach { _isLoading.value = false },
+            .onEach {
+                _hasAnyTransaction.value = it.isNotEmpty()
+                _isLoading.value = false
+            },
         searchQuery,
         filterState
     ) { transactions, query, filter ->

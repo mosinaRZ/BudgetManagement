@@ -71,6 +71,8 @@ object BackupCodec {
                     .put("currentAmount", it.currentAmount).put("monthlyAmount", it.monthlyAmount)
                     .put("icon", it.icon).put("lastAutoDepositTimestamp", it.lastAutoDepositTimestamp)
                     .put("createdAt", it.createdAt).put("updatedAt", it.updatedAt)
+                    .put("depositDay", it.depositDay).put("depositMinute", it.depositMinute)
+                    .put("depositScheduledAt", it.depositScheduledAt)
             })
             .put("savingGoalOperations", array(content.savingGoalOperations) {
                 JSONObject().put("id", it.id).put("goalId", it.goalId).put("deltaAmount", it.deltaAmount)
@@ -138,7 +140,9 @@ object BackupCodec {
                         targetAmount = it.getLong("targetAmount"), currentAmount = it.optLong("currentAmount", 0L),
                         monthlyAmount = it.optLong("monthlyAmount", 0L), icon = IconRepair.repair(it.optString("icon", "🎯")),
                         lastAutoDepositTimestamp = it.optLong("lastAutoDepositTimestamp", 0L),
-                        createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt")
+                        createdAt = it.getLong("createdAt"), updatedAt = it.getLong("updatedAt"),
+                        depositDay = it.optInt("depositDay", 0), depositMinute = it.optInt("depositMinute", 0),
+                        depositScheduledAt = it.optLong("depositScheduledAt", 0L)
                     )
                 },
                 savingGoalOperations = list(root, "savingGoalOperations") {

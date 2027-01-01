@@ -409,7 +409,6 @@
     <string name="saving_goals_are_you_sure_you_want">آیا از حذف قلک «%1$s» اطمینان دارید؟</string>
     <string name="saving_goals_hold_to_delete">حذف</string>
     <string name="saving_goals_monthly">مبلغ ماهانه: %1$s %2$s</string>
-    <string name="saving_goals_monthly_deposit_day_of_each">روز واریز ماهانه: %2$s هر ماه (در ماه‌های کوتاه، روز آخر ماه)</string>
     <string name="saving_goals_deposit">واریز</string>
     <string name="saving_goals_withdraw">برداشت</string>
     <string name="saving_goals_confirm">تایید</string>
@@ -1112,7 +1111,6 @@
     <string name="goal_editor_edit_goal">ویرایش قلک</string>
     <string name="goal_editor_none">ندارد</string>
     <string name="goal_editor_saved_so_far">موجودی فعلی</string>
-    <string name="goal_editor_monthly_deposit_day_of_each">روز واریز ماهانه: %1$s هر ماه (در ماه‌های کوتاه، روز آخر ماه)</string>
     <string name="goal_editor_swipe_to_create">برای ساخت قلک بکشید</string>
     <string name="edit_transaction_couldn_t_save_the_changes">ذخیره‌ی تغییرات انجام نشد</string>
     <string name="edit_transaction_edit_transaction">ویرایش تراکنش</string>
@@ -1208,4 +1206,23 @@
     <string name="settings_biometric_enable_failed">فعال‌سازی ورود با اثر انگشت انجام نشد.</string>
     <string name="profile_session_not_found">نشست کاربر پیدا نشد.</string>
     <string name="categories_name_in_use">این نام دسته‌بندی قبلاً استفاده شده است. نام دیگری انتخاب کنید.</string>
+    <string name="debt_list_net_positive">در مجموع طلبکاری</string>
+    <string name="debt_list_net_negative">در مجموع بدهکاری</string>
+    <string name="debt_list_net_even">حساب‌ها برابر است</string>
+    <string name="debt_list_i_owe">بدهی من</string>
+    <string name="debt_list_owed_to_me">طلب من</string>
+    <string name="debt_list_all">همه</string>
+    <string name="debt_list_debts">بدهی‌ها</string>
+    <string name="debt_list_credits">طلب‌ها</string>
+    <string name="debt_list_settled">تسویه‌شده‌ها (%1$s)</string>
+    <string name="debt_list_more">گزینه‌های بیشتر</string>
+    <string name="debt_list_paid_of">%1$s از %2$s تسویه شده</string>
+    <string name="debt_list_search">جست‌وجوی نام</string>
+    <string name="debt_list_no_match">موردی پیدا نشد</string>
+    <string name="update_optional_title">آپدیت جدید رسید!</string>
+    <string name="update_optional_message">نسخه‌ی تازه‌ی برنامه آماده‌ست. هر وقت فرصت داشتی نصبش کن.</string>
+    <string name="update_optional_now">به‌روزرسانی</string>
+    <string name="update_optional_later">بعداً</string>
+    <string name="update_optional_skip">برای این نسخه یادآوری نکن</string>
+    <string name="update_optional_failed">فروشگاه باز نشد.</string>
 </resources>

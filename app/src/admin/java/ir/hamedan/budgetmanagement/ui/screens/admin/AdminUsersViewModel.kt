@@ -91,6 +91,22 @@ class AdminUsersViewModel(
     fun setStatus(status: String) = applyFilter { it.copy(status = status) }
     fun setPresence(presence: String) = applyFilter { it.copy(presence = presence) }
     fun setSort(sort: String) = applyFilter { it.copy(sort = sort) }
+    fun setGender(gender: String) = applyFilter { it.copy(gender = gender) }
+    fun setAgeGroup(group: String) = applyFilter { it.copy(ageGroup = group) }
+
+    /** Every user matching the current filters, up to [EXPORT_PAGES] pages of 100. Blocking. */
+    fun usersForExport(): List<AdminApi.AdminUser> {
+        val base = state.value.query.copy(limit = 100)
+        val all = mutableListOf<AdminApi.AdminUser>()
+        for (page in 0 until EXPORT_PAGES) {
+            val result = adminApi.listUsers(base.copy(offset = page * 100))
+            all += result.users
+            if (result.users.isEmpty() || all.size >= result.total) break
+        }
+        return all.distinctBy { it.id }
+    }
+
+    private companion object { const val EXPORT_PAGES = 30 }
     fun clearFilters() {
         searchInput.value = ""
         _state.update { it.copy(query = AdminApi.UserQuery()) }

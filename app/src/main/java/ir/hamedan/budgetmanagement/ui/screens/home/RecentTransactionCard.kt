@@ -33,6 +33,7 @@ import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.ui.components.appSkeletonShimmer
 import ir.hamedan.budgetmanagement.utils.DateUtils
+import ir.hamedan.budgetmanagement.utils.DebtDueReminders
 import ir.hamedan.budgetmanagement.utils.DueDay
 import ir.hamedan.budgetmanagement.utils.SystemTransactionText
 import androidx.compose.foundation.layout.Box
@@ -242,9 +243,11 @@ fun RecentTransactionSkeletonItem() {
  */
 internal fun daysUntilDue(item: DebtCreditEntity): Int {
     if (item.isMonthly && DueDay.isValid(item.dueDay)) {
-        // Follows the calendar the installment day was saved in (Jalali or Gregorian).
+        // Follows the calendar the installment day was saved in (Jalali or Gregorian), and skips
+        // installments that were paid ahead of time.
         val today = java.time.LocalDate.now()
-        return java.time.temporal.ChronoUnit.DAYS.between(today, DueDay.nextDueDate(item.dueDay, today)).toInt()
+        val next = DebtDueReminders.nextDueDate(item, today) ?: DueDay.nextDueDate(item.dueDay, today)
+        return java.time.temporal.ChronoUnit.DAYS.between(today, next).toInt()
     }
     fun Calendar.clearTime(): Calendar = apply {
         set(Calendar.HOUR_OF_DAY, 0)

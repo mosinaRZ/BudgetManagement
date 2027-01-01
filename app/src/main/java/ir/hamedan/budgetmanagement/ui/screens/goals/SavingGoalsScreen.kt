@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.local.models.SavingGoalEntity
+import ir.hamedan.budgetmanagement.domain.ledger.GoalSchedule
+import ir.hamedan.budgetmanagement.utils.DueDay
 import ir.hamedan.budgetmanagement.data.preferences.CurrencySharedPreferences
 import ir.hamedan.budgetmanagement.di.appViewModel
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
@@ -820,15 +822,7 @@ fun SavingGoalItemCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                val scheduledDay = remember(goal.createdAt) {
-                    java.util.Calendar.getInstance().apply { timeInMillis = goal.createdAt }
-                        .get(java.util.Calendar.DAY_OF_MONTH)
-                }
-                Text(
-                    text = resources.getString(R.string.saving_goals_monthly_deposit_day_of_each, scheduledDay, numberFormatter.format(scheduledDay)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
+                GoalScheduleLines(goal, isPersian)
             }
 
             Row(
@@ -857,6 +851,45 @@ fun SavingGoalItemCard(
                 }
             }
         }
+    }
+}
+
+/** Day and time of the automatic deposit, and when the next one happens. */
+@Composable
+private fun GoalScheduleLines(goal: SavingGoalEntity, isPersian: Boolean) {
+    val resources = LocalResources.current
+    val zone = java.time.ZoneId.systemDefault()
+    val now = java.time.Instant.now()
+    val next = GoalSchedule.nextDue(goal, now, zone)
+    val summary = if (GoalSchedule.hasExplicitSchedule(goal)) {
+        resources.getString(
+            if (DueDay.isJalali(goal.depositDay)) R.string.goal_schedule_summary_jalali
+            else R.string.goal_schedule_summary_gregorian,
+            localDigits(DueDay.dayOf(goal.depositDay).toString(), isPersian),
+            formatDepositTime(goal.depositMinute, isPersian)
+        )
+    } else {
+        resources.getString(
+            R.string.goal_schedule_legacy,
+            localDigits(creationDate(goal).dayOfMonth.toString(), isPersian)
+        )
+    }
+    Text(
+        text = resources.getString(R.string.goal_schedule_card, summary),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.secondary
+    )
+    if (next != null) {
+        Text(
+            // A moment in the past is still waiting, usually for enough balance.
+            text = if (!next.atZone(zone).toInstant().isAfter(now)) {
+                resources.getString(R.string.goal_schedule_waiting)
+            } else {
+                resources.getString(R.string.goal_schedule_next, formatScheduleDate(next, isPersian))
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

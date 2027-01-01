@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.home
 
+import ir.hamedan.budgetmanagement.utils.InstallmentSchedule
+import java.time.ZoneId
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 
@@ -78,6 +80,8 @@ internal fun DueDateReminderDialog(
     val paidPercent = (paidFraction * 100).toInt()
 
     val daysLeft = daysUntilDue(item)
+    // For a plan the dialog is about one installment, not the whole record.
+    val installment = InstallmentSchedule.of(item)?.next
     val isOverdue = daysLeft < 0
     val isToday = daysLeft == 0
 
@@ -289,8 +293,21 @@ internal fun DueDateReminderDialog(
                         ) {
                             DueReminderInfoRow(
                                 label = resources.getString(R.string.home_due_date),
-                                value = DateUtils.formatTimestamp(item.dueDateMillis, isPersian)
+                                value = DateUtils.formatTimestamp(
+                                    installment?.dueDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()
+                                        ?.toEpochMilli() ?: item.dueDateMillis,
+                                    isPersian
+                                )
                             )
+                            if (installment != null) {
+                                DueReminderInfoRow(
+                                    label = resources.getString(
+                                        R.string.installment_number,
+                                        numberFormatter.format(installment.number.toLong())
+                                    ),
+                                    value = "${numberFormatter.format(installment.remaining * curr)} $currencyText"
+                                )
+                            }
                             val noteText = item.note
                             if (!noteText.isNullOrBlank()) {
                                 DueReminderInfoRow(
@@ -303,29 +320,40 @@ internal fun DueDateReminderDialog(
                         Spacer(Modifier.height(20.dp))
 
                         SwipeToConfirmButton(
-                            text = if (isDebt) (resources.getString(R.string.home_swipe_to_confirm_payment)) else (resources.getString(R.string.home_swipe_to_confirm_receipt)),
+                            text = when {
+                                installment != null -> resources.getString(
+                                    R.string.installment_swipe_reminder,
+                                    numberFormatter.format(installment.number.toLong())
+                                )
+                                isDebt -> resources.getString(R.string.home_swipe_to_confirm_payment)
+                                else -> resources.getString(R.string.home_swipe_to_confirm_receipt)
+                            },
                             isPersian = isPersian,
                             resetTrigger = false,
                             onConfirm = onMarkAsPaid,
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Spacer(Modifier.height(10.dp))
+                        // The stored date of a plan is its last installment, so "change due date"
+                        // would silently rewrite the plan; it is offered for one-time records only.
+                        if (installment == null) {
+                            Spacer(Modifier.height(10.dp))
 
-                        OutlinedButton(
-                            onClick = onChangeDueDate,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(text = "📅", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = resources.getString(R.string.home_change_due_date),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            OutlinedButton(
+                                onClick = onChangeDueDate,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(text = "📅", style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = resources.getString(R.string.home_change_due_date),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
 
                         TextButton(

@@ -34,7 +34,17 @@ class AppUpdateStore(context: Context) {
         if (prefs.contains(KEY_REJECTED_VERSION)) prefs.edit().remove(KEY_REJECTED_VERSION).apply()
     }
 
+    /** True while the optional prompt for [version] is postponed. A newer version is not. */
+    fun isPostponed(version: String, now: Long): Boolean =
+        prefs.getString(KEY_LATER_VERSION, null) == version && now < prefs.getLong(KEY_LATER_UNTIL, 0L)
+
+    fun postpone(version: String, until: Long) {
+        prefs.edit().putString(KEY_LATER_VERSION, version).putLong(KEY_LATER_UNTIL, until).apply()
+    }
+
     private companion object {
+        const val KEY_LATER_VERSION = "later_version"
+        const val KEY_LATER_UNTIL = "later_until"
         const val PREFS_NAME = "app_update_policy"
         const val KEY_POLICY = "policy"
         const val KEY_REJECTED_VERSION = "rejected_version"

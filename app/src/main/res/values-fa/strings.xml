@@ -64,7 +64,6 @@
     <string name="sync_conflict_deleted_here">شما آن را حذف کرده بودید</string>
     <string name="sync_use_mine">نسخه‌ی من</string>
     <string name="sync_keep_current">نسخه‌ی فعلی</string>
-    <string name="goal_monthly_calendar_hint">بر اساس ماه میلادی و در همان روزی از ماه که قلک ساخته شده است.</string>
     <string name="restore_title">در حال بازیابی اطلاعات شما</string>
     <string name="restore_received">%1$d رکورد دریافت شد</string>
     <string name="restore_progress">%1$d از %2$d رکورد</string>

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import ir.hamedan.budgetmanagement.domain.ledger.DepositSchedule
 import ir.hamedan.budgetmanagement.domain.ledger.GoalSnapshot
 import ir.hamedan.budgetmanagement.domain.ledger.LedgerException
 import ir.hamedan.budgetmanagement.domain.ledger.LedgerText
@@ -56,6 +57,7 @@ class SavingGoalsViewModel(
         targetAmount: Long,
         monthlyAmount: Long,
         icon: String,
+        schedule: DepositSchedule? = null,
         onResult: (Boolean) -> Unit = {}
     ) {
         viewModelScope.launch(Dispatchers.IO + errorHandler) {
@@ -73,7 +75,7 @@ class SavingGoalsViewModel(
                 onResult(false)
                 return@launch
             }
-            runCatching { useCase.create(normalizedTitle, targetAmount, monthlyAmount, icon) }
+            runCatching { useCase.create(normalizedTitle, targetAmount, monthlyAmount, icon, schedule) }
                 .onSuccess {
                     onResult(true)
                     environment.notify(

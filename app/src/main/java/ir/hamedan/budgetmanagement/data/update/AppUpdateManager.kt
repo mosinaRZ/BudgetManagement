@@ -39,7 +39,12 @@ class AppUpdateManager(
         val updateUrls: Map<String, String>
     )
 
-    data class State(val blocked: Requirement? = null, val checking: Boolean = false)
+    /** [available] is a newer, optional version; it is never set while [blocked] is. */
+    data class State(
+        val blocked: Requirement? = null,
+        val checking: Boolean = false,
+        val available: Requirement? = null
+    )
 
     private val installed: AppVersion? = AppVersion.parse(installedVersionName)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -47,7 +52,7 @@ class AppUpdateManager(
     private val startupCheckDone = CompletableDeferred<Unit>()
     private var lastAttemptAt = 0L
 
-    private val _state = MutableStateFlow(State(blocked = evaluate()))
+    private val _state = MutableStateFlow(newState())
     val state: StateFlow<State> = _state.asStateFlow()
 
     fun isBlocked(): Boolean = _state.value.blocked != null
@@ -80,7 +85,7 @@ class AppUpdateManager(
                 val current = installed
                 // The server now says this build is fine: forget an earlier 426.
                 if (current != null && minimum != null && current >= minimum) store.clearRejected()
-                _state.value = State(blocked = evaluate())
+                _state.value = newState()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -97,9 +102,35 @@ class AppUpdateManager(
     fun onServerRejectedVersion() {
         if (store.rejectedVersion() == installedVersionName && isBlocked()) return
         store.markRejected(installedVersionName)
-        _state.update { it.copy(blocked = evaluate()) }
+        _state.update { it.copy(blocked = evaluate(), available = null) }
         // Fetch the store links (and the latest version) for the screen.
         scope.launch { refresh(force = true) }
+    }
+
+    /** "Later": ask again in a few days, or right away if a newer version appears. */
+    fun postponeUpdate() = postpone(clock() + LATER_MS)
+
+    /** "Don't remind me about this version". */
+    fun skipUpdate() = postpone(Long.MAX_VALUE)
+
+    private fun postpone(until: Long) {
+        val version = _state.value.available?.latestVersion ?: return
+        store.postpone(version, until)
+        _state.update { it.copy(available = null) }
+    }
+
+    private fun newState(): State {
+        val blocked = evaluate()
+        return State(blocked = blocked, available = if (blocked == null) optionalUpdate() else null)
+    }
+
+    private fun optionalUpdate(): Requirement? {
+        val policy = store.policy() ?: return null
+        val version = policy.latestVersion ?: return null
+        val latest = AppVersion.parse(version) ?: return null
+        val current = installed ?: return null
+        if (current >= latest || store.isPostponed(version, clock())) return null
+        return Requirement(installedVersionName, policy.minVersion, version, policy.updateUrls)
     }
 
     private fun evaluate(): Requirement? {
@@ -119,6 +150,7 @@ class AppUpdateManager(
 
     private companion object {
         const val STARTUP_WAIT_MS = 5_000L
+        const val LATER_MS = 3 * 24 * 60 * 60_000L
         const val REFRESH_INTERVAL_MS = 10 * 60_000L
         const val BLOCKED_REFRESH_INTERVAL_MS = 30_000L
     }

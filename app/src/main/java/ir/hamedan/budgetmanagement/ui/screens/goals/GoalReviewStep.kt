@@ -3,7 +3,6 @@ package ir.hamedan.budgetmanagement.ui.screens.goals
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.R
-import ir.hamedan.budgetmanagement.utils.localized
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -46,7 +45,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -65,7 +63,7 @@ import ir.hamedan.budgetmanagement.ui.screens.add.amountInWords
 import ir.hamedan.budgetmanagement.ui.screens.add.appendDigits
 import ir.hamedan.budgetmanagement.ui.screens.add.formatNumber
 import ir.hamedan.budgetmanagement.ui.screens.add.unitLabel
-import java.util.Calendar
+import ir.hamedan.budgetmanagement.utils.DueDay
 import kotlin.math.ceil
 
 // -----------------------------------------------------------------------------
@@ -274,10 +272,6 @@ internal fun GoalAmountStep(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val monthlyCalendarHint = remember(context, isPersian) {
-                context.localized().getString(ir.hamedan.budgetmanagement.R.string.goal_monthly_calendar_hint)
-            }
             GoalAmountHero(
                 raw = rawValue,
                 accent = accent,
@@ -285,8 +279,10 @@ internal fun GoalAmountStep(
                 isPersian = isPersian,
                 note = when {
                     showTargetError -> resources.getString(R.string.goal_editor_enter_the_target_amount_first)
-                    !isTarget && months > 0 -> estimateText(resources, months, isPersian) + "\n" + monthlyCalendarHint
-                    !isTarget -> resources.getString(R.string.goal_editor_this_amount_moves_from_your) + "\n" + monthlyCalendarHint
+                    !isTarget && months > 0 -> estimateText(resources, months, isPersian) + "\n" +
+                        resources.getString(R.string.goal_schedule_next_step_hint)
+                    !isTarget -> resources.getString(R.string.goal_editor_this_amount_moves_from_your) + "\n" +
+                        resources.getString(R.string.goal_schedule_next_step_hint)
 
                     else -> null
                 },
@@ -544,6 +540,8 @@ internal fun GoalReviewStep(
     onEditIcon: () -> Unit,
     onEditTarget: () -> Unit,
     onEditMonthly: () -> Unit,
+    keepsLegacySchedule: Boolean,
+    onEditSchedule: () -> Unit,
     onConfirm: () -> Unit
 ) {
     val resources = LocalResources.current
@@ -551,12 +549,6 @@ internal fun GoalReviewStep(
     val words = amountInWords(form.targetValue, currencyUnit, isPersian)
     val iconLabel = GOAL_ICON_OPTIONS.firstOrNull { sameEmoji(it.emoji, form.icon) }?.label(resources).orEmpty()
     val unitFactor = if (currencyUnit == "IRR") 10L else 1L
-
-    // روز واریز ماهانه همان روزِ ساخت قلک است (مثل کارت قلک)؛ برای قلک جدید یعنی امروز.
-    val depositDay = remember(original?.createdAt) {
-        Calendar.getInstance().apply { if (original != null) timeInMillis = original.createdAt }
-            .get(Calendar.DAY_OF_MONTH)
-    }
 
     Column(
         modifier = Modifier
@@ -668,14 +660,39 @@ internal fun GoalReviewStep(
             }
 
             if (form.monthlyValue > 0L) {
-                Spacer(Modifier.height(10.dp))
-                val dayText = if (isPersian) formatNumber(depositDay.toLong(), true) else depositDay.toString()
-                Text(
-                    text = resources.getString(R.string.goal_editor_monthly_deposit_day_of_each, dayText),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.secondary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                // Day and time of the automatic deposit; tapping the row changes them.
+                val day = if (DueDay.isValid(form.depositDay)) form.depositDay else todayDepositDay(isPersian)
+                GoalReviewRow(
+                    label = resources.getString(R.string.goal_schedule_row),
+                    value = if (keepsLegacySchedule && original != null) {
+                        resources.getString(
+                            R.string.goal_schedule_legacy,
+                            localDigits(creationDate(original).dayOfMonth.toString(), isPersian)
+                        )
+                    } else {
+                        resources.getString(
+                            if (DueDay.isJalali(day)) R.string.goal_schedule_summary_jalali
+                            else R.string.goal_schedule_summary_gregorian,
+                            localDigits(DueDay.dayOf(day).toString(), isPersian),
+                            formatDepositTime(form.depositMinute, isPersian)
+                        )
+                    },
+                    onClick = onEditSchedule
                 )
+                if (!keepsLegacySchedule) {
+                    previewDeposit(original, day, form.depositMinute)?.let { first ->
+                        Text(
+                            text = resources.getString(
+                                R.string.goal_schedule_first_deposit,
+                                formatScheduleDate(first, isPersian),
+                                formatDepositTime(form.depositMinute, isPersian)
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.secondary,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
         }

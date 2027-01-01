@@ -145,6 +145,9 @@ type AdminKPIs struct {
 	LockedEvents     int64 `json:"locked_events"`
 	SyncRecords      int64 `json:"sync_records"`
 	SyncBytes        int64 `json:"sync_bytes"`
+	ActiveDay        int64 `json:"active_day"`
+	ActiveWeek       int64 `json:"active_week"`
+	ActiveMonth      int64 `json:"active_month"`
 }
 
 type AdminRisk struct {
@@ -164,6 +167,8 @@ type AdminAnalyticsResponse struct {
 	Heatmap          [][]int64               `json:"heatmap"`
 	EventTypes       []AdminBucket           `json:"event_types"`
 	Roles            []AdminBucket           `json:"roles"`
+	Genders          []AdminBucket           `json:"genders"`
+	AgeGroups        []AdminBucket           `json:"age_groups"`
 	Platforms        []AdminBucket           `json:"platforms"`
 	AppVersions      []AdminBucket           `json:"app_versions"`
 	SyncByDay        []AdminSyncDay          `json:"sync_by_day"`

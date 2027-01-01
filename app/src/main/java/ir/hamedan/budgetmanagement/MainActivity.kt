@@ -140,12 +140,16 @@ class MainActivity : FragmentActivity() {
         app.isAppInForeground = true
         // A real, user-visible launch: restart the inactivity-reminder cycle.
         ir.hamedan.budgetmanagement.data.preferences.AppUsagePreferences.markOpened(applicationContext)
+        // Catches up on anything the system delayed while the app was closed.
+        ir.hamedan.budgetmanagement.worker.ReminderWorkScheduler.runDue(applicationContext)
         AppNotificationManager.cancelAll(applicationContext)
     }
 
     override fun onStop() {
         val app = applicationContext as BudgetApp
         app.isAppInForeground = false
+        // A waiting deposit may be affordable after what was just recorded.
+        ir.hamedan.budgetmanagement.worker.ReminderWorkScheduler.runGoalDeposits(applicationContext)
         super.onStop()
     }
 
@@ -1205,6 +1209,8 @@ class MainActivity : FragmentActivity() {
                     ) {
                         composable<MainTabRoute.Home> {
                             HomeScreen(
+                                allowUpdatePrompt = !showPermissionSheet && !TourController.isRunning &&
+                                    OnboardingPreferences.isCompleted(context),
                                 onThemeToggle = onThemeToggle,
                                 onSeeAllTransactionsClick = {
                                     appNavController.navigate(MainTabRoute.Transactions) {
@@ -1325,7 +1331,8 @@ class MainActivity : FragmentActivity() {
                     // ===== یادآوری فعال‌سازی ورود با اثر انگشت (بعد از شیت مجوزها، با زمان‌بندی هوشمند) =====
                     BiometricReminderHost(
                         isPersian = isPersian,
-                        blockedByOtherSheet = showPermissionSheet || TourController.isRunning
+                        blockedByOtherSheet = showPermissionSheet || TourController.isRunning ||
+                            app.container.appUpdateManager.state.collectAsState().value.available != null
                     )
 
                     // ===== Bottom dock: nav bar + add button inside one opaque capsule =====

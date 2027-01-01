@@ -64,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.local.models.TransactionEntity
 import ir.hamedan.budgetmanagement.ui.components.AuroraBackground
+import ir.hamedan.budgetmanagement.ui.components.EmptyStateView
 import ir.hamedan.budgetmanagement.ui.components.SuccessBottomSheet
 import ir.hamedan.budgetmanagement.ui.components.SuccessSheetContent
 import ir.hamedan.budgetmanagement.ui.components.VoiceInputButton
@@ -114,6 +115,7 @@ fun TransactionsScreen(
     }
 
     val isLoadingLive by viewModel.isLoading.collectAsState(initial = false)
+    val hasAnyTransaction by viewModel.hasAnyTransaction.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val filterState by viewModel.filterState.collectAsState()
     val transactionsListLive by viewModel.filteredTransactions.collectAsState()
@@ -177,10 +179,9 @@ fun TransactionsScreen(
     val showDateHeaders = filterState.sortOrder == SortOrder.NEWEST ||
             filterState.sortOrder == SortOrder.OLDEST
 
-    val isTrulyEmpty = !isLoading && transactionsList.isEmpty() &&
-            searchQuery.isBlank() &&
-            !filterState.isCustomFilterActive &&
-            filterState.timeFilter == TimeFilter.ALL
+    // Decided by what is stored, not by the filtered list: like the analytics page, a user without
+    // any transaction sees only the first-transaction state, whatever filter was selected.
+    val isTrulyEmpty = !isLoading && !tourSample && !hasAnyTransaction
 
     val noSearchResults = !isLoading && searchQuery.isNotBlank() && transactionsList.isEmpty()
 
@@ -188,7 +189,11 @@ fun TransactionsScreen(
             searchQuery.isBlank() &&
             (filterState.isCustomFilterActive || filterState.timeFilter != TimeFilter.ALL)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         AuroraBackground()
 
         when {
@@ -198,50 +203,13 @@ fun TransactionsScreen(
             }
 
             isTrulyEmpty -> {
-                val emptyCardShape = RoundedCornerShape(24.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 170.dp, start = 24.dp, end = 24.dp)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), emptyCardShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), emptyCardShape)
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text(text = "💸", fontSize = 56.sp)
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = resources.getString(R.string.transactions_no_transactions_yet),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = resources.getString(R.string.transactions_start_tracking_your_finances_by),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(20.dp))
-                        Button(
-                            onClick = { onAddTransactionClick() },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = resources.getString(R.string.analytics_add_first_transaction),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
+                EmptyStateView(
+                    icon = Icons.Default.CompareArrows,
+                    title = resources.getString(R.string.transactions_no_transactions_yet),
+                    description = resources.getString(R.string.transactions_start_tracking_your_finances_by),
+                    actionLabel = resources.getString(R.string.analytics_add_first_transaction),
+                    onActionClick = onAddTransactionClick
+                )
             }
 
             noSearchResults -> {
@@ -357,14 +325,15 @@ fun TransactionsScreen(
         }
 
         // بخش تاپ‌بار و فیلترها
-        Column(
+        // حالت خالی مثل صفحه‌ی آمار تمام‌صفحه است و تاپ‌بار ندارد.
+        if (!isTrulyEmpty) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
         ) {
             TransactionsTopBar(isPersian = isPersian)
 
-            if (!isTrulyEmpty && !isLoading) {
+            if (!isLoading) {
                 TimeFilterBar(
                     labels = remember(isPersian) {
                         TimeFilter.values().map { resources.getString(it.titleRes) }

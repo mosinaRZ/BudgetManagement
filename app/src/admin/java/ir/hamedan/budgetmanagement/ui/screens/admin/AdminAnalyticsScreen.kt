@@ -73,6 +73,7 @@ fun AdminAnalyticsScreen(
     val state by vm.state.collectAsState()
     val isPersian = isPersianLocale()
     var showFilters by remember { mutableStateOf(false) }
+    var section by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
 
     LaunchedEffect(pendingUserFilter) {
         if (pendingUserFilter != null) {
@@ -123,8 +124,12 @@ fun AdminAnalyticsScreen(
         if (data == null) {
             if (state.isLoading) item { AdminLoading(vertical = 64.dp) }
         } else {
-            item { RiskCard(data, isPersian) }
-            item { KpiGrid(data, isPersian) }
+            item {
+                AdminSegments(
+                    if (isPersian) listOf("خلاصه", "ورودها", "امنیت", "سینک") else listOf("Summary", "Sign-ins", "Security", "Sync"),
+                    section
+                ) { section = it }
+            }
             if (data.eventsTruncated) {
                 item {
                     Text(
@@ -134,14 +139,25 @@ fun AdminAnalyticsScreen(
                     )
                 }
             }
-            item { LoginsCard(data, isPersian) }
-            item { RhythmCard(data, isPersian) }
-            item { SecurityCard(data, isPersian) }
-            if (data.suspicious.isNotEmpty()) item { SuspiciousCard(data, isPersian) }
-            item { UsersCard(data, isPersian) }
-            item { SyncCard(data, isPersian, onUserClick = { id, label -> vm.filterUser(id, label) }) }
+            when (section) {
+                0 -> {
+                    item { RiskCard(data, isPersian) }
+                    item { KpiGrid(data, isPersian) }
+                }
+                1 -> {
+                    item { LoginsCard(data, isPersian) }
+                    item { RhythmCard(data, isPersian) }
+                    item { UsersCard(data, isPersian) }
+                }
+                2 -> {
+                    item { SecurityCard(data, isPersian) }
+                    if (data.suspicious.isNotEmpty()) item { SuspiciousCard(data, isPersian) }
+                }
+                else -> item { SyncCard(data, isPersian, onUserClick = { id, label -> vm.filterUser(id, label) }) }
+            }
         }
 
+        if (section == 2) {
         item {
             SectionCard(
                 title = resources.getString(R.string.admin_analytics_security_feed),
@@ -173,6 +189,7 @@ fun AdminAnalyticsScreen(
                     else Text(resources.getString(R.string.admin_analytics_show_more))
                 }
             }
+        }
         }
     }
 

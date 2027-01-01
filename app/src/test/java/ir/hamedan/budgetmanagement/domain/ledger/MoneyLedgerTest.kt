@@ -137,4 +137,28 @@ class MoneyLedgerTest {
         assertTrue(store.goals.containsKey("g"))
         assertBalanced()
     }
+
+    @Test fun `undoing the last payment removes it together with its transaction`() = runBlocking {
+        val l = ledger()
+        l.saveDebt(draft, false, text)
+        l.pay("d", 100, text)
+        l.pay("d", 400, text)
+        assertTrue(store.debts.getValue("d").isSettled)
+        l.undoLastPayment("d")
+        assertEquals(100L, store.debts.getValue("d").paidAmount)
+        assertFalse(store.debts.getValue("d").isSettled)
+        assertEquals(900L, store.balance())
+        assertBalanced()
+        l.undoLastPayment("d")
+        assertEquals(LedgerError.NOTHING_TO_UNSETTLE, failure { l.undoLastPayment("d") })
+    }
+
+    @Test fun `a correction cannot be undone as a payment`() {
+        runBlocking {
+            ledger().saveDebt(draft, false, text)
+            ledger().pay("d", 100, text)
+            ledger().adjust("d", 40, text)
+        }
+        assertEquals(LedgerError.NOTHING_TO_UNSETTLE, failure { ledger().undoLastPayment("d") })
+    }
 }

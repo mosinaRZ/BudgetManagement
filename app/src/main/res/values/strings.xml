@@ -63,7 +63,6 @@
     <string name="sync_conflict_deleted_here">you had deleted it</string>
     <string name="sync_use_mine">Use mine</string>
     <string name="sync_keep_current">Keep current</string>
-    <string name="goal_monthly_calendar_hint">Counted in Gregorian months, on the day of the month the goal was created.</string>
     <string name="restore_title">Restoring your data</string>
     <string name="restore_received">%1$d records received</string>
     <string name="restore_progress">%1$d of %2$d records</string>

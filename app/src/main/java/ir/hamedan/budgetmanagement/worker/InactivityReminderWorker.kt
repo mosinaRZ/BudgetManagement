@@ -78,7 +78,8 @@ class InactivityReminderWorker(
                 titleEn = titleEn,
                 descFa = descFa,
                 descEn = descEn,
-                tag = "INACTIVITY_$targetThreshold"
+                // Per absence: a fixed tag let each reminder fire only once for the whole install.
+                tag = "INACTIVITY_${targetThreshold}_$lastOpen"
             )
 
             AppUsagePreferences.setLastNotifiedDays(applicationContext, targetThreshold)

@@ -152,6 +152,16 @@ func (h *AdminPanelHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, err)
 		return
 	}
+	gender, err := oneOf(q.Get("gender"), "male", "female", "prefer_not_to_say", "unknown")
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
+	ageGroup, err := oneOf(q.Get("age_group"), entity.AgeGroupKeys...)
+	if err != nil {
+		response.Error(w, err)
+		return
+	}
 	sortBy, err := oneOf(q.Get("sort"), "newest", "oldest", "name")
 	if err != nil {
 		response.Error(w, err)
@@ -160,6 +170,7 @@ func (h *AdminPanelHandler) ListUsers(w http.ResponseWriter, r *http.Request) {
 	limit := intParam(q, "limit", 30, 1, 100)
 	offset := intParam(q, "offset", 0, 0, 1000000)
 	rows, total, err := h.svc.ListUsers(r.Context(), repository.AdminUserFilter{
+		Gender: gender, AgeGroup: ageGroup,
 		Search: q.Get("q"), Role: role, Status: status, Presence: presence, Sort: sortBy, Limit: limit, Offset: offset,
 	})
 	if err != nil {
@@ -314,6 +325,7 @@ func (h *AdminPanelHandler) Analytics(w http.ResponseWriter, r *http.Request) {
 	resp := dto.AdminAnalyticsResponse{
 		FromMs: ms(a.From), ToMs: ms(a.To), Days: a.Days,
 		KPIs: dto.AdminKPIs{
+			ActiveDay: o.ActiveDay, ActiveWeek: o.ActiveWeek, ActiveMonth: o.ActiveMonth,
 			TotalUsers: o.TotalUsers, ActiveUsers: o.ActiveUsers, DeletedUsers: o.DeletedUsers, LockedUsers: o.LockedUsers,
 			OnlineNow: o.OnlineNow, NewUsers: o.NewInPeriod, LoginsSuccess: a.LoginsSuccess, LoginsFailed: a.LoginsFailed,
 			UniqueLoginUsers: a.UniqueLoginUsers, DangerEvents: a.DangerEvents, LockedEvents: a.LockedEvents,
@@ -322,6 +334,8 @@ func (h *AdminPanelHandler) Analytics(w http.ResponseWriter, r *http.Request) {
 		Risk:        dto.AdminRisk{Score: a.Risk.Score, Level: a.Risk.Level},
 		EventTypes:  bucketsDTO(a.EventTypes),
 		Roles:       bucketsDTO(o.Roles),
+		Genders:     bucketsDTO(o.Genders),
+		AgeGroups:   bucketsDTO(o.AgeGroups),
 		Platforms:   bucketsDTO(o.Platforms),
 		AppVersions: bucketsDTO(o.AppVersions), SyncByEntity: bucketsDTO(o.SyncByEntity),
 		EventsTruncated: a.EventsTruncated, EventsConsidered: a.EventsConsidered, OnlineWindowSec: a.OnlineWindowSecond,

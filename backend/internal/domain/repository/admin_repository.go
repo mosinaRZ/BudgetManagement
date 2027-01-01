@@ -34,6 +34,8 @@ type AdminUserFilter struct {
 	Status       string // "", "active", "deleted", "locked"
 	Presence     string // "", "online", "offline"
 	Sort         string // "newest" (default), "oldest", "name"
+	Gender       string // "", "male", "female", "prefer_not_to_say", "unknown"
+	AgeGroup     string // "" or one of entity.AgeGroupKeys
 	Limit        int
 	Offset       int
 	OnlineWindow time.Duration
@@ -86,6 +88,11 @@ type AdminOverview struct {
 	SyncByDay    []DayPoint
 	SyncByEntity []Bucket
 	TopSyncUsers []SyncUserUsage
+	Genders      []Bucket // not-deleted accounts
+	AgeGroups    []Bucket // not-deleted accounts, in entity.AgeGroupKeys order
+	ActiveDay    int64    // accounts with a device seen in the last 24 hours
+	ActiveWeek   int64
+	ActiveMonth  int64
 }
 
 // AdminQueryRepository is the read side of the admin console. It never returns credential

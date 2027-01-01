@@ -122,8 +122,9 @@ fun CategoriesScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                // ارتفاع واقعی هدر شناور: status bar + تاپ‌بار + سوییچر تب + فاصله‌ی استاندارد
-                .padding(top = topBarClearance(extra = CategoriesTabSwitcherBlockHeight))
+                // ارتفاع واقعی هدر شناور: status bar + تاپ‌بار + سوییچر تب.
+                // فاصله‌ی استاندارد داخل لیست است، نه اینجا؛ وگرنه محوشدگی بالا روی سطر اول می‌افتد.
+                .padding(top = topBarClearance(extra = CategoriesTabSwitcherBlockHeight, gap = 0.dp))
         ) {
             // ------------------ Category Grid Content ------------------
             if (categoriesState != null) {
@@ -146,7 +147,7 @@ fun CategoriesScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 20.dp)
+                                .padding(top = AppDimens.ContentGap + 20.dp)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f), emptyCardShape)
                                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f), emptyCardShape)
                                 .padding(32.dp),
@@ -198,10 +199,10 @@ fun CategoriesScreen(
                         contentPadding = PaddingValues(
                             start = AppDimens.ScreenHorizontal,
                             end = AppDimens.ScreenHorizontal,
-                            top = 0.dp,
+                            top = AppDimens.ContentGap,
                             bottom = fabClearance()
                         ),
-                        modifier = Modifier.weight(1f).scrollEdgeFade(top = AppSpacing.Lg)
+                        modifier = Modifier.weight(1f).scrollEdgeFade(top = AppDimens.ContentGap)
                     ) {
                         items(filteredCategories, key = { it.id }) { category ->
                             val count = transactionCounts[category.id] ?: 0

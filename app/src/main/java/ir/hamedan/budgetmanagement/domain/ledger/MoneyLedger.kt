@@ -101,6 +101,25 @@ class MoneyLedger(
         movePaid(debt, -amount, EntryType.DELTA, text)
     }
 
+    /**
+     * Reverses the most recent payment together with its transaction. Only a payment that is linked
+     * to its transaction (or a settlement) can be reversed; anything older has to be corrected with
+     * [adjust].
+     */
+    suspend fun undoLastPayment(debtId: String) = store.atomic {
+        val debt = requireDebt(debtId)
+        val last = store.debtEntries(debt.id).lastOrNull() ?: fail(LedgerError.NOTHING_TO_UNSETTLE)
+        val isPayment = last.operationType == EntryType.DELTA && last.deltaAmount > 0L && last.transactionId != null
+        if (!isPayment && last.operationType != EntryType.SETTLE) fail(LedgerError.NOTHING_TO_UNSETTLE)
+        val tx = last.transactionId?.let { store.transaction(it) }
+        if (tx != null) {
+            if (tx.type == "INCOME") requireBalance(tx.amount)
+            store.removeTransaction(tx.id)
+        }
+        store.removeDebtEntry(last.id)
+        refreshDebt(debt)
+    }
+
     /** Marks as settled. With [recordMoney] the remainder is also booked into the balance. */
     suspend fun settle(debtId: String, recordMoney: Boolean, text: LedgerText) = store.atomic {
         val debt = requireDebt(debtId)
@@ -222,22 +241,22 @@ class MoneyLedger(
     suspend fun autoDeposit(goalId: String, text: LedgerText): AutoDepositResult = store.atomic {
         val goal = requireGoal(goalId)
         val zone = clock.zone
-        fun date(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
-        val due = GoalSchedule.dueDate(date(goal.createdAt), LocalDate.now(clock))
-        if (due == null || goal.monthlyAmount <= 0L) return@atomic AutoDepositResult(AutoDeposit.NOT_DUE)
-        val period = GoalSchedule.period(due)
+        val moment = GoalSchedule.latestDue(goal, clock.instant(), zone)
+        if (moment == null || goal.monthlyAmount <= 0L) return@atomic AutoDepositResult(AutoDeposit.NOT_DUE)
+        val due = moment.toLocalDate()
+        val period = GoalSchedule.period(due, goal.depositDay)
         val entryId = LedgerIds.autoDepositEntry(goalId, period)
         val txId = LedgerIds.autoDepositTransaction(goalId, period)
-        val done = goal.lastAutoDepositTimestamp > 0L &&
-            GoalSchedule.period(date(goal.lastAutoDepositTimestamp)) >= period
-        if (done || store.goalEntries(goalId).any { it.id == entryId } || store.transaction(txId) != null) {
+        if (GoalSchedule.isDone(goal, moment, zone) ||
+            store.goalEntries(goalId).any { it.id == entryId } || store.transaction(txId) != null
+        ) {
             return@atomic AutoDepositResult(AutoDeposit.ALREADY_DONE, due)
         }
         if (store.balance() < goal.monthlyAmount) {
             return@atomic AutoDepositResult(AutoDeposit.INSUFFICIENT_BALANCE, due)
         }
-        // Noon of the due day, not "now": two devices write identical records.
-        val at = due.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        // The scheduled moment, not "now": two devices write identical records.
+        val at = moment.atZone(zone).toInstant().toEpochMilli()
         store.putTransaction(
             TransactionEntity(
                 id = txId, title = text.title, amount = goal.monthlyAmount,

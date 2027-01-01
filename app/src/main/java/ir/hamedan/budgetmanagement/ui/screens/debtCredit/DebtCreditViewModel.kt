@@ -8,6 +8,10 @@ import ir.hamedan.budgetmanagement.utils.rethrowIfCancelled
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
+import ir.hamedan.budgetmanagement.data.local.models.DebtPaymentEntity
+import ir.hamedan.budgetmanagement.utils.InstallmentSchedule
+import ir.hamedan.budgetmanagement.data.share.TransactionShareFormatter
+import kotlinx.coroutines.flow.Flow
 import ir.hamedan.budgetmanagement.data.preferences.NotificationType
 import ir.hamedan.budgetmanagement.data.repository.DebtCreditRepository
 import ir.hamedan.budgetmanagement.domain.usecase.DebtCreditUseCase
@@ -180,6 +184,45 @@ class DebtCreditViewModel(
 
     fun withdraw(id: String, amount: Long, onResult: (Boolean) -> Unit = {}) =
         runLedger(onResult) { ledger.adjust(id, amount, paymentText(item(id), reverse = true)) }
+
+    fun payments(id: String): Flow<List<DebtPaymentEntity>> = debtCreditRepository.observePayments(id)
+
+    /**
+     * Records a payment of an installment plan. The transaction title says which installments it
+     * covered, so the history reads "installment 3 of 10" instead of a bare amount.
+     */
+    fun payInstallment(id: String, amount: Long, onResult: (Boolean) -> Unit = {}) =
+        runLedger(onResult) { recordInstallmentPayment(item(id), amount) }
+
+    private suspend fun recordInstallmentPayment(item: DebtCreditEntity, amount: Long) {
+        val schedule = InstallmentSchedule.of(item)
+        fun n(value: Int) =
+            if (environment.isPersian) TransactionShareFormatter.toPersianDigits(value.toString()) else value.toString()
+        val base = paymentText(item, reverse = false)
+        val detail = schedule?.coverage(amount)?.let { coverage ->
+            val count = n(schedule.count)
+            val done = coverage.completed
+            when {
+                !done.isEmpty() && done.first == done.last ->
+                    environment.text(R.string.installment_note_one, n(done.first), count)
+                !done.isEmpty() -> environment.text(R.string.installment_note_range, n(done.first), n(done.last), count)
+                coverage.partialNumber != null ->
+                    environment.text(R.string.installment_note_partial, n(coverage.partialNumber ?: 0), count)
+                else -> null
+            }
+        }
+        val text = if (detail == null) base else LedgerText("${base.title} ($detail)", detail)
+        ledger.pay(item.id, amount, text)
+    }
+
+    /** Pays whatever is left of the first unpaid installment (due-date reminder). */
+    fun payNextInstallment(id: String) = runLedger {
+        val item = item(id)
+        val amount = InstallmentSchedule.of(item)?.amountFor(1) ?: 0L
+        if (amount > 0L) recordInstallmentPayment(item, amount)
+    }
+
+    fun undoLastPayment(id: String) = runLedger { ledger.undoLastPayment(id) }
 
     fun softDelete(item: DebtCreditEntity) = runLedger {
         ledger.deleteDebt(item.id)?.let { snapshots[item.id] = it }

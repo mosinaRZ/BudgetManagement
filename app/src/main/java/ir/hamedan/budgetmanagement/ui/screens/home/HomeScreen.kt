@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.screens.home
 
+import ir.hamedan.budgetmanagement.utils.InstallmentSchedule
 import androidx.compose.material3.minimumInteractiveComponentSize
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
@@ -274,6 +275,7 @@ fun HomeScreen(
     onAddScreenClickLimit: () -> Unit = {},
     onProfileClick: () -> Unit = {},
     onCreateAccountClick: () -> Unit = {},
+    allowUpdatePrompt: Boolean = false,
     transactionViewModel: TransactionViewModel = appViewModel(),
     goalsViewModel: SavingGoalsViewModel = appViewModel(),
     budgetViewModel: BudgetLimitViewModel = appViewModel(),
@@ -460,8 +462,15 @@ fun HomeScreen(
             val threeDaysAheadMillis = now + 3 * 24 * 60 * 60 * 1000L
             // شامل هم بدهی/طلب‌های سررسیدگذشته و هم آن‌هایی که تا ۳ روز آینده سررسید می‌شوند
             val relevant = debtCreditList
-                .filter { !it.isSettled && it.dueDateMillis > 0 && it.dueDateMillis <= threeDaysAheadMillis }
-                .sortedBy { it.dueDateMillis }
+                // For installment plans dueDateMillis is the LAST installment, so the next one decides.
+                .filter {
+                    !it.isSettled && it.paidAmount < it.totalAmount && if (it.isMonthly) {
+                        daysUntilDue(it) <= 3
+                    } else {
+                        it.dueDateMillis > 0 && it.dueDateMillis <= threeDaysAheadMillis
+                    }
+                }
+                .sortedBy { daysUntilDue(it) }
             if (relevant.isNotEmpty()) {
                 dueReminderTotal = relevant.size
                 currentDueReminder = relevant.first()
@@ -1612,6 +1621,11 @@ fun HomeScreen(
             }
         }
 
+        // Waits its turn: never on top of a due-date reminder.
+        if (allowUpdatePrompt && currentDueReminder == null) {
+            ir.hamedan.budgetmanagement.ui.components.OptionalUpdatePrompt()
+        }
+
         currentDueReminder?.let { reminder ->
             if (!showChangeDueDateDialog) {
                 DueDateReminderDialog(
@@ -1622,7 +1636,12 @@ fun HomeScreen(
                     currencyUnit = currencyUnit,
                     numberFormatter = numberFormatter,
                     onMarkAsPaid = {
-                        debtCreditViewModel.settleDueReminder(reminder.id)
+                        // A plan's reminder pays one installment, never the whole balance.
+                        if (InstallmentSchedule.of(reminder) != null) {
+                            debtCreditViewModel.payNextInstallment(reminder.id)
+                        } else {
+                            debtCreditViewModel.settleDueReminder(reminder.id)
+                        }
                         goToNextDueReminder()
                     },
                     onChangeDueDate = { showChangeDueDateDialog = true },

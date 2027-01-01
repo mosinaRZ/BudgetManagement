@@ -3,6 +3,7 @@ package ir.hamedan.budgetmanagement.ui.screens.analytics
 import android.content.res.Resources
 import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.R
+import ir.hamedan.budgetmanagement.ui.components.EmptyStateView
 import ir.hamedan.budgetmanagement.ui.components.FilterChipGrid
 import ir.hamedan.budgetmanagement.ui.components.FilterChoice
 import ir.hamedan.budgetmanagement.ui.components.FilterDateRangeGroup
@@ -527,65 +528,13 @@ internal fun EmptyAnalyticsView(
     onAddTransactionClick: () -> Unit
 ) {
     val resources = LocalResources.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(88.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Analytics,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = resources.getString(R.string.analytics_no_transactions_yet),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = resources.getString(R.string.analytics_add_your_first_income_or),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = onAddTransactionClick,
-            shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = resources.getString(R.string.analytics_add_first_transaction),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
+    EmptyStateView(
+        icon = Icons.Default.Analytics,
+        title = resources.getString(R.string.analytics_no_transactions_yet),
+        description = resources.getString(R.string.analytics_add_your_first_income_or),
+        actionLabel = resources.getString(R.string.analytics_add_first_transaction),
+        onActionClick = onAddTransactionClick
+    )
 }
 
 @Composable

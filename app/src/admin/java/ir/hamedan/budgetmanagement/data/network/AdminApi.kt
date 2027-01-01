@@ -65,6 +65,8 @@ class AdminApi(private val client: AuthenticatedApiClient) {
         val status: String = "",
         val presence: String = "",
         val sort: String = "newest",
+        val gender: String = "",
+        val ageGroup: String = "",
         val limit: Int = 30,
         val offset: Int = 0
     )
@@ -143,7 +145,13 @@ class AdminApi(private val client: AuthenticatedApiClient) {
         val suspicious: List<SuspiciousSource>,
         val eventsTruncated: Boolean,
         val eventsConsidered: Int,
-        val onlineWindowSec: Long
+        val onlineWindowSec: Long,
+        // Empty / zero when the server is older than the console.
+        val genders: List<Bucket> = emptyList(),
+        val ageGroups: List<Bucket> = emptyList(),
+        val activeDay: Long = 0L,
+        val activeWeek: Long = 0L,
+        val activeMonth: Long = 0L
     )
 
     data class AnalyticsQuery(
@@ -167,6 +175,8 @@ class AdminApi(private val client: AuthenticatedApiClient) {
             if (q.role.isNotBlank()) append("&role=${q.role.enc()}")
             if (q.status.isNotBlank()) append("&status=${q.status.enc()}")
             if (q.presence.isNotBlank()) append("&presence=${q.presence.enc()}")
+            if (q.gender.isNotBlank()) append("&gender=${q.gender.enc()}")
+            if (q.ageGroup.isNotBlank()) append("&age_group=${q.ageGroup.enc()}")
         }
         val json = ensure(client.request("GET", "/api/v1/admin/users?$params"), "Loading users failed.")
         return UserPage(
@@ -283,7 +293,12 @@ class AdminApi(private val client: AuthenticatedApiClient) {
             },
             eventsTruncated = json.optBoolean("events_truncated", false),
             eventsConsidered = json.optInt("events_considered", 0),
-            onlineWindowSec = json.optLong("online_window_sec", 180L)
+            onlineWindowSec = json.optLong("online_window_sec", 180L),
+            genders = json.optJSONArray("genders").mapObjects { parseBucket(it) },
+            ageGroups = json.optJSONArray("age_groups").mapObjects { parseBucket(it) },
+            activeDay = json.optJSONObject("kpis")?.optLong("active_day") ?: 0L,
+            activeWeek = json.optJSONObject("kpis")?.optLong("active_week") ?: 0L,
+            activeMonth = json.optJSONObject("kpis")?.optLong("active_month") ?: 0L
         )
     }
 

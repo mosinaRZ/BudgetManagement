@@ -8,22 +8,16 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
 import ir.hamedan.budgetmanagement.data.preferences.NotificationPreferences
 import ir.hamedan.budgetmanagement.di.AppContainer
 import ir.hamedan.budgetmanagement.data.notification.AppNotificationManager
 import ir.hamedan.budgetmanagement.platform.locale.ShortcutsHelper
-import ir.hamedan.budgetmanagement.worker.DebtDueReminderWorker
-import ir.hamedan.budgetmanagement.worker.InactivityReminderWorker
-import ir.hamedan.budgetmanagement.worker.MonthlyGoalDepositWorker
-import ir.hamedan.budgetmanagement.worker.ProfileOccasionWorker
+import ir.hamedan.budgetmanagement.worker.GoalDepositScheduler
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 
 class BudgetApp : Application() {
     @Volatile
@@ -44,6 +38,7 @@ class BudgetApp : Application() {
         // Launcher shortcuts follow the in-app language, not the system language.
         CoroutineScope(Dispatchers.IO).launch { ShortcutsHelper.update(this@BudgetApp) }
         CoroutineScope(Dispatchers.IO).launch { announceSyncConflicts() }
+        CoroutineScope(Dispatchers.IO).launch { keepGoalDepositsScheduled() }
         // A build that is too old stays quiet until it is updated.
         if (container.authRepository.isAuthenticated() && !container.appUpdateManager.isBlocked()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -57,7 +52,7 @@ class BudgetApp : Application() {
                 }
             }
         }
-        scheduleWorkers()
+        ir.hamedan.budgetmanagement.worker.ReminderWorkScheduler.schedule(this)
         container.syncScheduler.schedulePeriodic()
         observeConnectivity()
     }
@@ -123,53 +118,12 @@ class BudgetApp : Application() {
         }
     }
 
-    private fun scheduleWorkers() {
-        val workManager = WorkManager.getInstance(this)
-
-        // واریز خودکار ماهانه
-        val monthlyWork = PeriodicWorkRequestBuilder<MonthlyGoalDepositWorker>(
-            1, TimeUnit.DAYS
-        ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            "monthly_goal_deposit",
-            ExistingPeriodicWorkPolicy.KEEP,
-            monthlyWork
-        )
-
-        // یادآوری عدم فعالیت
-        val inactivityWork = PeriodicWorkRequestBuilder<InactivityReminderWorker>(
-            1, TimeUnit.DAYS
-        ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            "inactivity_reminder",
-            ExistingPeriodicWorkPolicy.KEEP,
-            inactivityWork
-        )
-
-        // یادآوری سررسید بدهی/طلب (اقساطی و غیراقساطی): ۷، ۳ و ۱ روز مانده به سررسید،
-        // حتی وقتی برنامه بسته است. دو بار در روز اجرا می‌شود تا یک اجرای ازدست‌رفته
-        // (گوشی خاموش/Doze) در اجرای بعدی جبران شود؛ تکرار اعلان با DebtDueReminderState جلوگیری می‌شود.
-        val debtDueReminderWork = PeriodicWorkRequestBuilder<DebtDueReminderWorker>(
-            12, TimeUnit.HOURS
-        ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            DebtDueReminderWorker.UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            debtDueReminderWork
-        )
-
-        // مناسبت‌های شخصی پروفایل: تولد و مناسبت‌های جنسیتی.
-        val profileOccasionWork = PeriodicWorkRequestBuilder<ProfileOccasionWorker>(
-            1, TimeUnit.DAYS
-        ).build()
-
-        workManager.enqueueUniquePeriodicWork(
-            "profile_occasion_notifications",
-            ExistingPeriodicWorkPolicy.KEEP,
-            profileOccasionWork
-        )
+    /** Keeps the wake-up for automatic goal deposits in step with the goals, also after a sync. */
+    private suspend fun keepGoalDepositsScheduled() {
+        runCatching {
+            container.savingGoalRepository.getAllGoals()
+                .distinctUntilChangedBy { GoalDepositScheduler.key(it) }
+                .collect { GoalDepositScheduler.schedule(this, it) }
+        }.onFailure { android.util.Log.w("BudgetApp", "Goal deposits could not be scheduled", it) }
     }
 }

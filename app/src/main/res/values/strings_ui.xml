@@ -409,7 +409,6 @@
     <string name="saving_goals_are_you_sure_you_want">Are you sure you want to delete \'%1$s\'?</string>
     <string name="saving_goals_hold_to_delete">Hold to Delete</string>
     <string name="saving_goals_monthly">Monthly: %1$s %2$s</string>
-    <string name="saving_goals_monthly_deposit_day_of_each">Monthly deposit day: %1$s of each month (last day in shorter months)</string>
     <string name="saving_goals_deposit">Deposit</string>
     <string name="saving_goals_withdraw">Withdraw</string>
     <string name="saving_goals_confirm">Confirm</string>
@@ -1112,7 +1111,6 @@
     <string name="goal_editor_edit_goal">Edit goal</string>
     <string name="goal_editor_none">None</string>
     <string name="goal_editor_saved_so_far">Saved so far</string>
-    <string name="goal_editor_monthly_deposit_day_of_each">Monthly deposit day: %1$s of each month (last day in shorter months)</string>
     <string name="goal_editor_swipe_to_create">Swipe to create</string>
     <string name="edit_transaction_couldn_t_save_the_changes">Couldn\'t save the changes</string>
     <string name="edit_transaction_edit_transaction">Edit transaction</string>
@@ -1208,4 +1206,23 @@
     <string name="settings_biometric_enable_failed">Biometric login could not be enabled.</string>
     <string name="profile_session_not_found">Your session could not be found.</string>
     <string name="categories_name_in_use">This category name is already in use. Choose another name.</string>
+    <string name="debt_list_net_positive">Overall, you are owed</string>
+    <string name="debt_list_net_negative">Overall, you owe</string>
+    <string name="debt_list_net_even">You are even</string>
+    <string name="debt_list_i_owe">I owe</string>
+    <string name="debt_list_owed_to_me">Owed to me</string>
+    <string name="debt_list_all">All</string>
+    <string name="debt_list_debts">Debts</string>
+    <string name="debt_list_credits">Credits</string>
+    <string name="debt_list_settled">Settled (%1$s)</string>
+    <string name="debt_list_more">More options</string>
+    <string name="debt_list_paid_of">%1$s of %2$s paid</string>
+    <string name="debt_list_search">Search by name</string>
+    <string name="debt_list_no_match">No matching records</string>
+    <string name="update_optional_title">A new update is here!</string>
+    <string name="update_optional_message">A fresh version is ready. Install it whenever it suits you.</string>
+    <string name="update_optional_now">Update now</string>
+    <string name="update_optional_later">Later</string>
+    <string name="update_optional_skip">Don’t remind me about this version</string>
+    <string name="update_optional_failed">Could not open the store.</string>
 </resources>

@@ -1,5 +1,7 @@
 package ir.hamedan.budgetmanagement.ui.screens.admin
 
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.R
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +89,26 @@ fun AdminUsersScreen(
     var confirmRevoke by remember { mutableStateOf<AdminApi.AdminUser?>(null) }
     var confirmRole by remember { mutableStateOf<RoleChange?>(null) }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var exporting by remember { mutableStateOf(false) }
+    val saveCsv = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            exporting = true
+            val count = runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val users = vm.usersForExport()
+                    context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(usersCsv(users).toByteArray()) }
+                    users.size
+                }
+            }.getOrNull()
+            exporting = false
+            if (count == null) snackbarHostState.showError(if (isPersian) "ساخت فایل ناموفق بود." else "Export failed.")
+            else snackbarHostState.showInfo(if (isPersian) "${fmtNumber(count, true)} کاربر ذخیره شد." else "$count users saved.")
+        }
+    }
+
     val undoLabel = resources.getString(R.string.budget_limit_undo)
     LaunchedEffect(Unit) {
         vm.events.collect { event ->
@@ -113,8 +135,8 @@ fun AdminUsersScreen(
     LaunchedEffect(state.forbidden) { if (state.forbidden) onForbidden() }
 
     val q = state.query
-    val activeFilters = listOf(q.role, q.status, q.sort.takeIf { it != "newest" }.orEmpty()).count { it.isNotEmpty() }
-    val hasAnyQuery = q.search.isNotEmpty() || q.role.isNotEmpty() || q.status.isNotEmpty() || q.presence.isNotEmpty()
+    val activeFilters = listOf(q.role, q.status, q.sort.takeIf { it != "newest" }.orEmpty(), q.gender, q.ageGroup).count { it.isNotEmpty() }
+    val hasAnyQuery = q.search.isNotEmpty() || q.role.isNotEmpty() || q.status.isNotEmpty() || q.presence.isNotEmpty() || q.gender.isNotEmpty() || q.ageGroup.isNotEmpty()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -144,6 +166,20 @@ fun AdminUsersScreen(
                 isPersian = isPersian,
                 onSelect = vm::setPresence
             )
+        }
+
+        item {
+            OutlinedButton(
+                onClick = { saveCsv.launch("users.csv") },
+                enabled = !exporting && state.users.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = AdminShapes.Button
+            ) {
+                Text(
+                    if (exporting) (if (isPersian) "در حال ساخت فایل…" else "Exporting…")
+                    else (if (isPersian) "خروجی CSV از نتایج" else "Export results as CSV")
+                )
+            }
         }
 
         state.error?.let { message -> item { AuthErrorBanner(message = message) } }
@@ -194,6 +230,7 @@ fun AdminUsersScreen(
         FiltersSheet(
             role = q.role, status = q.status, sort = q.sort, isPersian = isPersian,
             onRole = vm::setRole, onStatus = vm::setStatus, onSort = vm::setSort,
+            gender = q.gender, ageGroup = q.ageGroup, onGender = vm::setGender, onAgeGroup = vm::setAgeGroup,
             onReset = { searchText = ""; vm.clearFilters() },
             onDismiss = { showFilters = false }
         )
@@ -339,15 +376,21 @@ private fun PresenceBar(selected: String, total: Long, isPersian: Boolean, onSel
 @Composable
 private fun UserCard(user: AdminApi.AdminUser, isSelf: Boolean, busy: Boolean, isPersian: Boolean, onClick: () -> Unit) {
     val resources = LocalResources.current
+    val age = ageOf(user.birthDate)
+    val facts = listOfNotNull(
+        user.gender.takeIf { it.isNotBlank() }?.let { genderLabel(it, isPersian) },
+        age?.let { if (isPersian) "${fmtNumber(it, true)} ساله" else "$it years" },
+        if (user.online) resources.getString(R.string.admin_users_active_now) else relativeTime(user.lastSeenAt, isPersian)
+    )
     AdminCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().alpha(if (user.isDeleted) 0.6f else 1f),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             UserAvatar(user)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     user.fullName.ifBlank { resources.getString(R.string.admin_user_detail_sheet_no_name) },
                     style = MaterialTheme.typography.adminTitleSmall, fontWeight = FontWeight.Bold,
@@ -356,42 +399,33 @@ private fun UserCard(user: AdminApi.AdminUser, isSelf: Boolean, busy: Boolean, i
                 Text(
                     user.phoneNumber.ifBlank { "—" },
                     style = MaterialTheme.typography.adminCaption.copy(textDirection = TextDirection.Ltr),
-                    color = adminMuted(),
-                    maxLines = 1
+                    color = adminMuted(), maxLines = 1
                 )
             }
             if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            else UserStatusPill(user, isPersian)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusPill(roleLabel(user.role, isPersian), roleColor(user.role))
-            UserStatusPill(user, isPersian)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (user.role != "user") StatusPill(roleLabel(user.role, isPersian), roleColor(user.role))
             if (isSelf) StatusPill(resources.getString(R.string.admin_users_you), MaterialTheme.colorScheme.primary)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            MiniStat(Icons.Default.Devices, fmtNumber(user.deviceCount, isPersian))
-            MiniStat(Icons.Default.Sync, fmtBytes(user.syncBytes, isPersian))
             Text(
-                if (user.online) (resources.getString(R.string.admin_users_active_now)) else relativeTime(user.lastSeenAt, isPersian),
-                style = MaterialTheme.typography.labelSmall,
-                color = adminMuted()
+                facts.joinToString(if (isPersian) "، " else ", "),
+                style = MaterialTheme.typography.adminCaption, color = adminMuted(),
+                maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-@Composable
-private fun MiniStat(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
-        Text(text, style = MaterialTheme.typography.adminCaption, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
-    }
-}
+private fun ageOf(birthDate: String): Int? = runCatching {
+    java.time.Period.between(java.time.LocalDate.parse(birthDate), java.time.LocalDate.now()).years
+}.getOrNull()?.takeIf { it in 0..120 }
 
 @Composable
 private fun FiltersSheet(
     role: String, status: String, sort: String, isPersian: Boolean,
     onRole: (String) -> Unit, onStatus: (String) -> Unit, onSort: (String) -> Unit,
+    gender: String, ageGroup: String, onGender: (String) -> Unit, onAgeGroup: (String) -> Unit,
     onReset: () -> Unit, onDismiss: () -> Unit
 ) {
     val resources = LocalResources.current
@@ -413,6 +447,18 @@ private fun FiltersSheet(
             ),
             selected = status,
             onSelect = onStatus
+        )
+        AdminChipGroup(
+            title = if (isPersian) "جنسیت" else "Gender",
+            options = listOf("" to all) + listOf("male", "female", "prefer_not_to_say", "unknown").map { it to genderName(it, isPersian) },
+            selected = gender,
+            onSelect = onGender
+        )
+        AdminChipGroup(
+            title = if (isPersian) "رده‌ی سنی" else "Age group",
+            options = listOf("" to all) + listOf("under_18", "18_24", "25_34", "35_44", "45_plus", "unknown").map { it to ageName(it, isPersian) },
+            selected = ageGroup,
+            onSelect = onAgeGroup
         )
         AdminChipGroup(
             title = resources.getString(R.string.admin_users_sort_by),

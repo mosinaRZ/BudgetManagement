@@ -81,6 +81,13 @@ import ir.hamedan.budgetmanagement.ui.components.SuccessSheetContent
 import ir.hamedan.budgetmanagement.ui.components.VoiceInputButton
 import ir.hamedan.budgetmanagement.ui.components.showError
 import ir.hamedan.budgetmanagement.ui.screens.add.PrimaryActionButton
+import ir.hamedan.budgetmanagement.domain.ledger.DepositSchedule
+import ir.hamedan.budgetmanagement.domain.ledger.GoalSchedule
+import ir.hamedan.budgetmanagement.utils.DueDay
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 internal const val STEP_TITLE = 0
 
@@ -141,7 +148,10 @@ internal class GoalFormState(
     monthly: String = "",
     step: Int = STEP_TITLE,
     field: Int = FIELD_TARGET,
-    returnToReview: Boolean = false
+    returnToReview: Boolean = false,
+    depositDay: Int = 0,
+    depositMinute: Int = GoalSchedule.DEFAULT_MINUTE,
+    scheduleChanged: Boolean = false
 ) {
     var title by mutableStateOf(title)
     var icon by mutableStateOf(icon)
@@ -158,6 +168,13 @@ internal class GoalFormState(
     /** بعد از پرش از مرور به یک مرحله، «ادامه» مستقیم به مرور برمی‌گردد. */
     var returnToReview by mutableStateOf(returnToReview)
 
+    /** Encoded day of the automatic deposit; 0 while the user has not picked one. */
+    var depositDay by mutableStateOf(depositDay)
+    var depositMinute by mutableStateOf(depositMinute)
+
+    /** The user confirmed a schedule on this form. */
+    var scheduleChanged by mutableStateOf(scheduleChanged)
+
     val targetValue: Long get() = target.toLongOrNull() ?: 0L
     val monthlyValue: Long get() = monthly.toLongOrNull() ?: 0L
     val hasIcon: Boolean get() = icon.isNotBlank()
@@ -167,7 +184,8 @@ internal class GoalFormState(
             save = {
                 listOf(
                     it.title, it.icon, it.iconManual, it.target,
-                    it.monthly, it.step, it.field, it.returnToReview
+                    it.monthly, it.step, it.field, it.returnToReview,
+                    it.depositDay, it.depositMinute, it.scheduleChanged
                 )
             },
             restore = {
@@ -179,7 +197,10 @@ internal class GoalFormState(
                     monthly = it[4] as String,
                     step = it[5] as Int,
                     field = it[6] as Int,
-                    returnToReview = it[7] as Boolean
+                    returnToReview = it[7] as Boolean,
+                    depositDay = it[8] as Int,
+                    depositMinute = it[9] as Int,
+                    scheduleChanged = it[10] as Boolean
                 )
             }
         )
@@ -278,7 +299,10 @@ internal fun GoalEditorContent(
                 iconManual = true,
                 target = displayRaw(original.targetAmount, currencyUnit),
                 monthly = if (original.monthlyAmount > 0L) displayRaw(original.monthlyAmount, currencyUnit) else "",
-                step = STEP_REVIEW
+                step = STEP_REVIEW,
+                depositDay = original.depositDay,
+                depositMinute = if (GoalSchedule.hasExplicitSchedule(original)) original.depositMinute
+                else GoalSchedule.DEFAULT_MINUTE
             )
         }
     }
@@ -306,6 +330,24 @@ internal fun GoalEditorContent(
         } else {
             GOAL_ICON_OPTIONS + GoalIconOption(own, R.string.goal_editor_current)
         }
+    }
+
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
+
+    // A new automatic deposit always gets an explicit schedule. A goal that already had one running
+    // without a schedule keeps its old behaviour until the user picks a day and time.
+    val keepsLegacySchedule = original != null && original.monthlyAmount > 0L &&
+        !GoalSchedule.hasExplicitSchedule(original) && !form.scheduleChanged
+
+    /** The schedule that saving the form right now would store (null: leave the goal's as it is). */
+    fun pendingSchedule(): DepositSchedule? {
+        if (form.monthlyValue <= 0L || keepsLegacySchedule) return null
+        val unchanged = original != null && original.monthlyAmount > 0L &&
+            GoalSchedule.hasExplicitSchedule(original) &&
+            original.depositDay == form.depositDay && original.depositMinute == form.depositMinute
+        if (unchanged) return null
+        val day = if (DueDay.isValid(form.depositDay)) form.depositDay else todayDepositDay(isPersian)
+        return DepositSchedule(day, form.depositMinute, System.currentTimeMillis())
     }
 
     val accent = scheme.primary
@@ -347,15 +389,21 @@ internal fun GoalEditorContent(
         val target = storedTarget
         val monthly = toStoredToman(form.monthlyValue, currencyUnit)
         val icon = form.icon
+        val schedule = pendingSchedule()
         if (original != null) {
+            val edited = original.copy(title = title, targetAmount = target, monthlyAmount = monthly, icon = icon)
             viewModel.updateGoal(
-                original.copy(title = title, targetAmount = target, monthlyAmount = monthly, icon = icon)
+                if (schedule == null) edited else edited.copy(
+                    depositDay = schedule.day,
+                    depositMinute = schedule.minuteOfDay,
+                    depositScheduledAt = schedule.setAt
+                )
             ) { saved ->
                 // ناموفق: فرم سر جایش می‌ماند و اسنک‌بار خطا نشان داده می‌شود.
                 if (saved) successSheet = goalUpdatedContent(title, isPersian) else isSaving = false
             }
         } else {
-            viewModel.addGoal(title, target, monthly, icon) { saved ->
+            viewModel.addGoal(title, target, monthly, icon, schedule) { saved ->
                 if (saved) {
                     draft.markCompleted()
                     successSheet = goalCreatedContent(title, target, currencyUnit, isPersian)
@@ -457,6 +505,8 @@ internal fun GoalEditorContent(
                         onEditIcon = { jumpTo(STEP_ICON) },
                         onEditTarget = { jumpTo(STEP_AMOUNT, FIELD_TARGET) },
                         onEditMonthly = { jumpTo(STEP_AMOUNT, FIELD_MONTHLY) },
+                        keepsLegacySchedule = keepsLegacySchedule,
+                        onEditSchedule = { showSchedule = true },
                         onConfirm = ::save
                     )
                 }
@@ -474,6 +524,28 @@ internal fun GoalEditorContent(
         )
     }
 
+    if (showSchedule) {
+        DepositScheduleSheet(
+            day = when {
+                DueDay.isValid(form.depositDay) -> form.depositDay
+                original != null -> DueDay.encode(
+                    DueDay.dayOfMonth(creationDate(original), isPersian), isPersian
+                )
+                else -> todayDepositDay(isPersian)
+            },
+            minuteOfDay = form.depositMinute,
+            isPersian = isPersian,
+            preview = { day, minute -> previewDeposit(original, day, minute) },
+            onConfirm = { day, minute ->
+                form.depositDay = day
+                form.depositMinute = minute
+                form.scheduleChanged = true
+                showSchedule = false
+            },
+            onDismiss = { showSchedule = false }
+        )
+    }
+
     DraftResumeSheet(session = draft, isPersian = isPersian, currencyUnit = currencyUnit, onExit = onClose)
     DraftExitSheet(session = draft, isPersian = isPersian)
 
@@ -487,6 +559,25 @@ internal fun GoalEditorContent(
             }
         )
     }
+}
+
+internal fun todayDepositDay(isPersian: Boolean): Int =
+    DueDay.encode(DueDay.dayOfMonth(LocalDate.now(), isPersian), isPersian)
+
+internal fun creationDate(goal: SavingGoalEntity): LocalDate =
+    Instant.ofEpochMilli(goal.createdAt).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** When the first deposit would happen if this day and time were saved now. */
+internal fun previewDeposit(original: SavingGoalEntity?, day: Int, minuteOfDay: Int): LocalDateTime? {
+    val now = System.currentTimeMillis()
+    val base = original ?: SavingGoalEntity(title = "preview", targetAmount = 1L)
+    return GoalSchedule.nextDue(
+        base.copy(
+            monthlyAmount = 1L, depositDay = day, depositMinute = minuteOfDay, depositScheduledAt = now
+        ),
+        Instant.ofEpochMilli(now),
+        ZoneId.systemDefault()
+    )
 }
 
 // -----------------------------------------------------------------------------

@@ -1,6 +1,5 @@
 package ir.hamedan.budgetmanagement.ui.screens.debtCredit
 
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.platform.LocalResources
 import ir.hamedan.budgetmanagement.ui.components.scrollEdgeFade
 
@@ -24,7 +23,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,11 +35,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import ir.hamedan.budgetmanagement.utils.InstallmentSchedule
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +63,7 @@ import ir.hamedan.budgetmanagement.ui.components.AppLogoIcon
 import ir.hamedan.budgetmanagement.ui.components.StatusBarAuroraBackground
 import ir.hamedan.budgetmanagement.ui.components.SuccessBottomSheet
 import ir.hamedan.budgetmanagement.ui.components.SuccessSheetContent
+import ir.hamedan.budgetmanagement.ui.screens.goals.localDigits
 import ir.hamedan.budgetmanagement.ui.components.formatSuccessAmountFromToman
 import ir.hamedan.budgetmanagement.ui.screens.goals.AmountActionDialog
 import ir.hamedan.budgetmanagement.ui.screens.debtCredit.DebtCreditViewModel
@@ -101,8 +101,53 @@ fun DebtCreditScreen(
     var itemForWithdraw by remember { mutableStateOf<DebtCreditEntity?>(null) }
     var itemForSettlement by remember { mutableStateOf<DebtCreditEntity?>(null) }
 
+    // Installment sheet: only the id is kept, so it always shows the record as it is now.
+    var planId by rememberSaveable { mutableStateOf<String?>(null) }
+    var planStartsOnPayment by rememberSaveable { mutableStateOf(false) }
+
     // محتوای شیت موفقیت؛ null یعنی شیت نمایش داده نمی‌شود
     var successSheet by remember { mutableStateOf<SuccessSheetContent?>(null) }
+
+    var filter by rememberSaveable { mutableStateOf(DebtFilter.ALL) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showSettled by rememberSaveable { mutableStateOf(false) }
+    val searchable = debtCreditList.size > 4
+    val totals = remember(debtCreditList) { debtTotals(debtCreditList) }
+    val (openItems, settledItems) = remember(debtCreditList, filter, query, searchable) {
+        arrangeDebts(debtCreditList, filter, if (searchable) query else "")
+    }
+    // With nothing open, the settled records are what there is to see.
+    val settledExpanded = showSettled || openItems.isEmpty()
+
+    val recordCard: @Composable (DebtCreditEntity) -> Unit = { item ->
+        val schedule = remember(item) { InstallmentSchedule.of(item) }
+        if (schedule != null) {
+            InstallmentRecordCard(
+                item = item,
+                schedule = schedule,
+                isPersian = isPersian,
+                currencyUnit = currencyUnit,
+                onPayClick = { planStartsOnPayment = true; planId = item.id },
+                onDetailsClick = { planStartsOnPayment = false; planId = item.id },
+                onEditClick = { onEditClick(item.id) },
+                onDeleteClick = { itemToDelete = item }
+            )
+        } else {
+            DebtRecordCard(
+                item = item,
+                isPersian = isPersian,
+                currencyUnit = currencyUnit,
+                onDepositClick = { itemForDeposit = item },
+                onWithdrawClick = { itemForWithdraw = item },
+                onEditClick = { onEditClick(item.id) },
+                onDeleteClick = { itemToDelete = item },
+                onToggleSettled = {
+                    if (item.isSettled) viewModel.toggleSettled(item.id, true)
+                    else itemForSettlement = item
+                }
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -122,13 +167,13 @@ fun DebtCreditScreen(
         ) {
             if (debtCreditList.isEmpty()) {
                 item {
-                    val emptyCardShape = RoundedCornerShape(24.dp)
+                    val emptyCardShape = RoundedCornerShape(28.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 20.dp)
                             .background(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
                                 emptyCardShape
                             )
                             .border(
@@ -175,23 +220,39 @@ fun DebtCreditScreen(
                     }
                 }
             } else {
-                items(debtCreditList, key = { it.id }) { item ->
-                    DebtCreditItemCard(
-                        item = item,
-                        isPersian = isPersian,
-                        currencyUnit = currencyUnit,
-                        onDepositClick = { itemForDeposit = item },
-                        onWithdrawClick = { itemForWithdraw = item },
-                        onEditClick = { onEditClick(item.id) },
-                        onDeleteClick = { itemToDelete = item },
-                        onToggleSettled = {
-                            if (item.isSettled) {
-                                viewModel.toggleSettled(item.id, true)
-                            } else {
-                                itemForSettlement = item
-                            }
+                item(key = "hero") { DebtBalanceHero(totals, currencyUnit, isPersian) }
+                item(key = "filters") { DebtFilterTabs(filter) { filter = it } }
+                if (searchable) {
+                    item(key = "search") {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(resources.getString(R.string.debt_list_search)) },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                    }
+                }
+                items(openItems, key = { it.id }) { recordCard(it) }
+                if (openItems.isEmpty() && settledItems.isEmpty()) {
+                    item(key = "none") {
+                        Text(
+                            resources.getString(R.string.debt_list_no_match),
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (settledItems.isNotEmpty()) {
+                    item(key = "settled") {
+                        SettledHeader(localDigits(settledItems.size.toString(), isPersian), settledExpanded) {
+                            showSettled = !showSettled
                         }
-                    )
+                    }
+                    if (settledExpanded) items(settledItems, key = { it.id }) { recordCard(it) }
                 }
             }
         }
@@ -231,6 +292,51 @@ fun DebtCreditScreen(
                     end = AppDimens.SnackbarHorizontal
                 )
         )
+
+        val planItem = debtCreditList.firstOrNull { it.id == planId }
+        val planSchedule = remember(planItem) { planItem?.let { InstallmentSchedule.of(it) } }
+        if (planItem != null && planSchedule != null) {
+            val item = planItem
+            val schedule = planSchedule
+            val payments by remember(item.id) { viewModel.payments(item.id) }
+                .collectAsState(initial = emptyList())
+            InstallmentSheet(
+                item = item,
+                schedule = schedule,
+                payments = payments,
+                currencyUnit = currencyUnit,
+                isPersian = isPersian,
+                startOnPayment = planStartsOnPayment,
+                // The sheet closes before the result, so an error message is never hidden behind it.
+                onPay = { amount ->
+                    planId = null
+                    viewModel.payInstallment(item.id, amount) { saved ->
+                        if (saved) {
+                            successSheet = debtCreditPaymentContent(
+                                type = item.type,
+                                personName = item.personName,
+                                amountToman = amount,
+                                currencyUnit = currencyUnit,
+                                isPersian = isPersian
+                            )
+                        }
+                    }
+                },
+                onUndoLast = {
+                    planId = null
+                    viewModel.undoLastPayment(item.id)
+                },
+                onSettle = {
+                    planId = null
+                    itemForSettlement = item
+                },
+                onCorrect = {
+                    planId = null
+                    itemForWithdraw = item
+                },
+                onDismiss = { planId = null }
+            )
+        }
 
         itemForDeposit?.let { item ->
             AmountActionDialog(
@@ -652,168 +758,4 @@ private fun formatDebtCreditAmount(amountInToman: Long, currencyUnit: String, is
         else -> "Toman"
     }
     return "${NumberFormat.getNumberInstance(locale).format(displayedAmount)} $unit"
-}
-
-@Composable
-fun DebtCreditItemCard(
-    item: DebtCreditEntity,
-    isPersian: Boolean,
-    currencyUnit: String,
-    onDepositClick: () -> Unit,
-    onWithdrawClick: () -> Unit,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
-    onToggleSettled: () -> Unit
-) {
-    val resources = LocalResources.current
-    val cardShape = RoundedCornerShape(20.dp)
-    val isDebt = item.type == "DEBT"
-    val remainingAmount = (item.totalAmount - item.paidAmount).coerceAtLeast(0L)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                if (item.isSettled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                cardShape
-            )
-            .border(
-                1.dp,
-                if (item.isSettled) MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f),
-                cardShape
-            )
-            .clip(cardShape)
-            .padding(16.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = if (isDebt) MaterialTheme.colorScheme.error.copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = if (isDebt) (resources.getString(R.string.debt_credit_debt_to)) else (resources.getString(R.string.debt_credit_credit_from)),
-                            color = if (isDebt) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Text(
-                        text = item.personName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Row {
-                    IconButton(onClick = onEditClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(onClick = onDeleteClick, modifier = Modifier.minimumInteractiveComponentSize().size(32.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = resources.getString(R.string.debt_credit_total_amount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CountUpText(target = item.totalAmount, key = "debt.${item.id}.total.$currencyUnit", format = { formatDebtCreditAmount(it, currencyUnit, isPersian) }, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = resources.getString(R.string.debt_credit_paid_received), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CountUpText(target = item.paidAmount, key = "debt.${item.id}.paid.$currencyUnit", format = { formatDebtCreditAmount(it, currencyUnit, isPersian) }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = resources.getString(R.string.debt_credit_remaining), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                CountUpText(
-                    target = remainingAmount,
-                    key = "debt.${item.id}.remaining.$currencyUnit",
-                    format = { formatDebtCreditAmount(it, currencyUnit, isPersian) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (remainingAmount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
-            }
-
-            if (item.dueDateMillis > 0) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = resources.getString(R.string.debt_credit_expiration_date), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        text = DateUtils.formatTimestamp(item.dueDateMillis, isPersian),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onDepositClick,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(resources.getString(R.string.debt_credit_deposit), style = MaterialTheme.typography.bodySmall)
-                }
-
-                OutlinedButton(
-                    onClick = onWithdrawClick,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(resources.getString(R.string.debt_credit_withdraw), style = MaterialTheme.typography.bodySmall)
-                }
-            }
-
-            val isExpiredAndSettled = item.isSettled
-                    && item.dueDateMillis > 0
-                    && item.dueDateMillis < System.currentTimeMillis()
-
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable {
-                    if (!isExpiredAndSettled) onToggleSettled()
-                },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = item.isSettled,
-                    onCheckedChange = { _ ->
-                        if (!isExpiredAndSettled) onToggleSettled()
-                    }
-                )
-                Text(
-                    text = resources.getString(R.string.debt_credit_settled_expired),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = if (item.isSettled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-    }
 }

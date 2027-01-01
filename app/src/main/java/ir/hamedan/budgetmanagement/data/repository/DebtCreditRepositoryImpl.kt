@@ -110,4 +110,6 @@ class DebtCreditRepositoryImpl(
     }
 
     override suspend fun getById(id: String): DebtCreditEntity? = debtCreditDao.getById(id)
+
+    override fun observePayments(debtCreditId: String) = paymentDao.observeByDebtCreditId(debtCreditId)
 }

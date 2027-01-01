@@ -1,7 +1,9 @@
 package ir.hamedan.budgetmanagement.data.repository
 
 import ir.hamedan.budgetmanagement.data.local.models.DebtCreditEntity
+import ir.hamedan.budgetmanagement.data.local.models.DebtPaymentEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface DebtCreditRepository {
 
@@ -28,4 +30,7 @@ interface DebtCreditRepository {
     suspend fun getById(
         id: String
     ): DebtCreditEntity?
+
+    /** Ledger entries of one record, oldest first. */
+    fun observePayments(debtCreditId: String): Flow<List<DebtPaymentEntity>> = emptyFlow()
 }

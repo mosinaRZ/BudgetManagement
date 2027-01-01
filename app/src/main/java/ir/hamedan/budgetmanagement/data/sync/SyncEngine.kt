@@ -454,6 +454,8 @@ class SyncEngine(
                 .put("monthlyAmount", it.monthlyAmount).put("icon", it.icon)
                 .put("lastAutoDepositTimestamp", it.lastAutoDepositTimestamp).put("createdAt", it.createdAt)
                 .put("updatedAt", it.updatedAt)
+                .put("depositDay", it.depositDay).put("depositMinute", it.depositMinute)
+                .put("depositScheduledAt", it.depositScheduledAt)
         }
         SyncEntityType.SAVING_GOAL_OPERATION -> database.savingGoalOperationDao().getById(id)?.let {
             JSONObject().put("id", it.id).put("goalId", it.goalId).put("deltaAmount", it.deltaAmount)
@@ -694,7 +696,13 @@ class SyncEngine(
                         icon = IconRepair.repair(j.optString("icon", "🎯")),
                         lastAutoDepositTimestamp = j.optLong("lastAutoDepositTimestamp", 0L),
                         createdAt = j.getLong("createdAt"),
-                        updatedAt = j.getLong("updatedAt")
+                        updatedAt = j.getLong("updatedAt"),
+                        // Records written by releases without schedules do not carry these fields:
+                        // that is not a change, so the local schedule is kept.
+                        depositDay = if (j.has("depositDay")) j.optInt("depositDay", 0) else current?.depositDay ?: 0,
+                        depositMinute = if (j.has("depositMinute")) j.optInt("depositMinute", 0) else current?.depositMinute ?: 0,
+                        depositScheduledAt = if (j.has("depositScheduledAt")) j.optLong("depositScheduledAt", 0L)
+                        else current?.depositScheduledAt ?: 0L
                     )
                 )
             }

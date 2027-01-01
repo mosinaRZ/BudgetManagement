@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.People
@@ -68,6 +69,7 @@ private val NavSpace = 90.dp
 
 private const val TAB_USERS = 0
 private const val TAB_ANALYTICS = 1
+private const val TAB_HOME = 2
 
 /**
  * The administrator's own app: reached straight after sign-in when the account's role is admin and
@@ -80,7 +82,7 @@ fun AdminRootScreen(
 ) {
     val resources = LocalResources.current
     val isPersian = isPersianLocale()
-    var tab by rememberSaveable { mutableIntStateOf(TAB_USERS) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     var pendingUserFilter by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showSignOut by remember { mutableStateOf(false) }
     var accessLost by remember { mutableStateOf(false) }
@@ -98,6 +100,12 @@ fun AdminRootScreen(
             AuroraBackground()
 
             when (tab) {
+                TAB_HOME -> AdminDashboardScreen(
+                    onForbidden = { accessLost = true },
+                    onOpenUsers = { tab = TAB_USERS },
+                    onOpenSecurity = { tab = TAB_ANALYTICS },
+                    contentPadding = contentPadding
+                )
                 TAB_USERS -> AdminUsersScreen(
                     snackbarHostState = snackbarHostState,
                     selfUserId = selfUserId,
@@ -118,7 +126,9 @@ fun AdminRootScreen(
 
             AdminHeader(
                 title = resources.getString(R.string.admin_root_cidna_admin),
-                subtitle = if (tab == TAB_USERS) {
+                subtitle = if (tab == TAB_HOME) {
+                    if (isPersian) "نمای کلی" else "Overview"
+                } else if (tab == TAB_USERS) {
                     resources.getString(R.string.admin_root_user_management)
                 } else {
                     resources.getString(R.string.admin_root_analytics_security)
@@ -240,6 +250,7 @@ private fun AdminNavBar(
         shadowElevation = 8.dp
     ) {
         Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavTab(Icons.Default.Dashboard, if (isPersian) "داشبورد" else "Dashboard", selectedTab == TAB_HOME) { onSelect(TAB_HOME) }
             NavTab(Icons.Default.People, resources.getString(R.string.admin_root_users), selectedTab == TAB_USERS) { onSelect(TAB_USERS) }
             NavTab(Icons.Default.Insights, resources.getString(R.string.admin_root_analytics), selectedTab == TAB_ANALYTICS) { onSelect(TAB_ANALYTICS) }
         }
@@ -261,7 +272,7 @@ private fun NavTab(icon: ImageVector, label: String, selected: Boolean, onClick:
             .clip(RoundedCornerShape(24.dp))
             .background(container)
             .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {

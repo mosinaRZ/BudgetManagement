@@ -28,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -66,20 +70,24 @@ internal fun UserDetailSheet(
         }
 
         DetailHeader(user, busy, isPersian)
-        DetailInfoCard(user, isPersian)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DetailStat(if (isPersian) "دستگاه" else "Devices", fmtNumber(user.deviceCount, isPersian), Modifier.weight(1f))
+            DetailStat(if (isPersian) "حجم سینک" else "Synced", fmtBytes(user.syncBytes, isPersian), Modifier.weight(1f))
+            DetailStat(if (isPersian) "ورود ناموفق" else "Failed logins", fmtNumber(user.failedLoginAttempts, isPersian), Modifier.weight(1f))
+        }
+        var section by rememberSaveable(user.id) { mutableIntStateOf(0) }
+        AdminSegments(
+            if (isPersian) listOf("مشخصات", "دستگاه‌ها", "فعالیت") else listOf("Profile", "Devices", "Activity"),
+            section
+        ) { section = it }
 
         val devices = state.detail?.devices.orEmpty()
-        if (devices.isNotEmpty()) {
-            DetailSection(resources.getString(R.string.admin_user_detail_sheet_devices)) {
-                devices.forEach { DeviceRow(it, isPersian) }
-            }
-        }
-
         val events = state.detail?.events.orEmpty()
-        if (events.isNotEmpty()) {
-            DetailSection(resources.getString(R.string.admin_user_detail_sheet_recent_activity)) {
-                events.take(8).forEach { AdminEventRow(it, isPersian, compact = true) }
-            }
+        val nothing = if (isPersian) "موردی ثبت نشده است." else "Nothing recorded."
+        when (section) {
+            0 -> DetailInfoCard(user, isPersian)
+            1 -> if (devices.isEmpty()) Text(nothing, color = adminMuted()) else devices.forEach { DeviceRow(it, isPersian) }
+            else -> if (events.isEmpty()) Text(nothing, color = adminMuted()) else events.take(8).forEach { AdminEventRow(it, isPersian, compact = true) }
         }
 
         state.error?.let { AuthErrorBanner(message = it) }
@@ -115,17 +123,25 @@ internal fun UserDetailSheet(
 @Composable
 private fun DetailHeader(user: AdminApi.AdminUser, busy: Boolean, isPersian: Boolean) {
     val resources = LocalResources.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        UserAvatar(user, 60.dp)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                user.fullName.ifBlank { resources.getString(R.string.admin_user_detail_sheet_no_name) },
-                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusPill(roleLabel(user.role, isPersian), roleColor(user.role))
-                UserStatusPill(user, isPersian)
-            }
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        UserAvatar(user, 80.dp)
+        Text(
+            user.fullName.ifBlank { resources.getString(R.string.admin_user_detail_sheet_no_name) },
+            style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center, maxLines = 2
+        )
+        Text(
+            user.phoneNumber.ifBlank { "—" },
+            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+            color = adminMuted()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StatusPill(roleLabel(user.role, isPersian), roleColor(user.role))
+            UserStatusPill(user, isPersian)
         }
         if (busy) CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
     }
@@ -156,6 +172,14 @@ private fun DetailInfoCard(user: AdminApi.AdminUser, isPersian: Boolean) {
         InfoRow(resources.getString(R.string.admin_user_detail_sheet_failed_sign_ins), fmtNumber(user.failedLoginAttempts, isPersian))
         if (user.isDeleted) InfoRow(resources.getString(R.string.admin_user_detail_sheet_deleted_at), dateTime(user.deletedAt, isPersian))
         if (user.isLocked) InfoRow(resources.getString(R.string.admin_user_detail_sheet_locked_until), dateTime(user.lockedUntil, isPersian))
+    }
+}
+
+@Composable
+private fun DetailStat(label: String, value: String, modifier: Modifier) {
+    AdminCard(modifier = modifier, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.adminCaption, color = adminMuted(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

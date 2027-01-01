@@ -34,7 +34,11 @@ object DebtDueReminders {
     fun nextDueDate(item: DebtCreditEntity, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): LocalDate? {
         if (!isActive(item)) return null
         if (item.isMonthly && DueDay.isValid(item.dueDay)) {
-            return DueDay.nextDueDate(item.dueDay, today)
+            val calendarNext = DueDay.nextDueDate(item.dueDay, today)
+            // Installments paid ahead of time are not reminded about again.
+            if (item.monthlyAmount <= 0L || item.paidAmount < item.monthlyAmount) return calendarNext
+            val unpaid = InstallmentSchedule.of(item, today, zone)?.next?.dueDate ?: return calendarNext
+            return maxOf(calendarNext, unpaid)
         }
         if (item.dueDateMillis <= 0L) return null
         return Instant.ofEpochMilli(item.dueDateMillis).atZone(zone).toLocalDate()

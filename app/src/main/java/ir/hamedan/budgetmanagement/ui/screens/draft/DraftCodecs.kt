@@ -1,5 +1,6 @@
 package ir.hamedan.budgetmanagement.ui.screens.draft
 
+import ir.hamedan.budgetmanagement.utils.DueDay
 import android.content.res.Resources
 import ir.hamedan.budgetmanagement.R
 import ir.hamedan.budgetmanagement.data.draft.Draft
@@ -194,6 +195,9 @@ internal object DraftCodecs {
             put("monthly", form.monthly)
             put("step", form.step)
             put("field", form.field)
+            put("depositDay", form.depositDay)
+            put("depositMinute", form.depositMinute)
+            put("scheduleChanged", form.scheduleChanged)
         }
     }
 
@@ -206,6 +210,9 @@ internal object DraftCodecs {
         form.monthly = DraftMoney.convert(d.str("monthly"), savedUnit, currencyUnit)
         form.field = d.int("field").coerceIn(0, 1)
         form.returnToReview = false
+        form.depositDay = d.int("depositDay").takeIf { DueDay.isValid(it) } ?: 0
+        form.scheduleChanged = d.bool("scheduleChanged") && form.depositDay != 0
+        if (form.scheduleChanged) form.depositMinute = d.int("depositMinute").coerceIn(0, 24 * 60 - 1)
 
         var step = d.int("step").coerceIn(0, GOAL_LAST_STEP)
         if (step >= 1 && form.title.isBlank()) step = 0
